@@ -5,16 +5,37 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
-# Shared fonts (listed in the version file, installed into /fonts with the app on system 1.020+).
-# Without them (an older system) Small stands in, and the web page says why.
-_MISSING_FONTS = []
-try: from font_compact import font_compact
-except ImportError: font_compact = font_small; _MISSING_FONTS.append("compact")
-try: from font_bold import font_bold
-except ImportError: font_bold = font_small; _MISSING_FONTS.append("bold")
-if _MISSING_FONTS:
-    try: load_settings.notify("News: the font" + ("s " if len(_MISSING_FONTS) > 1 else " ") + " and ".join(_MISSING_FONTS) + (" are" if len(_MISSING_FONTS) > 1 else " is") + " missing, so Small stands in. Update the system (v1.020 or later), then reinstall News.", "error")
-    except Exception as e: print("fonts missing:", _MISSING_FONTS, e)
+# Shared fonts (matrixbox-fonts). A font that is not in /fonts yet is downloaded the first time it is
+# needed, and kept there (like Cyrillic in departures). Without a connection Small stands in.
+FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
+def _load_font(name):
+    mod = "font_" + name
+    try:
+        __import__(mod)
+    except Exception:
+        try:
+            import os, gc
+            from __main__ import requests
+            r = requests.get(FONTS_URL + mod + ".py", timeout=20)
+            try:
+                if r.status_code != 200: raise OSError("http " + str(r.status_code))
+                text = r.text
+            finally:
+                r.close()
+            # a board may not have /fonts yet. os.stat is checked first: a real mkdir blanks the display
+            try: os.stat("/fonts")
+            except OSError: os.mkdir("/fonts")
+            with open("/fonts/" + mod + ".py", "w") as f: f.write(text)
+            del text
+            gc.collect()
+            __import__(mod)
+        except Exception as e:
+            print("font", name, "not loaded:", e)
+            return None
+    return getattr(sys.modules[mod], mod)
+font_compact = _load_font("compact") or font_small
+font_bold = _load_font("bold") or font_small
+_MISSING_FONTS = [n for n, f in (("compact", font_compact), ("bold", font_bold)) if f is font_small]
 try: from supervisor import ticks_ms         # a small int: no memory used per call
 except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
 
@@ -632,6 +653,16 @@ def parse_feed(resp, n):
             if len(items) >= n: return items
     return items
 
+def _release_sockets():
+    # The HTTP client keeps each finished connection open for reuse. News reads about 29 hosts, so
+    # that adds up to many idle sockets, and the web server needs sockets too. Nothing is in use
+    # here, so all of them are closed.
+    try:
+        import adafruit_connection_manager
+        adafruit_connection_manager.connection_manager_close_all(pool)
+    except Exception as e:
+        print("release sockets:", e)
+
 def fetch_source(sid):
     s = _src(sid)
     if not s: return
@@ -658,6 +689,7 @@ def fetch_source(sid):
     finally:
         try: resp.close()
         except: pass
+        _release_sockets()
     gc.collect()
 
 def merge():
