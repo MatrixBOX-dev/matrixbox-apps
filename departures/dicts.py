@@ -2,12 +2,47 @@
 from font_large import font_large
 from font_small import font_small
 from font_mini import font_mini
-# Cyrillic letters are part of the fonts (they used to be a downloadable "skin").
-try:
-    import font_cyrillic
+# Cyrillic (Bulgarian) letters are the shared font /fonts/font_cyrillic.py, not part of this app.
+# They are added to the three fonts only when a station is in Bulgaria (see load_cyrillic).
+CYRILLIC_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/font_cyrillic.py"
+_cyrillic_added = False
+def load_cyrillic():
+    """Adds the Cyrillic letters to font_large, font_small and font_mini, once. The first time, the
+    shared font is downloaded into /fonts; after that it is read from the board. Without a connection
+    nothing is added, and it is tried again the next time this is called."""
+    global _cyrillic_added
+    import sys
+    if _cyrillic_added: return True
+    sys.modules.pop("font_cyrillic", None)   # a cached copy (its dicts already moved) is not reused
+    try:
+        import font_cyrillic
+    except Exception:   # missing, or broken (then it is downloaded again below)
+        try:
+            import gc
+            from __main__ import requests
+            r = requests.get(CYRILLIC_URL, timeout=20)
+            try:
+                if r.status_code != 200: raise OSError("http " + str(r.status_code))
+                text = r.text
+            finally:
+                r.close()
+            # a board may not have /fonts yet. os.stat is checked first: a real mkdir blanks the display
+            import os
+            try: os.stat("/fonts")
+            except OSError: os.mkdir("/fonts")
+            with open("/fonts/font_cyrillic.py", "w") as f: f.write(text)
+            del text
+            gc.collect()
+            import font_cyrillic
+        except Exception as e:
+            print("Cyrillic letters not loaded:", e)
+            return False
     font_large.update(font_cyrillic.large); font_small.update(font_cyrillic.small); font_mini.update(font_cyrillic.mini)
-    del font_cyrillic.large, font_cyrillic.small, font_cyrillic.mini
-except Exception as e: print("Cyrillic letters not loaded:", e)
+    # The letters now belong to the font dicts. The module is dropped from the cache, so when the app
+    # starts again it is read afresh (a cached module with its dicts removed fails here).
+    sys.modules.pop("font_cyrillic", None)
+    _cyrillic_added = True
+    return True
 # Vehicle icons for the list (setting "list_icons"), one set per list font. Each picture is as
 # high as a capital letter of its font ('#' lit). It becomes a glyph of that font, keyed by a
 # private-use character (LIST_ICONS): an empty column, the picture centred in w columns, and an

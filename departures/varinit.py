@@ -193,5 +193,8 @@ if settings["stations"]["1"]["mystation"] == "":
     settings["stations"]["1"]["blue"] = settings["blue"] 
     settings["stations"]["1"]["operator"] = settings["operator"] 
     settings["stations"]["1"]["country"] = settings["country"] 
-    settings["stations"]["1"]["offset"] = settings["offset"] 
+    settings["stations"]["1"]["offset"] = settings["offset"]
     print("Done.")
+
+# Cyrillic letters are downloaded (once) when a station is in Bulgaria, see dicts.load_cyrillic
+if any(s.get("country", "") == "bg" for s in settings["stations"].values()): dicts.load_cyrillic()
