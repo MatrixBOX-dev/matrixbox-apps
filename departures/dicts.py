@@ -43,40 +43,59 @@ def load_cyrillic():
     sys.modules.pop("font_cyrillic", None)
     _cyrillic_added = True
     return True
-# Japanese letters (Tokyo rail names) are the shared fonts /fonts/font_ja.py (12 px, for font_large)
-# and /fonts/font_ja8.py (8 px, for font_small), not part of this app. They are added only when a
-# station is in Japan (see load_japanese). A glyph is padded with blank rows to its font's height.
-JA_BASE = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
+# Japanese letters (Tokyo rail names) are not stored on the board. For a station in Japan, the renderer
+# asks the glyph helper (GLYPH_URL) for the Japanese characters that font_large has no glyph for. The
+# reply is read and added to font_large (12 px, padded to its height). Nothing is written to /fonts.
+GLYPH_URL = "http://data.t-skylt.se:8100/glyphs"
 _ja_added = False
-def _shared_font(modname):
-    """The shared font module (downloaded into /fonts when it is missing), or None."""
-    import sys, gc, os
-    sys.modules.pop(modname, None)   # a cached copy (its dicts already moved) is not reused
+_glyph_asked = {}     # character -> time.monotonic() of its last failed request (retried after 10 min)
+def _is_japanese(ch):
+    # the same ranges the helper accepts (glyphs/code.py in departures-server)
+    cp = ord(ch)
+    return 0x3000 <= cp <= 0x303f or 0x3040 <= cp <= 0x30ff or 0x3400 <= cp <= 0x9fff or 0xff00 <= cp <= 0xffef or cp == 0xb7
+def _parse_glyphs(text):
+    """The glyphs in a helper reply, lines like  '\\u516d':[12,0,64,...]  as {char: [width, rows...]}."""
+    out = {}
+    for line in text.split("\n"):
+        if not line.startswith("'\\u"): continue
+        cp = int(line[3:line.index("'", 3)], 16)
+        out[chr(cp)] = [int(v) for v in line[line.index("[") + 1 : line.rindex("]")].split(",")]
+    return out
+def fetch_missing(text):
+    """Asks the glyph helper for the Japanese characters in text that font_large has no glyph for, and adds
+    them. A character is asked for once; one that fails is tried again after 10 minutes. Only once a station
+    in Japan has been set up (load_japanese)."""
+    if not _ja_added or not text: return
+    import time
+    missing = []
+    for ch in str(text):
+        if ch in missing or not _is_japanese(ch) or ch in font_large: continue
+        when = _glyph_asked.get(ch)
+        if when is not None and time.monotonic() - when < 600: continue
+        missing.append(ch)
+    if not missing: return
+    chars = missing[:32]
+    now = time.monotonic()
+    for ch in chars: _glyph_asked[ch] = now
     try:
-        return __import__(modname)
-    except Exception:   # missing, or broken (then it is downloaded again below)
-        pass
-    try:
-        import gc
         from __main__ import requests
-        r = requests.get(JA_BASE + modname + ".py", timeout=20)
+        query = "".join("%%%02X" % b for ch in chars for b in ch.encode("utf-8"))
+        r = requests.get(GLYPH_URL + "?chars=" + query, timeout=10)
         try:
             if r.status_code != 200: raise OSError("http " + str(r.status_code))
-            text = r.text
+            reply = r.text
         finally:
             r.close()
-        # a board may not have /fonts yet. os.stat is checked first: a real mkdir blanks the display
-        try: os.stat("/fonts")
-        except OSError: os.mkdir("/fonts")
-        with open("/fonts/" + modname + ".py", "w") as f: f.write(text)
-        del text
-        gc.collect()
-        return __import__(modname)
+        got = _parse_glyphs(reply)
+        del reply
+        got["fontheight"] = 12
+        _add_glyphs(got, font_large)
+        for ch in chars:
+            if ch in font_large: _glyph_asked.pop(ch, None)
     except Exception as e:
-        print("Japanese letters not loaded:", modname, e)
-        return None
+        print("Japanese glyphs not fetched:", e)
 def _add_glyphs(src, dst):
-    """Copies the glyphs of a shared font into a font dict, padded to the dict's height."""
+    """Copies glyphs into a font dict, padded to the dict's height. src: {char: [width, rows...]}, or a shared font."""
     height = dst["fontheight"]
     for ch, glyph in src.items():
         if ch == "fontheight": continue
@@ -84,18 +103,8 @@ def _add_glyphs(src, dst):
         rows += [0] * (height - len(rows))
         dst[ch] = [glyph[0]] + rows
 def load_japanese():
-    """Adds the Japanese glyphs to font_large (12 px) and font_small (8 px), once."""
+    """Called when a station is in Japan: from now on the renderer asks the glyph helper for Japanese letters."""
     global _ja_added
-    import sys
-    if _ja_added: return True
-    big = _shared_font("font_ja")
-    small = _shared_font("font_ja8")
-    if big is None and small is None: return False
-    if big is not None: _add_glyphs(big.font_ja, font_large)
-    if small is not None: _add_glyphs(small.font_ja8, font_small)
-    # The glyphs now belong to the font dicts. The modules are dropped from the cache, so when the app
-    # starts again they are read afresh.
-    sys.modules.pop("font_ja", None); sys.modules.pop("font_ja8", None)
     _ja_added = True
     return True
 

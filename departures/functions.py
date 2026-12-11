@@ -1619,6 +1619,7 @@ def _glyph_blit(bmp, g, x, y, clip_x):
     bitmaptools.blit(bmp, g, x + x1, y, x1=x1, y1=0, x2=x2, y2=g.height)
 
 def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
+    dicts.fetch_missing(_string)   # Japanese letters the font lacks come from the glyph helper (once)
     # renderstring(), one character per step: yields after each character, so the scroll view
     # can draw its next text a little at a time between two frames. res[0]: the width in pixels.
     if varinit.settings["long"] == -1: 
