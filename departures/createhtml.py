@@ -218,6 +218,7 @@ def _page_get(request):
             functions.ticker_reset()
             stn["country"] = request.params["country"].lower()
             if stn["country"] == "bg": varinit.dicts.load_cyrillic()
+            if stn["country"] == "jp": varinit.dicts.load_japanese()
         return (200, {}, "")
     elif "country" in request.params:
         varinit.results = ""
@@ -233,6 +234,7 @@ def _page_get(request):
         
         varinit.settings["stations"][num]["country"] = request.params["country"].lower()
         if request.params["country"].lower() == "bg": varinit.dicts.load_cyrillic()
+        if request.params["country"].lower() == "jp": varinit.dicts.load_japanese()
         return (200, {}, "")
     elif "newstation" in request.params: 
         try: 

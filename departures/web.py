@@ -6,7 +6,7 @@ from web_components import icon
 try: from web_components import app_header
 except ImportError: app_header = None   # system before 1.022: no shared header row
 
-country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
+country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
 country_and_operators = {
   "se":[["sweden","Sweden regional"],["sl","SL (Stockholm)"],["vt","VT (Västtrafik)"],["fe","Trafikverkets färjor"],["sj","SJ (Trafikverket)"]],
@@ -16,6 +16,7 @@ country_and_operators = {
   "fi":[["all","All of Finland"], ["hsl","HSL"]],
   "cr":[["za","ZET (Zagreb)"]],
   "bg":[["so","Sofia"]],
+  "jp":[["tokyo","Tokyo"]],
   "nl":[["all","Countrywide"], ["ns","Nederlandse Spoorwegen"]],
   "ch":[["ch","Switzerland"],["sbb","SBB"]],
   "fr":[["sncf","SNCF"], ["idfm","IDFM (Paris)"], ["ilevia","Ilévia"], ["met","Le MET"]],

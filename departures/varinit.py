@@ -198,3 +198,5 @@ if settings["stations"]["1"]["mystation"] == "":
 
 # Cyrillic letters are downloaded (once) when a station is in Bulgaria, see dicts.load_cyrillic
 if any(s.get("country", "") == "bg" for s in settings["stations"].values()): dicts.load_cyrillic()
+# Japanese letters are downloaded (once) when a station is in Japan, see dicts.load_japanese
+if any(s.get("country", "") == "jp" for s in settings["stations"].values()): dicts.load_japanese()
