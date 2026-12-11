@@ -121,7 +121,7 @@ cfg.setdefault("hl_color", "yellow")  # headlines
 cfg.setdefault("src_color", "white")  # header text: the source and how old the headline is
 cfg.setdefault("bar_color", "darkred")  # header background
 cfg.setdefault("body_color", "grey")  # the text under a headline
-cfg.setdefault("summary", 0)          # paragraphs of text shown under each headline: 0 to 3
+cfg.setdefault("summary", 2)          # paragraphs of text shown under each headline: 0 to 3
 cfg.setdefault("speed", 5)
 cfg.setdefault("brightness", 1)
 if "pause" in cfg:                    # v0.2: a feed stop on/off
@@ -172,7 +172,7 @@ def enabled_sources():
 # The age is drawn in a dimmer shade of the text colour. Brightness 1-5 scales them all.
 # C_SRC: header text (source, age); C_BAR: header background; C_AGE: the age beside a
 # headline in List and Ticker (a dimmer header text)
-C_BLACK, C_HL, C_SRC, C_BAR, C_AGE, C_DIM, C_BODY = 0, 1, 2, 3, 4, 5, 6
+C_BLACK, C_HL, C_SRC, C_BAR, C_AGE, C_DIM, C_BODY, C_ORANGE = 0, 1, 2, 3, 4, 5, 6, 7
 T = 15                # "no pixel" in the letter bitmaps (never shown)
 COLORS = {"orange": (250, 100, 0), "amber": (220, 140, 0), "yellow": (230, 190, 0), "green": (40, 220, 60),
           "cyan": (0, 200, 220), "blue": (50, 110, 255), "red": (255, 30, 20), "pink": (255, 70, 160),
@@ -203,6 +203,7 @@ def setup_palette():
     palette[C_AGE] = _scale(_rgb("src_color", "white"), 0.6)
     palette[C_BODY] = _scale(_rgb("body_color", "grey"))
     palette[C_DIM] = _scale((22, 22, 22))
+    palette[C_ORANGE] = _scale(COLORS["orange"])
     palette[T] = (0, 0, 0)
 
 # -- TEXT ----------------------------------------------------------------------
@@ -728,12 +729,11 @@ def fetch_step(now):
     if not quiet_moment() and now < fetch["next_step"] + 15 and cfg["mode"] != "ticker": return False
     sid = fetch_queue.pop(0)
     fetch_source(sid)
+    if not fetch_queue: fetch["busy"] = False
+    merge()                 # headlines show as each source comes in
     if cfg["mode"] == "feed" and FD["hold"]: FD["hold"] = time.monotonic() + 0.5
     fetch["next_step"] = time.monotonic() + (4.0 if cfg["mode"] == "ticker" else 0.5)
-    if not fetch_queue:
-        fetch["busy"] = False
-        merge()
-        if clock["src"] != "t-skylt": sync_time()
+    if not fetch_queue and clock["src"] != "t-skylt": sync_time()
     return True
 
 # -- DRAWING BETWEEN FRAMES ----------------------------------------------------
@@ -864,12 +864,7 @@ def ticker_build(root):
         ln = {"items": [], "y": y, "start": DISP_W + i * (DISP_W // 3), "job": None}
         if headlines: ln["job"] = new_job(_ticker_job, _next_headline(), f)
         TK["lanes"].append(ln)
-    if not headlines:
-        bmp = displayio.Bitmap(DISP_W, p, 16)
-        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_HL, f)
-        tg = displayio.TileGrid(bmp, pixel_shader=palette)
-        tg.y = top + 1
-        root.append(tg)
+    if not headlines: empty_screen(root)
 
 def ticker_tick(now, root):
     """Every row moves one pixel left; the next headline follows TK_GAP pixels after the last."""
@@ -946,12 +941,7 @@ def _feed_job(job, h, f):
 def feed_build(root):
     FD["items"], FD["f"], FD["hold"], FD["ahead"] = [], hl_font(), 0.0, []
     if not headlines:
-        f = FD["f"]
-        bmp = displayio.Bitmap(DISP_W, pitch(f), 16)
-        draw_text(bmp, "Loading news..." if fetch["busy"] or not by_source else "No headlines", 0, 0, C_HL, f)
-        tg = displayio.TileGrid(bmp, pixel_shader=palette)
-        tg.y = 0 + 1
-        root.append(tg)
+        empty_screen(root)
         return
     # the first headline starts at the top, the rest follow below it
     _feed_append(root, 0)
@@ -1021,25 +1011,26 @@ def build_mode():
     display.refresh()
     gc.collect()
 
-# -- START-UP SCREEN (like the Departures start-up screen) --------------------
-def startup(status_line=""):
-    bmp = displayio.Bitmap(DISP_W, DISP_H, 16)
-    f = font_small
+# -- SCREEN WITHOUT HEADLINES -------------------------------------------------
+def empty_screen(root):
+    """No sources chosen: "Select sources >" in the middle, in orange. Sources chosen but no
+    headlines yet: the screen stays dark while they load (the first ones show as soon as they
+    arrive); none at all after loading: "No headlines"."""
+    if enabled_sources():
+        if fetch["busy"]: return
+        s, c = "No headlines", C_HL
+    else:
+        s, c = "Select sources >", C_ORANGE
+    for f in (font_small, font_mini):
+        lines = wrap(s, f, DISP_W)
+        if len(lines) * pitch(f) <= DISP_H: break
     p = pitch(f)
-    tags = " ".join([_src(s)[0] for s in enabled_sources()])
-    ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else ""
-    lines = [("News", C_HL), (tags, C_AGE)]
-    if DISP_H >= 64: lines += [("Settings:", C_SRC), ("IP: " + ip, C_SRC)]
-    else: lines += [("IP: " + ip, C_SRC)]
-    for i, (s, c) in enumerate(lines):
-        if (i + 1) * p > DISP_H: break
-        draw_text(bmp, s, 0, i * p + 1, c, f)
-    if status_line and DISP_H >= 64:
-        draw_text(bmp, status_line, 0, DISP_H - p + 1, C_HL, f)
-    g = displayio.Group()
-    g.append(displayio.TileGrid(bmp, pixel_shader=palette))
-    display.root_group = g
-    display.refresh()
+    bmp = displayio.Bitmap(DISP_W, len(lines) * p, 16)
+    for i, ln in enumerate(lines):
+        draw_text(bmp, ln, (DISP_W - text_w(ln, f)) // 2, i * p, c, f)
+    tg = displayio.TileGrid(bmp, pixel_shader=palette)
+    tg.y = (DISP_H - len(lines) * p) // 2 + 1
+    root.append(tg)
 
 # -- WEB -----------------------------------------------------------------------
 @ampule.route("/", method="GET")
@@ -1092,7 +1083,7 @@ def post(request):
     if "age" in q:
         cfg["age"] = 1 if q["age"] == "1" else 0; rebuild = True
     if "summary" in q:
-        cfg["summary"] = _int(q["summary"], 0, 3, 0); rebuild = True
+        cfg["summary"] = _int(q["summary"], 0, 3, 2); rebuild = True
     if "stop" in q: cfg["stop"] = _int(q["stop"], 0, 30, 3)
     for k in COLOR_KEYS:
         if k in q and q[k] in COLORS:
@@ -1165,13 +1156,8 @@ def _button():
     return False
 
 setup_palette()
-startup("Loading news...")
-sync_time()
-for sid in enabled_sources():
-    startup("Loading " + _src(sid)[0] + "...")
-    fetch_source(sid)
-merge()
-fetch["last"] = time.monotonic()
+start_fetch()            # the sources load one by one in the main loop; the first headlines
+fetch["next_step"] = 0   # show as soon as the first source is in
 build_mode()
 gc.collect()
 seen_version = fetch["version"]
@@ -1245,6 +1231,6 @@ while load_settings.app_running:
         # a screen still showing "Loading news..." is drawn again at once
         if fetch["version"] != seen_version:
             seen_version = fetch["version"]
-            if m == "ticker" and TK.get("empty") and headlines: build_mode()
+            if m == "ticker" and TK.get("empty"): build_mode()
             elif m == "feed" and not FD["items"]: build_mode()
         next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late
