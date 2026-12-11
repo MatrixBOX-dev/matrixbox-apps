@@ -3019,8 +3019,13 @@ def autosave():
     global _saved_text
     text = settings_text()
     if text is None or text == _saved_text: return True
-    _was_hidden = varinit.group.hidden
-    varinit.group.hidden = True; refresh()
+    # While the app starts there may be nothing on the display to hide yet: the write still happens.
+    try:
+        _was_hidden = varinit.group.hidden
+        varinit.group.hidden = True; refresh()
+    except Exception as e:
+        print("autosave, display:", e)
+        _was_hidden = None
     ok = True
     try:
         with open("settings.txt", "w") as f:
@@ -3030,7 +3035,11 @@ def autosave():
         ok = False
         print("Save failed:", e)
         gui_notify("Settings could not be saved: the drive is read-only (unlocked over USB?)", "error")
-    varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
+    try:
+        if _was_hidden is not None:
+            varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
+    except Exception as e:
+        print("autosave, display:", e)
     return ok
 
 try: 
