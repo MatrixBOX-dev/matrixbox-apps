@@ -44,8 +44,7 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
 def favicon(request):
     return (404, {}, "")
 
-@ampule.route("/", method="POST")
-def huvudsidan(request):
+def _page_post(request):
     import ipaddress
     functions.reset_scroll()
     print("Posted")
@@ -147,8 +146,7 @@ def huvudsidan(request):
   
    
 
-@ampule.route("/", method="GET")
-def huvudsidan(request):
+def _page_get(request):
     print(request.params)
     num = varinit.screen_selector
 
@@ -613,9 +611,7 @@ def huvudsidan(request):
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "power" in request.params:
-        if int(request.params["power"]) > 6 and int(request.params["power"]) < 21:
-            varinit.settings["tx_power"] = int(request.params["power"])
-            wifi.radio.tx_power = varinit.settings["tx_power"]
+        # WiFi power moved to the system's settings (a page from before may still send it).
         return (200, {}, "")
     elif "rotate" in request.params:
         current = varinit.display.rotation
@@ -657,6 +653,26 @@ def huvudsidan(request):
         varinit.html_cache = mkhtml(0)
         return (200, {}, varinit.html_cache)
         
+
+def _saving(handler, request):
+    """Runs a request of the settings page and then saves what it changed (there is no Save
+    button). A plain page load changes nothing and writes nothing. The first request only
+    notes what the settings are, so the file is not written before something changed."""
+    if functions._saved_text is None: functions._saved_text = functions.settings_text()
+    # A POST carries its values in the body: they are read inside the handler.
+    changing = bool(request.params) or handler is _page_post
+    answer = handler(request)
+    if changing and not functions.autosave():
+        return (500, {}, "Could not save")
+    return answer
+
+@ampule.route("/", method="POST")
+def huvudsidan_post(request):
+    return _saving(_page_post, request)
+
+@ampule.route("/", method="GET")
+def huvudsidan(request):
+    return _saving(_page_get, request)
 
 @ampule.route("/checknet")
 def checknet_route(request):

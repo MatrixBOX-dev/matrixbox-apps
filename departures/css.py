@@ -2,29 +2,17 @@
 # The colours, cards, buttons, switches and the navbar come from the system; this
 # file only holds what the system pages do not have (station dropdown, line chips,
 # segmented toggles, tables) and the few sizes this denser page needs.
-# Link rules start with ".page .dropdown"/".page .brand-header" so they outrank the
+# Link rules start with ".page .dropdown" so they outrank the
 # system's ".page a:not(.btn):not(.back-btn)".
 _app_css = """
 body{font-size:14px;line-height:1.5}
-.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
-.brand-lockup{display:flex;align-items:center;gap:8px;color:var(--text);font:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
-.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
-.brand-name b{color:var(--accent);font-weight:900}
-.brand-name span{font-weight:500;color:var(--text)}
-.page .brand-header a.app-close{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#000;color:#fff;text-decoration:none}
-.page .brand-header a.app-close:hover{background:#e03c3c;text-decoration:none}
-.app-close .nav-icon{width:18px;height:18px}
-html.dark .page .brand-header a.app-close{background:#fff;color:#000;border:0}
-html.dark .page .brand-header a.app-close:hover{background:#e03c3c;color:#fff}
 .tm-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .tm-btns{display:flex;gap:8px;margin-top:14px}
 .tm-btns .btn{flex:1;min-width:0;margin-top:0}
 .tm-day{flex:0 0 84px;min-width:0;text-transform:capitalize;font-size:.85rem}
 .tm-row input[type=time]{flex:1 1 0;min-width:0;width:auto;padding:0 8px}
 @media (max-width:400px){.tm-day{flex-basis:74px;font-size:.8rem}.tm-row{gap:6px}}
-.page .brand-header a.signup-link{font-family:Georgia,serif;font-size:1.15rem;font-style:italic;text-decoration:underline;color:var(--text);white-space:nowrap}
 .signup-card input[type=email]{height:42px;font-size:1rem}
-.email-collapsed .signup-link,.email-collapsed .signup-card{display:none}
 .form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .col{flex:1;min-width:110px}
 label,.control-label{display:block;font-size:.67rem;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin:0 0 5px;font-weight:600}
