@@ -43,6 +43,62 @@ def load_cyrillic():
     sys.modules.pop("font_cyrillic", None)
     _cyrillic_added = True
     return True
+# Japanese letters (Tokyo rail names) are the shared fonts /fonts/font_ja.py (12 px, for font_large)
+# and /fonts/font_ja8.py (8 px, for font_small), not part of this app. They are added only when a
+# station is in Japan (see load_japanese). A glyph is padded with blank rows to its font's height.
+JA_BASE = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
+_ja_added = False
+def _shared_font(modname):
+    """The shared font module (downloaded into /fonts when it is missing), or None."""
+    import sys, gc, os
+    sys.modules.pop(modname, None)   # a cached copy (its dicts already moved) is not reused
+    try:
+        return __import__(modname)
+    except Exception:   # missing, or broken (then it is downloaded again below)
+        pass
+    try:
+        import gc
+        from __main__ import requests
+        r = requests.get(JA_BASE + modname + ".py", timeout=20)
+        try:
+            if r.status_code != 200: raise OSError("http " + str(r.status_code))
+            text = r.text
+        finally:
+            r.close()
+        # a board may not have /fonts yet. os.stat is checked first: a real mkdir blanks the display
+        try: os.stat("/fonts")
+        except OSError: os.mkdir("/fonts")
+        with open("/fonts/" + modname + ".py", "w") as f: f.write(text)
+        del text
+        gc.collect()
+        return __import__(modname)
+    except Exception as e:
+        print("Japanese letters not loaded:", modname, e)
+        return None
+def _add_glyphs(src, dst):
+    """Copies the glyphs of a shared font into a font dict, padded to the dict's height."""
+    height = dst["fontheight"]
+    for ch, glyph in src.items():
+        if ch == "fontheight": continue
+        rows = list(glyph[1:])[:height]
+        rows += [0] * (height - len(rows))
+        dst[ch] = [glyph[0]] + rows
+def load_japanese():
+    """Adds the Japanese glyphs to font_large (12 px) and font_small (8 px), once."""
+    global _ja_added
+    import sys
+    if _ja_added: return True
+    big = _shared_font("font_ja")
+    small = _shared_font("font_ja8")
+    if big is None and small is None: return False
+    if big is not None: _add_glyphs(big.font_ja, font_large)
+    if small is not None: _add_glyphs(small.font_ja8, font_small)
+    # The glyphs now belong to the font dicts. The modules are dropped from the cache, so when the app
+    # starts again they are read afresh.
+    sys.modules.pop("font_ja", None); sys.modules.pop("font_ja8", None)
+    _ja_added = True
+    return True
+
 # Vehicle icons for the list (setting "list_icons"), one set per list font. Each picture is as
 # high as a capital letter of its font ('#' lit). It becomes a glyph of that font, keyed by a
 # private-use character (LIST_ICONS): an empty column, the picture centred in w columns, and an
