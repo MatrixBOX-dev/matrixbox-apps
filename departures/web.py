@@ -3,6 +3,8 @@ try: from css import _app_css as css   # this app's own rules; the rest is the s
 except: pass
 from dicts import language
 from web_components import icon
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
@@ -65,12 +67,6 @@ def _rssi(functions):
         return -100
 
 
-def _tx_power(functions, s):
-    # What the radio is set to right now.
-    try: return str(int(functions.wifi.radio.tx_power))
-    except Exception: return str(s.get("tx_power", 17))
-
-
 def _sig_bars(rssi):
     n = 5 if rssi > -45 else 4 if rssi > -55 else 3 if rssi > -65 else 2 if rssi > -75 else 1 if rssi > -85 else 0
     bars = "".join('<i class="' + ("on" if i < n else "") + '"></i>' for i in range(5))
@@ -83,12 +79,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <title>{TITLE}</title><style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
-<header class="brand-header">
-<button type="button" class="brand-lockup" id="brand-lockup" aria-label="Edit email address" aria-controls="signup-card" aria-expanded="true">
-<span class="brand-name">Matrix<b>BOX</b> <span>Departures</span></span>
-</button>
-<a class="app-close" href="/exit" title="Close Departures" aria-label="Close Departures">{CLOSE_ICON}</a>
-</header>
+{APP_HEADER}
 <div class="card signup-card" id="signup-card">
 <div class="form-row" style="align-items:center">
 <div class="col"><input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address"></div>
@@ -171,7 +162,6 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
-<div class="toggle-row"><span class="toggle-label">{T_POWER}<br><small>How strongly the board sends to the router. High reaches further, but uses more power and gives more heat, which can make the display flicker or the board restart on a weak power supply. Low is enough when the router is close. Raise it if the connection drops. Standard is 17. Press Save to keep the value after a restart.</small></span><input type="text" id="power" class="form-control" style="width:80px" placeholder="{POWER_VAL}" data-p="power" data-e="blur"></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
@@ -183,7 +173,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <summary>{T_DEVELOPER}</summary>
 <div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
 </details></div>
-<button type="button" class="btn btn-full" data-u="/?save=true">{SAVE_ICON}{T_SAVE}</button>
 <div style="text-align:center;margin-top:14px"><small>Need help? Visit <a href="https://www.matrixbox.app" target="_blank" rel="noopener noreferrer">www.matrixbox.app</a> or email <a href="mailto:support@matrixbox.app">support@matrixbox.app</a></small></div>
 <div id="opsdata" style="display:none">{OPS_JSON}</div>
 <div id="stndata" style="display:none">{STN_JSON}</div>
@@ -206,17 +195,11 @@ function _esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 function _boardSearch(s){return fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();});}
 function _webSearch(s){return fetch(DS+'/search_stop?country='+encodeURIComponent(CC)+'&operator='+encodeURIComponent(CO)+'&station='+encodeURIComponent(s)).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){var k=Object.keys(d).sort(),h='<option value="0">'+_esc(SSEL)+'</option>';for(var i=0;i<k.length;i++)h+='<option value="'+_esc(d[k[i]])+'">'+_esc(k[i])+'</option>';return h;});}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';var direct=DS&&currentSkin===SKIN0&&!(CC==='dk'&&CO==='dk_rt');(direct?_webSearch(s).catch(function(){DS='';return _boardSearch(s);}):_boardSearch(s)).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
-function doScan(){fetch('/checknet').then(function(r){return r.text();}).then(function(h){var sel=document.getElementById('ssid');sel.innerHTML=h;sel.disabled=false;document.getElementById('password').disabled=false;document.getElementById('connect_wifi').disabled=false;}).catch(function(){});}
 
-var signupEmail=document.getElementById('signup-email');
-var brandLockup=document.getElementById('brand-lockup');
-function setSignupCollapsed(collapsed){document.body.classList.toggle('email-collapsed',collapsed);brandLockup.setAttribute('aria-expanded',collapsed?'false':'true');}
-function isValidSignupEmail(){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(signupEmail.value.trim());}
-var signupSaveTimer;
-signupEmail.addEventListener('input',function(){clearTimeout(signupSaveTimer);signupSaveTimer=setTimeout(function(){fetch('/?user='+encodeURIComponent(signupEmail.value.trim())).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);}).catch(function(err){console.error('Could not update email address',err);});},350);});
-signupEmail.addEventListener('blur',function(){setSignupCollapsed(isValidSignupEmail());});
-brandLockup.addEventListener('click',function(){if(document.body.classList.contains('email-collapsed')){setSignupCollapsed(false);signupEmail.focus();}});
-setSignupCollapsed(isValidSignupEmail());
+// The email address saves when the field is left (or Enter is pressed), if it changed.
+var signupEmail=document.getElementById('signup-email'),signupWas=signupEmail.value.trim();
+signupEmail.addEventListener('change',function(){var v=signupEmail.value.trim();if(v===signupWas)return;signupWas=v;_send('/?user='+encodeURIComponent(v));});
+signupEmail.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();signupEmail.blur();}});
 
 var currentSkin='{CURRENT_SKIN}',SKIN0=currentSkin;
 var mc=document.getElementById('multiple');
@@ -227,8 +210,12 @@ var ml=document.getElementById('merged_list');
 function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz&&s2&&s2.disabled){fz.disabled=false;return;}if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
 if(mc)mc.addEventListener('change',updFont);if(ml)ml.addEventListener('change',updFont);
 var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
-function setFont(v,el){fetch('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
-function setColor(v,el){fetch('/?color='+v);el.parentNode.querySelectorAll('.color-swatch-btn').forEach(function(b){b.classList.remove('active');});el.classList.add('active');}
+// Every change is sent to the board as it is made, and the board saves it (there is no Save
+// button). A change that did not arrive, or could not be saved, says so and the page loads
+// again, so the controls show what the board really has.
+function _send(u){var p=fetch(u,{method:'GET'});p.then(function(r){if(!r.ok)throw 0;}).catch(function(){_toast('Could not save: the board did not answer','error');setTimeout(function(){location.reload();},2500);});return p;}
+function setFont(v,el){_send('/?font_size='+v);var bs=el.parentNode.querySelectorAll('button');bs.forEach(function(b){b.classList.remove('on');});el.classList.add('on');}
+function setColor(v,el){_send('/?color='+v);el.parentNode.querySelectorAll('.color-swatch-btn').forEach(function(b){b.classList.remove('active');});el.classList.add('active');}
 document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
 el.addEventListener(el.dataset.e||'click',function(ev){
 var u=el.dataset.u;
@@ -236,7 +223,7 @@ if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style
 if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 if(el.id==='newstation'){var so=el.options[el.selectedIndex];if(so)u+='&name='+encodeURIComponent(so.text);}
-var p=fetch(u,{method:'GET'});
+var p=_send(u);
 if(el.id==='skin_select')_skinBusy(p,el);
 if(el.dataset.reload)p.then(function(){location.reload();});
 });});
@@ -334,17 +321,6 @@ def html():
     if not op: op = T["operator"]
     ip = str(functions.wifi.radio.ipv4_address) if connected else "OFFLINE"
     if_long = varinit.if_long
-
-    # ssid options (populated by a /checknet scan; always includes the current ssid)
-    _p = ["<option value='", str(s["ssid"]), "' selected>", str(s["ssid"]), "</option>"]
-    if hasattr(varinit, "netlist"):
-        for n in varinit.netlist:
-            _ns = str(n)
-            _p.append("<option value='" + _ns + "'>" + _ns + "</option>")
-    ssid_opt = "".join(_p)
-
-    # network fields disabled once connected, unless a scan is in progress
-    net_dis = "disabled" if connected and not (hasattr(varinit, "checknet") and varinit.checknet) else ""
 
     # dns section (hidden unless the on-device /dns route has been hit). Closes
     # the page's main form early and opens its own, isolated one, so this
@@ -724,19 +700,13 @@ def html():
         # The system stylesheet (it includes the shared navbar's rules), then this app's own.
         "CSS": system_css() + css, "TITLE": tab_title(),
         "NAVBAR": navbar(T["title"], app=True),
-        "CLOSE_ICON": _nav_icon("x"),
+        # The row with the logo, the name and the "x" that leaves the app: from the system (1.022).
+        "APP_HEADER": app_header("Departures") if app_header else "",
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
         "IP_DISPLAY": ip,
-        "T_WIFI_LABEL": T["network"],
-        "SSID_OPTIONS": ssid_opt,
-        "NET_DIS": net_dis,
-        "T_PASSWORD": T["password"],
-        "T_CONNECT": T["connect"],
         "T_ROTATION": T["rotation"] + '<br><small>Now: ' + str(_rot_now) + '&deg;' + (" (normal)" if _rot_now == 0 else (" (upside down)" if _rot_now == 180 else " (upright, list only)")) + '</small>',
-        "T_POWER": T["power"],
-        "POWER_VAL": _tx_power(functions, s),
         "DNS_SECTION": dns_html,
         "T_STATION_DISPLAY": T["station_display"],
         "T_APPEARANCE": T.get("appearance", "Display &amp; appearance"),
@@ -773,7 +743,6 @@ def html():
         "SKIN_DELETE_SECTION": skin_delete_html,
         "DEVIATIONS_SECTION": devs_html,
         "SLEEP_CHK": sleep_html, "BUTTON_MODE_CHK": button_mode_html, "SHOW_STATION_CHK": show_stn_html,
-        "T_SAVE": T["save"], "SAVE_ICON": icon("save"),
         "T_ADVANCED": T["advanced"],
         "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,

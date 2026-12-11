@@ -69,6 +69,25 @@ def compare_time(time1):
     return time.struct_time(["","","",time1.split(":")[0],time1.split(":")[1],"","","",""])
 
 
+def _hand_over_wifi_power():
+    """Once: a WiFi power somebody chose in this app before (anything but the standard 20)
+    becomes the system's WiFi power, so the board keeps sending as strongly as it did.
+    After that only the system's setting counts."""
+    if varinit.settings.get("tx_power_moved"): return
+    try:
+        _p = float(varinit.settings.get("tx_power", 20))
+        if 7 <= _p < 20:
+            import __main__
+            __main__.settings["wifi_power"] = _p
+            wifi.radio.tx_power = _p
+            try: __main__.savesettings(__main__.settings)
+            except Exception as e: print("wifi power hand-over:", e)
+    except Exception as e:
+        print("tx_power:", e)
+    varinit.settings["tx_power_moved"] = 1
+    try: autosave()
+    except Exception as e: print("tx_power:", e)
+
 def version_delay(slowdown=False):
     try:
         if slowdown:
@@ -78,13 +97,8 @@ def version_delay(slowdown=False):
                 if varinit.cpver == 9 and varinit.if_long > 128: microcontroller.cpu.frequency = 160000000
             return
     except: pass
-    # The value from the settings page (saved with Save); 17 until somebody chooses another.
-    try:
-        _p = float(varinit.settings.get("tx_power", 17))
-        wifi.radio.tx_power = _p if 7 <= _p <= 20 else 17.0
-    except Exception as e:
-        print("tx_power:", e)
-        wifi.radio.tx_power = 17.0
+    # WiFi power is a system setting (Settings > WiFi): this app no longer sets its own.
+    _hand_over_wifi_power()
     
     varinit.button_delay = 20000 #varinit.debounce_delay = 0.5  
     _full_speed()
@@ -2988,6 +3002,36 @@ def savesettings(_settings=varinit.settings, saved=None):
         gui_notify("Settings could not be saved: the drive is read-only (unlocked over USB?)", "error")
     varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
     reset_scroll(_delay=0.5)
+
+_saved_text = None   # the settings as they were last written; None until the first request
+
+def settings_text():
+    try: return json.dumps(varinit.settings)
+    except Exception as e:
+        print("settings:", e)
+        return None
+
+def autosave():
+    """Every change from the settings page saves itself (there is no Save button). The file
+    is written only when a setting really changed, with the display dark for the moment of
+    the write (see the disk-write note in the system) and no "Saving..." on it.
+    False when the file could not be written."""
+    global _saved_text
+    text = settings_text()
+    if text is None or text == _saved_text: return True
+    _was_hidden = varinit.group.hidden
+    varinit.group.hidden = True; refresh()
+    ok = True
+    try:
+        with open("settings.txt", "w") as f:
+            f.write(text)
+        _saved_text = text
+    except Exception as e:
+        ok = False
+        print("Save failed:", e)
+        gui_notify("Settings could not be saved: the drive is read-only (unlocked over USB?)", "error")
+    varinit.group.hidden = _was_hidden; refresh()  # a switched-off screen stays off
+    return ok
 
 try: 
     import font_mini
