@@ -182,14 +182,14 @@ var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.
 var CC='{CUR_CO}',CO='{CUR_OP}';
 function toggleDropdown(e){e.stopPropagation();var d=document.getElementById('opdd');d.classList.toggle('open');if(d.classList.contains('open')&&CC)pickC(CC);}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
-function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;SCUR=String(n);document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var mf=document.getElementById('metrofilter');if(mf)mf.style.display=d.M?'':'none';var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(op==='sl'||op==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
+function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;SCUR=String(n);document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var mf=document.getElementById('metrofilter');if(mf)mf.style.display=d.M?'':'none';var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
 // The page's copy of each station's settings follows every change, so switching station and back shows what was set.
 var SCUR=(function(){var a=document.querySelector('.scr-btn.act');return a?a.textContent.trim():'1';})();
 var STK={METRO:'M',BUS:'B',TRAIN:'T',TRAM:'R',SHIP:'S',r:'r',g:'g',b:'b',night_buses:'bo'};
 Object.keys(STK).forEach(function(id){var e=document.getElementById(id);if(e)e.addEventListener('change',function(){var d=STN[SCUR];if(d)d[STK[id]]=e.checked?1:0;});});
 [['offset','of'],['direction','di']].forEach(function(p){var e=document.getElementById(p[0]);if(e)e.addEventListener('change',function(){var v=isNaN(+e.value)?e.value:+e.value;var m=document.getElementById('merged_list');for(var k in STN){if(k===SCUR||(p[0]==='offset'&&m&&m.checked))STN[k][p[1]]=v;}});});
 function pickC(c){var d=document.getElementById('ddops');d.innerHTML='';var ops=OPS[c]||[];for(var i=0;i<ops.length;i++){var a=document.createElement('a');a.href='#';a.textContent=ops[i][1];if(c===CC&&ops[i][0]===CO)a.className='dd-sel';(function(cc,code,name){a.onclick=function(e){e.preventDefault();chCO(cc,code,name);return false;};})(c,ops[i][0],ops[i][1]);d.appendChild(a);}document.querySelectorAll('.dd-grid a').forEach(function(im){im.classList.toggle('dd-sel',im.dataset.c===c);});}
-function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var sm=document.getElementById('slmsgs');if(sm)sm.style.display=(o==='sl'||o==='vt')?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
+function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=document.querySelector('.dd-grid a[data-c="'+c+'"]');var f=el?el.textContent+' \u2013 ':'';document.getElementById('opbtn').textContent=f+n;document.getElementById('opbtn').style.animation='';document.getElementById('sstring').style.animation='guide-pulse 2.5s ease-in-out infinite';var sl=document.getElementById('slsection');if(sl)sl.style.display=o==='sl'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(c==='dk'&&o==='dk_rt')?'':'none';document.getElementById('opdd').classList.remove('open');}
 var DS='{SEARCH_DS}',SSEL='{T_SEL_STN}';
 function _esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function _boardSearch(s){return fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();});}
@@ -416,7 +416,7 @@ def html():
     bc = " checked" if int(stn["blue"]) else ""
     sl_disp = "" if op_code == "SL" else "display:none;"
     _mc = s.get("msgs_color", "white")
-    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"] + "<br><small>Only some traffic operators send these messages: at the moment SL (Stockholm) and VT (V&auml;sttrafik).</small>", nb=True)
+    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"] + "<br><small>Messages about the chosen station, from the traffic operators that publish them. A station without messages shows none.</small>", nb=True)
                  + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
                  '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
                  + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + _opt("amber", _mc, "Amber") + '</select></div>')
@@ -433,8 +433,8 @@ def html():
         '<label class="line-chip" for="b"><span class="dot" style="background:#2563eb"></span>Blue</label>',
         '</div></div></div>',])
 
-    # traffic messages (SL and VT): at the bottom of the card, shown or hidden with the operator
-    disruptions = ('<div id="slmsgs" style="' + ("" if op_code in ("SL", "VT") else "display:none") + '">'
+    # traffic messages: at the bottom of the card, for every operator
+    disruptions = ('<div id="slmsgs">'
                    + devs_html + '</div>')
 
 
@@ -682,6 +682,9 @@ def html():
     time_align_html = _selrow("Time align", "time_align", _opt("left", _ta, "Left") + _opt("right", _ta, "Right"), nb=True)
     if list_icons_html:
         list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
+        # crowding icons: three figures before the time, with their own colour
+        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Only for traffic operators that send it (at the moment V&auml;sttrafik). Shown in the list display style.</small>", nb=True)
+        list_icons_html += _selrow("Crowding color", "crowd_color", _color_opts(s.get("crowd_color", "white")))
 
     # button mode: what a short press does. Turn off (0) is the standard.
     button_mode_html = ""
