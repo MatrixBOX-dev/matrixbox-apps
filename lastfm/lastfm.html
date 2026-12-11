@@ -1,6 +1,6 @@
 <div class="card">
   <div class="section-title">Last.fm Username</div>
-  <input type="text" id="username" placeholder="your username" />
+  <input type="text" id="username" placeholder="your username" onchange="pt(this)" />
 </div>
 
 <div class="card">
@@ -8,6 +8,7 @@
   <input
     type="password"
     id="api_key"
+    onchange="pt(this)"
     placeholder="your api key"
     autocomplete="off"
     style="
@@ -144,45 +145,27 @@
   </select>
 </div>
 
-<div class="card">
-  <button
-    class="btn"
-    id="savebtn"
-    onclick="save(this)"
-    style="background: #285; width: 100%"
-  >
-    &#128190; Save Settings
-  </button>
-</div>
-
 <script>
+  // Every change is sent to the board as it is made (there is no Save
+  // button). One that does not arrive says so, and the page shows the
+  // board's own settings again.
   function p(q) {
-    fetch("/?" + q, { method: "POST" });
+    fetch("/?" + q, { method: "POST" })
+      .then(function (r) {
+        if (!r.ok) throw 0;
+      })
+      .catch(function () {
+        _toast("Could not save: the board did not answer", "error");
+        load();
+      });
   }
-  function save(b) {
-    var q =
-      "username=" +
-      encodeURIComponent(document.getElementById("username").value) +
-      "&api_key=" +
-      encodeURIComponent(document.getElementById("api_key").value) +
-      "&artist_color=" +
-      document.getElementById("artist_color").value.substring(1) +
-      "&song_color=" +
-      document.getElementById("song_color").value.substring(1) +
-      "&dash_color=" +
-      document.getElementById("dash_color").value.substring(1) +
-      "&shadow_color=" +
-      document.getElementById("shadow_color").value.substring(1) +
-      "&layout=" +
-      document.querySelector("#layout-seg button.on").id.replace("lay_", "") +
-      "&align=" +
-      document.querySelector("#align-seg button.on").id.replace("al_", "") +
-      "&idle_timeout=" +
-      document.getElementById("idle_timeout").value +
-      "&save=1";
-    fetch("/?" + q, { method: "POST" }).then(function () {
-      b.textContent = "✓ Saved";
-    });
+  // A text field saves when it is left (or Enter is pressed), if it changed.
+  var was = {};
+  function pt(e) {
+    var v = e.value.trim();
+    if (v === was[e.id]) return;
+    was[e.id] = v;
+    p(e.id + "=" + encodeURIComponent(v));
   }
   function pl(m) {
     p("layout=" + m);
@@ -196,13 +179,17 @@
       b.classList.toggle("on", b.id === "al_" + a);
     });
   }
+  function load() {
   fetch("/settings")
     .then(function (r) {
       return r.json();
     })
     .then(function (s) {
-      document.getElementById("username").value = s.username || "";
-      document.getElementById("api_key").value = s.api_key || "";
+      was.username = document.getElementById("username").value = s.username || "";
+      was.api_key = document.getElementById("api_key").value = s.api_key || "";
+      document.querySelectorAll("#layout-seg button, #align-seg button").forEach(function (b) {
+        b.classList.remove("on");
+      });
       document.getElementById("artist_color").value =
         s.artist_color || "#ffffff";
       document.getElementById("song_color").value = s.song_color || "#4488ff";
@@ -217,5 +204,8 @@
         .classList.add("on");
       document.getElementById("idle_timeout").value =
         s.idle_timeout === undefined ? "10" : String(s.idle_timeout);
-    });
+    })
+    .catch(function () {});
+  }
+  load();
 </script>

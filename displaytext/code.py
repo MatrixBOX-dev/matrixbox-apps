@@ -5,6 +5,8 @@ import wifi
 import storage
 
 import load_screen
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 from __main__ import *
 
 # `from __main__ import *` above only copies whatever display/palette/etc.
@@ -694,7 +696,7 @@ def web_glyphs(request):
 
 @ampule.route("/", method="GET")
 def web_page(request):
-    return (200, {}, header("Display Text", app=True) + html_body + footer())
+    return (200, {}, header("Display Text", app=True) + (app_header("Display Text") if app_header else "") + html_body + footer())
 
 
 @ampule.route("/", method="POST")

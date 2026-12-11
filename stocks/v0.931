@@ -1,0 +1,9 @@
+{
+  "system": "1.022",
+  "v0.931": [
+    "Every setting saves itself when you change it: the Save Settings button is gone",
+    "If a change does not reach the board, the page says so and shows the board's real settings again",
+    "The top of the page has the same row as the other apps: logo, the app's name and an × that leaves the app",
+    "A long press on the button now also leaves the app during the start animation and while prices are downloaded"
+  ]
+}

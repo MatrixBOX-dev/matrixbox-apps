@@ -5,6 +5,8 @@ from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
 from web_interface import navbar as web_navbar, css as web_css, _html_cls
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
@@ -153,6 +155,7 @@ settings_note = ""
 MAP_PROXY_URL = "http://data.t-skylt.se:8099"
 
 SETTINGS_TMP = SETTINGS_FILE + ".new"
+_saved = None   # the settings text as it was last written (or read) -- see save_settings()
 
 def _fs_readonly():
     try:
@@ -169,12 +172,16 @@ def save_settings():
     to its defaults, i.e. departures mode, on the next start). If the board's
     filesystem is mounted read-only (USB drive mode: boot without the button
     held to get write access) nothing can be saved, and that is reported."""
-    global settings_note
+    global settings_note, _saved
+    data = json.dumps(settings_pv)
+    if data == _saved:
+        # The page sends every change as it is made: don't write (and blank
+        # the display) when the file already holds exactly this.
+        return True, settings_note
     if _fs_readonly():
         settings_note = "NOT SAVED: filesystem is read-only (USB drive mode). Reboot the MatrixBOX without holding the button."
         print("flights:", settings_note)
         return False, settings_note
-    data = json.dumps(settings_pv)
     err = "unknown error"
     for attempt in range(2):
         try:
@@ -187,6 +194,7 @@ def save_settings():
                 try: os.remove(SETTINGS_FILE)
                 except OSError: pass
                 os.rename(SETTINGS_TMP, SETTINGS_FILE)
+            _saved = data
             settings_note = "Settings saved."
             return True, settings_note
         except Exception as e:
@@ -196,7 +204,7 @@ def save_settings():
     return False, settings_note
 
 def load_pv_settings():
-    global settings_note
+    global settings_note, _saved
     saved = None
     why = ""
     # The .new file is only ever a complete, verified copy; it is left behind
@@ -221,6 +229,10 @@ def load_pv_settings():
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
         settings_pv[k] = ampule.url_decoder(str(settings_pv.get(k, "")))
+    # If the file holds exactly what is in use now, remember it, so a change
+    # that arrives with the same values does not write the file again.
+    if saved is not None and saved == settings_pv:
+        _saved = json.dumps(settings_pv)
 
 load_pv_settings()
 
@@ -1582,7 +1594,8 @@ def make_html():
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
             "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/system/favicon.svg?v=4\">"
             "<title>Flights</title><style>" + web_css() + "</style></head><body>"
-            + web_navbar("Flights", app=True) + "<div class=\"page\">" + body + "</div></body></html>")
+            + web_navbar("Flights", app=True) + "<div class=\"page\">"
+            + (app_header("Flights") if app_header else "") + body + "</div></body></html>")
 
 _pending_planes = False   # set by index(): viewport changed, refetch aircraft
 _pending_redraw = False   # set by index(): settings changed, redraw + refetch
@@ -1592,11 +1605,11 @@ def index(request):
     global _pending_planes, _pending_redraw, _basemap_next_try, _plane_style_dirty
     p = request.params
     changed = False
+    # The page has no Save button: it sends each change as it is made, only
+    # the setting that changed (the map position as lat + lon + zoom).
     # Snapshot viewport-affecting values before applying any changes, so we
     # can tell afterward whether the aircraft VIEWPORT actually changed
-    # (not just whether the save button was pressed -- the web form always
-    # re-submits map_lat/lon/zoom/radius on every save regardless of what
-    # the user actually touched). A cosmetic-only change (e.g. toggling
+    # (not just whether a change arrived). A cosmetic-only change (e.g. toggling
     # grayscale) shouldn't trigger a redundant OpenSky re-fetch: besides
     # being wasteful, an unlucky transient failure or momentarily-empty
     # result on that redundant fetch would silently blank out aircraft
@@ -1657,6 +1670,10 @@ def index(request):
                 _plane_style_dirty = True
             settings_pv["plane_color"] = c; changed = True
     if changed:
+        if json.dumps(settings_pv) == _saved:
+            # Same values as the file already holds: nothing to write,
+            # nothing to redraw or fetch again.
+            return (200, {}, "OK: no change")
         save_ok, save_msg = save_settings()
         # Do NOT fetch anything from the network in here. This handler runs
         # while the browser's own connection (plus the listening socket) is
@@ -1682,8 +1699,15 @@ def index(request):
                 _pending_planes = True
         _pending_redraw = True
         _basemap_next_try = 0   # user changed something: don't wait out an old backoff
-        return (200, {}, ("OK: " if save_ok else "ERR: ") + save_msg)
+        # An error status when the file could not be written, so the page
+        # shows it (the new values are still in use until the app restarts).
+        return (200 if save_ok else 500, {}, ("OK: " if save_ok else "ERR: ") + save_msg)
     return (200, {}, make_html())
+
+@ampule.route("/settings", method="GET")
+def get_settings(request):
+    # The values in use now: the page reads them back after a failed save.
+    return (200, {"Content-Type": "application/json"}, json.dumps(settings_pv))
 
 @ampule.route("/exit", method="GET")
 def do_exit(request):
@@ -1692,14 +1716,28 @@ def do_exit(request):
     return (302, {"Location": "/"}, "")
 
 # ── Main loop ─────────────────────────────────────────────────────────────────
+def _leaving():
+    """Checks the button between two slow steps (a fetch cannot be stopped
+    half way). True when the app is ending: a long press, or /exit.
+    Two reads, because the first one after a slow step only notes that the
+    button is down; the second one sees how long it has been held."""
+    for _ in range(2):
+        if check_if_button_pressed() == 2:
+            load_settings.app_running = False
+    return not load_settings.app_running
+
 splash()
 # Initial fetch + render
-if settings_pv["mode"] == "map":
+if _leaving():
+    pass
+elif settings_pv["mode"] == "map":
     fetch_planes()
-    render_map()
+    if not _leaving():
+        render_map()
 else:
     fetch_flights()
-    render()
+    if not _leaving():
+        render()
 last_board_check = time.monotonic()
 last_map_tick = time.monotonic()
 MAP_TICK_INTERVAL = 1.0  # reposition aircraft sprites at least this often
@@ -1736,6 +1774,7 @@ while load_settings.app_running:
             if _pending_planes:
                 _pending_planes = False
                 fetch_planes()
+                if _leaving(): break
             render_map()
             last_map_tick = time.monotonic()
         else:
@@ -1757,6 +1796,7 @@ while load_settings.app_running:
         # the basemap itself actually needs refetching.
         if (now - last_planes_fetch) >= settings_pv["refresh"]:
             fetch_planes()
+            if _leaving(): break
         if (now - last_map_tick) >= MAP_TICK_INTERVAL:
             render_map()
             last_map_tick = now

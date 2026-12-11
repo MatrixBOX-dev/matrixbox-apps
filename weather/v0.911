@@ -1,0 +1,9 @@
+{
+  "system": "1.022",
+  "v0.911": [
+    "Every setting saves itself when you change it: the Save Settings button is gone",
+    "The city is set when you leave the field or press Enter, and the page shows which refresh time is chosen",
+    "If a change does not reach the board, the page says so and shows the board's own settings again",
+    "The page has the same top row as the other apps: the logo, the app's name and an × button that leaves the app"
+  ]
+}

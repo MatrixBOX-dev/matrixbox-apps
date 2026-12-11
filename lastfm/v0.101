@@ -1,0 +1,7 @@
+{
+  "description": "Displays your Last.fm data requires a username and an API key",
+  "icon": 0,
+  "emoji": "🎵",
+  "system": "1.022",
+  "v0.101": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app", "No Save button: every change saves itself (username and API key when you leave the field)"]
+}

@@ -3,6 +3,8 @@ import sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 try: import bitmaptools
 except: bitmaptools = None
 # Shared fonts (matrixbox-fonts). A font that is not in /fonts yet is downloaded the first time it is
@@ -1042,7 +1044,7 @@ def startup(status_line=""):
 # -- WEB -----------------------------------------------------------------------
 @ampule.route("/", method="GET")
 def page(request):
-    return (200, {}, header("News", app=True) + html_body + footer())
+    return (200, {}, header("News", app=True) + (app_header("News") if app_header else "") + html_body + footer())
 
 @ampule.route("/exit", method="GET")
 def exit_app(request):
