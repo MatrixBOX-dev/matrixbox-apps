@@ -683,7 +683,7 @@ def html():
     if list_icons_html:
         list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
         # crowding icons: three figures before the time, with their own colour
-        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures lit for few, some or many people, the others in dark gray. Only for traffic operators that send it (at the moment V&auml;sttrafik). Shown in the list display style.</small>", nb=True)
+        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Only for traffic operators that send it (at the moment V&auml;sttrafik). Shown in the list display style.</small>", nb=True)
         list_icons_html += _selrow("Crowding color", "crowd_color", _color_opts(s.get("crowd_color", "orange")))
 
     # button mode: what a short press does. Turn off (0) is the standard.

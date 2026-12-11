@@ -83,14 +83,14 @@ try: _make_list_icons()
 except Exception as e: print("List icons not made:", e)
 del _LIST_ICON_ART, _make_list_icons
 # Crowding icons for the list (setting "crowd_icons"): three small figures before the time, one,
-# two or three of them lit (few, some, many people on board), the others in dark gray. One glyph
+# two or three of them lit (few, some, many people on board), the others stay dark. One glyph
 # per level in each list font (CROWD_ICONS, keyed by the level as the data server sends it), and
 # an empty glyph of the same width (CROWD_PAD) that keeps the place free in the time text.
 # The glyphs hold their colours themselves (a row is a text of palette numbers), so they are
 # made again when the colour setting changes: make_crowd_icons(lit, dim).
 CROWD_ICONS = {"1": "\ue011", "2": "\ue012", "3": "\ue013"}
 CROWD_PAD = "\ue010"
-CROWD_NONE = "\ue014"       # a departure without a level: all three figures in dark gray
+CROWD_NONE = "\ue014"       # a departure without a level: no figures (an empty place)
 def make_crowd_icons(lit_color, dim_color):
     _mini = ("#", ".", "#", "#", "#")
     _small = (".#.", ".#.", "###", ".#.", ".#.", "#.#", "#.#")

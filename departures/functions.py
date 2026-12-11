@@ -849,9 +849,7 @@ def disp_init():
     varinit.palette[3] = 0x000765      # morkbla
     varinit.palette[4] = (100,0,0)     # rod
     varinit.palette[5] = (20,20,20)    # grå
-    # Dark gray, for the unlit figures of the crowding icons. 16 is the weakest light the display
-    # can give (it has 16 steps per colour: anything under 16 is off).
-    varinit.palette[6] = (16,16,16)
+    varinit.palette[6] = (20,20,20)    # grå
     varinit.palette[7] = (0,20,0)    # grå
     varinit.display.root_group = varinit.group
     varinit.text = load_text()
@@ -2442,7 +2440,7 @@ def _list_mode(mini=False, half=False):
         _cc = _SEG_CODE.get(varinit.settings.get("crowd_color"), 1)
         if getattr(varinit, "crowd_made", None) != _cc:
             try:
-                dicts.make_crowd_icons(_cc, 6)
+                dicts.make_crowd_icons(_cc, 0)     # (the figures that are not lit stay dark)
                 for _k in [_k for _k in _GLYPHS if _k[1] in (dicts.CROWD_PAD, dicts.CROWD_NONE) or _k[1] in dicts.CROWD_ICONS.values()]: del _GLYPHS[_k]
                 varinit.crowd_made = _cc
             except Exception as e:
