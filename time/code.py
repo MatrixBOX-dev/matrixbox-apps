@@ -7,10 +7,8 @@ from load_screen import *
 try: from web_components import app_header
 except ImportError: app_header = None   # system before 1.022: no shared header row
 
-# Invisible 1px-wide glyph for pixel-precise padding. Falls back to "("
-# (also blank, same width) while the OS-side font update from #25 is still
-# rolling out.
-BLANK = "\x00" if "\x00" in font_mini and "\x00" in font_small and "\x00" in font_large else "("
+# Invisible 1px-wide glyph for pixel-precise padding
+BLANK = "\x00"
 
 with open("time.html") as f: html_body = f.read()
 
