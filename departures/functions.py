@@ -2654,6 +2654,18 @@ def _list_mode(mini=False, half=False):
             if _crowd_on and isinstance(trainlist, list):
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 11 and _a[11] in dicts.CROWD_ICONS: _crowd[0] = True; break
+            # The icons stand in one column, right before the widest time on the screen: a time
+            # with one digit starts with an empty place, and when every time on the screen has
+            # one, the icons move in over it (no wide gap between icon and time).
+            _crowd_shift = 0
+            if _crowd[0]:
+                _crowd_shift = -1
+                for _a in _vis:
+                    if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+                        _m = _time_text(_a, False).replace(dicts.CROWD_PAD, "")
+                        _w = strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
+                        if _crowd_shift < 0 or _w < _crowd_shift: _crowd_shift = _w
+                if _crowd_shift < 0: _crowd_shift = 0
 
             # Time align Left: the widest time on the screen sets the column all times start in.
             _time_w = 0
@@ -2860,7 +2872,7 @@ def _list_mode(mini=False, half=False):
                                  sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
                     if _cg:
                         renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
-                                     target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
+                                     target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
@@ -2876,7 +2888,7 @@ def _list_mode(mini=False, half=False):
                     varinit.overlay_tg.hidden = False
                 else:
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x)
-                    if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x)
+                    if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x + _crowd_shift)
                     _drawn = False
                     if _cell_scroll:
                         # The whole name goes into a bitmap of its own; the part that fits is
