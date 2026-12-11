@@ -18,6 +18,8 @@ from load_screen import (
     window,
 )
 from web_interface import footer, header
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 from __main__ import socket
 
@@ -164,7 +166,7 @@ def paint_exit(request):
 def paint_home(request):
     ip = str(wifi.radio.ipv4_address) if wifi.radio.ipv4_address else "OFFLINE"
     body = html_body.replace("__IP__", ip)
-    return (200, {}, header("Paint", app=True) + body + footer())
+    return (200, {}, header("Paint", app=True) + (app_header("Paint") if app_header else "") + body + footer())
 
 
 @ampule.route("/info", method="GET")

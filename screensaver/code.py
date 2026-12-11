@@ -1,4 +1,6 @@
 from __main__ import *
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 import sys
 
 EFFECTS = []
@@ -46,7 +48,7 @@ def sv_index(request):
         fragment = getattr(mod, "SETTINGS_FRAGMENT", "") if mod else ""
         script = ("<script>function svSwitch(v){fetch('/?effect='+v,{method:'POST'})"
                   ".then(function(){setTimeout(function(){location.reload()},1500)})}</script>")
-        return (200, {}, header("Screensaver", app=True) + dropdown + fragment + script + footer())
+        return (200, {}, header("Screensaver", app=True) + (app_header("Screensaver") if app_header else "") + dropdown + fragment + script + footer())
     except Exception as e:
         return (200, {}, "ERR: " + str(e))
 

@@ -1,11 +1,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
 /* Flights' own rules, added after the system stylesheet (web_interface.css()).
-   Same look as Departures: brand header and switches. */
-.brand-header{display:flex;align-items:center;margin:0 6px 12px}
-.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
-.brand-name b{color:var(--accent);font-weight:900}
-.brand-name span{font-weight:500;color:var(--text)}
+   The header row (logo, name, exit) comes from the system: app_header(). */
 body{font-size:14px;line-height:1.5}
 .page input[type=text],.page input[type=number]{height:38px;padding:0 12px;font-size:.85rem}
 .hidden{display:none}
@@ -23,15 +19,8 @@ body{font-size:14px;line-height:1.5}
 .crosshair::before{left:7px;top:0;width:2px;height:16px}
 .crosshair::after{top:7px;left:0;height:2px;width:16px}
 #loccoords{font-family:'Cascadia Mono','Consolas',monospace;font-size:.78rem;color:var(--muted);margin-bottom:4px}
-#msg{font-size:.84rem;margin-top:10px;text-align:center;min-height:1.2em}
-#msg.ok{color:#00a050}
-#msg.err{color:#d03030}
 .status-line{font-size:.82rem;color:var(--text);line-height:1.5;word-break:break-word}
 </style>
-
-<header class="brand-header">
-  <span class="brand-name">Matrix<b>BOX</b> <span>Flights</span></span>
-</header>
 
 <div class="card" id="c_map">
   <div class="section-title">Live map</div>
@@ -44,7 +33,7 @@ body{font-size:14px;line-height:1.5}
     </div>
   </div>
   <div id="loccoords">lat {MAP_LAT}, lon {MAP_LON}, zoom {MAP_ZOOM}</div>
-  <div class="hint">Pan and zoom so the red cross is on your spot, then save. The display shows exactly this view.</div>
+  <div class="hint">Pan and zoom so the red cross is on your spot. The display shows exactly this view, a moment after you let go.</div>
   <div class="toggle-row" style="margin-top:8px">
     <label for="map_grayscale" class="toggle-label">Grayscale basemap</label>
     <label class="switch"><input type="checkbox" id="map_grayscale" {CHK_GRAYSCALE}><span class="slider"></span></label>
@@ -73,12 +62,10 @@ body{font-size:14px;line-height:1.5}
   </details>
 </div>
 
-<button type="button" class="btn btn-full btn-success" onclick="save()">Save settings</button>
-<div id="msg">{NOTE}</div>
-
 <div class="card" style="margin-top:12px">
   <div class="section-title">Status</div>
   <div class="status-line">{STATUS}</div>
+  <div class="hint">{NOTE}</div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -96,33 +83,88 @@ function initMap(){
   }).addTo(locmap);
   locmap.on('move zoom',updateCoords);
   updateCoords();
+  sentView=viewKey();
+  // Save the position when the map comes to rest (a drag or a zoom has ended),
+  // not while it moves. The short wait makes one save out of several zoom steps.
+  locmap.on('movestart zoomstart',function(){clearTimeout(viewTimer)});
+  locmap.on('moveend',function(){clearTimeout(viewTimer);viewTimer=setTimeout(saveView,700)});
 }
 function updateCoords(){
   var c=locmap.getCenter();
   $('loccoords').innerText='lat '+c.lat.toFixed(6)+', lon '+c.lng.toFixed(6)+', zoom '+locmap.getZoom();
 }
 
-function show(text,ok){
-  var m=$('msg');
-  m.innerText=text;
-  m.className=ok?'ok':'err';
+// No Save button: every change is sent by itself, as it is made.
+// p() sends one change. Nothing is shown when it worked. When it failed, an
+// error is shown and the controls go back to what the board really has.
+function p(d){
+  return fetch('/?'+d).then(function(r){
+    if(r.ok)return r;
+    return r.text().then(function(t){throw (t.indexOf('ERR: ')===0?t.replace(/^ERR: (NOT SAVED: )?/,''):'')});
+  }).catch(function(e){
+    _toast(typeof e==='string'&&e?'Could not save: '+e:'Could not save: the board did not answer','error');
+    loadSettings();throw 0;
+  });
 }
 
-function save(){
-  // Read the live map view directly, so what you see is what gets saved.
+// The map position: lat, lon and zoom go together, as one setting.
+var sentView='',viewTimer=null;
+function viewKey(){
   var c=locmap.getCenter();
-  var url='/?mode=map&refresh='+$('refresh').value;
-  url+='&map_lat='+c.lat+'&map_lon='+c.lng+'&map_zoom='+locmap.getZoom();
-  url+='&map_radius='+$('map_radius').value;
-  url+='&map_grayscale='+($('map_grayscale').checked?'1':'0');
-  url+='&plane_size='+$('plane_size').value+'&plane_color='+encodeURIComponent($('plane_color').value);
-  url+='&opensky_client_id='+encodeURIComponent($('opensky_client_id').value.trim());
-  url+='&opensky_client_secret='+encodeURIComponent($('opensky_client_secret').value.trim());
-  show('Saving...',true);
-  fetch(url).then(function(r){return r.text()}).then(function(t){
-    show(t.replace(/^(OK|ERR): /,''),t.indexOf('OK')===0);
-  }).catch(function(){show('Could not reach the device',false)});
+  return 'map_lat='+c.lat.toFixed(6)+'&map_lon='+c.lng.toFixed(6)+'&map_zoom='+locmap.getZoom();
+}
+function saveView(){
+  var k=viewKey();
+  if(k===sentView)return;
+  sentView=k;
+  p(k).catch(function(){});
+}
+
+// Number and text fields: saved when the field is left or Enter is pressed,
+// and only if the value changed. FIELDS: element id -> name in the request.
+var FIELDS={map_radius:'map_radius',refresh:'refresh',opensky_client_id:'opensky_client_id',opensky_client_secret:'opensky_client_secret'};
+var sent={};
+function commit(id){
+  var el=$(id),v=el.value.trim();
+  if(el.type==='number'){
+    var n=parseInt(v,10);
+    if(isNaN(n)){el.value=sent[id];return}
+    n=Math.max(+el.min,Math.min(+el.max,n));
+    v=String(n);
+  }
+  el.value=v;
+  if(v===sent[id])return;
+  sent[id]=v;
+  p(FIELDS[id]+'='+encodeURIComponent(v)).catch(function(){});
+}
+function initFields(){
+  Object.keys(FIELDS).forEach(function(id){
+    var el=$(id);
+    sent[id]=el.value.trim();
+    el.addEventListener('blur',function(){commit(id)});
+    el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();commit(id)}});
+  });
+  // A switch and a select save when they change; the colour picker when it is closed.
+  $('map_grayscale').addEventListener('change',function(){p('map_grayscale='+(this.checked?'1':'0')).catch(function(){})});
+  $('plane_size').addEventListener('change',function(){p('plane_size='+this.value).catch(function(){})});
+  $('plane_color').addEventListener('change',function(){p('plane_color='+encodeURIComponent(this.value)).catch(function(){})});
+}
+
+// After a failed save: read the settings back from the board.
+function loadSettings(){
+  fetch('/settings').then(function(r){return r.json()}).then(function(d){
+    $('map_grayscale').checked=!!d.map_grayscale;
+    $('plane_size').value=d.plane_size==='small'?'small':'default';
+    $('plane_color').value=d.plane_color;
+    var f={map_radius:d.map_radius_nm,refresh:d.refresh,opensky_client_id:d.opensky_client_id,opensky_client_secret:d.opensky_client_secret};
+    Object.keys(f).forEach(function(id){sent[id]=String(f[id]);$(id).value=sent[id]});
+    clearTimeout(viewTimer);
+    locmap.setView([d.map_lat,d.map_lon],d.map_zoom,{animate:false});
+    clearTimeout(viewTimer);
+    sentView=viewKey();
+  }).catch(function(){});
 }
 
 initMap();
+initFields();
 </script>

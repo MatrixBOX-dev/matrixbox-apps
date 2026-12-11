@@ -4,6 +4,8 @@ import displayio, bitmaptools
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 # Invisible 1px-wide glyph for pixel-precise padding. Falls back to "("
 # (also blank, same width) while the OS-side font update from #25 is still
@@ -40,7 +42,16 @@ _DEFAULTS = {"function": "clock", "mode": "digital",
 for _k, _v in _DEFAULTS.items():
     if _k not in cfg: cfg[_k] = _v
 
+_saved = None          # the settings as they were last written
 def save_cfg():
+    """Writes the settings file, but only when something changed: each write
+    stops the display for a moment, and the page sends every change as it is
+    made. The display is hidden during the write."""
+    global _saved
+    text = json.dumps(cfg)
+    if text == _saved: return
+    try: display.root_group.hidden = True; refresh()
+    except: pass
     try:
         # A single f.write(json.dumps(...)) call, NOT json.dump(obj, f) --
         # the latter streams the serialization into f via many small
@@ -49,9 +60,12 @@ def save_cfg():
         # matter the filename. A single write of the whole string is the
         # pattern proven to work (see the /scroller app's save_settings()).
         with open(SETTINGS_FILE, "w") as f:
-            f.write(json.dumps(cfg))
+            f.write(text)
+        _saved = text
     except Exception as e:
         print("time: save_cfg() failed:", e)
+    try: display.root_group.hidden = False
+    except: pass
 
 def hex_to_rgb(h):
     h = h.lstrip('#')
@@ -111,6 +125,7 @@ def _render_dim_text(text, x, y):
                      skip_source_index=0)
 
 load_screen.currentfont = selectfont(cfg["font"])
+_saved = json.dumps(cfg)   # what the file holds now (with the standard values filled in)
 
 # ── Stopwatch / countdown state machine (from the old /stopwatch app) ───────
 SW_STOPPED  = 0
@@ -164,7 +179,7 @@ def exit_webinterface(request):
 
 @ampule.route("/", method="GET")
 def webinterface(request):
-    return (200, {}, header("Time", app=True) + html_body + footer())
+    return (200, {}, header("Time", app=True) + (app_header("Time") if app_header else "") + html_body + footer())
 
 @ampule.route("/settings", method="GET")
 def get_settings(request):
@@ -192,12 +207,6 @@ _ANALOG_RESET = ["show_border", "show_dots"]
 def time_webinterface_post(request):
     global cfg, delay, temp_string, _last_analog, _last_tstr
     p = request.params
-    if "save" in p:
-        display.root_group.hidden = True; refresh()
-        save_cfg()
-        display.root_group.hidden = False
-        delay = 0
-
     if "action" in p:
         a = p["action"]
         if   a == "start":  _start()
@@ -271,6 +280,12 @@ def time_webinterface_post(request):
             try: temp_string = fetch_temperature()
             except: pass
         delay = 0
+    # Every change saves itself. save_cfg() only writes when a setting really
+    # changed, so a timer action (start, pause, reset) writes nothing. A colour
+    # picker that is still moving sends live=1: shown at once, written when the
+    # picker is closed.
+    if "live" not in p:
+        save_cfg()
     return (200, {}, "ok")
 
 def update_datetime():

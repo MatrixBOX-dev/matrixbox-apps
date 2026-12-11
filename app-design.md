@@ -132,20 +132,29 @@ web interface while the app runs.
 - The content sits in `.page` (at most 480 px wide). Group settings in
   `.card` blocks, each starting with a `.section-title`.
 - **Every app has an "×" button that leaves the app**, at the top of its
-  page, on the same row as the app's title and at the right end of it (see
-  News or Flights). It opens `/exit`, which ends the app and shows the
-  board's start page:
-  `<a class="app-close" href="/exit" title="Exit app" aria-label="Exit app">&times;</a>`.
-  The system has no style for it yet: copy the `.brand-header` and
-  `.app-close` rules from `news/news.html` in matrixbox-apps (a 34 px square, black with
-  a white "×", white with a black "×" in the dark skin, red when pointed at).
-  This goes for third party apps too. It is the web page's way out, as the
-  long press is the button's.
-- Official MatrixBOX apps have a brand header at the top of the page: the
-  logo, then only the app's name (not "MatrixBOX" in words: the logo says
-  it), and the "×" button.
-- A third party app chooses its own header and logo. It does not use the
-  MatrixBOX logo.
+  page, on the same row as the app's name and at the right end of it. It
+  opens `/exit`, which ends the app and shows the board's start page. It is
+  the web page's way out, as the long press is the button's.
+- The row comes from the system (v1.022 and later), so it looks the same in
+  every app. Put `app_header("App name")` first in the page's content,
+  right after `header(...)`:
+
+  ```python
+  try: from web_components import app_header
+  except ImportError: app_header = None   # system before 1.022: no shared header row
+
+  header("News", app=True) + (app_header("News") if app_header else "") + html_body + footer()
+  ```
+
+  - Official MatrixBOX apps: `app_header("News")` shows the MatrixBOX logo,
+    then only the app's name (not "MatrixBOX" in words: the logo says it),
+    and the "×". Name `"system": "1.022"` in the version file.
+  - Third party apps do not use the MatrixBOX logo:
+    `app_header("My app", logo=False)` for the name and the "×" only, or
+    `app_header("My app", logo='<svg ...>')` with the app's own logo.
+  - On an older system the row is left out ("Exit App" in the navbar is
+    still there).
+  - Never build this row or style the "×" yourself.
 
 ### Colours and the two skins
 

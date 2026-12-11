@@ -3,6 +3,8 @@ import sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 microcontroller.cpu.frequency = 160000000
 
@@ -12,8 +14,10 @@ DISP_H = settings["height"]
 try:
     with open("stocksettings.txt") as f:
         cfg = json.loads(f.read())
+    _saved = json.dumps(cfg)          # the settings as they were last written
 except:
     cfg = {"symbols": "AAPL,MSFT,GOOG,AMZN,TSLA", "interval": 60}
+    _saved = None
 
 if "mode" not in cfg:
     cfg["mode"] = "scroll"
@@ -98,6 +102,23 @@ def _fetch_one(sym):
         except: pass
         return None
 
+_short_press = False   # a short press that came during a download, for the main loop
+
+def _button_wants_out():
+    """Looks at the button during long work (the downloads). True when a long press came:
+    the app is then set to end. A few quick looks, so a press that starts during one
+    download is counted from there and seen as long after the next one."""
+    global _short_press
+    for i in range(3):
+        b = check_if_button_pressed()
+        if b == 2:
+            load_settings.app_running = False
+            return True
+        if b == 1:
+            _short_press = True
+        time.sleep(0.025)
+    return False
+
 def fetch_quotes():
     global quotes
     syms = cfg["symbols"].replace(" ", "")
@@ -108,6 +129,8 @@ def fetch_quotes():
         sym = sym.strip()
         if not sym:
             continue
+        if _button_wants_out():
+            return                    # leaving the app: keep the quotes as they were
         q = _fetch_one(sym)
         if q:
             result.append((sym, q[0], q[1]))
@@ -123,10 +146,16 @@ def _display_name(sym):
     return DISPLAY_NAMES.get(sym, sym)
 
 def _save_cfg():
+    """Writes the settings file, but only when something changed: each write stops the display
+    for a moment, and the page sends every change as it is made."""
+    global _saved
+    text = json.dumps(cfg)
+    if text == _saved: return
     try:
         with open("stocksettings.txt", "w") as f:
-            f.write(json.dumps(cfg))
-    except: pass
+            f.write(text)
+        _saved = text
+    except Exception as e: print("Could not save settings:", e)
 
 def _fmt_price(price):
     p_str = str(price)
@@ -588,6 +617,9 @@ def splash():
         t = time.monotonic() - t0
         if t >= 2.4:
             break
+        if check_if_button_pressed() == 2:    # long press: leave the app
+            load_settings.app_running = False
+            break
         sb.fill(C_BLACK)
         _render_text_to_bmp(sb, tiny, tiny_x, y_block, C_ORANGE, fm, DISP_W, DISP_H)
 
@@ -651,7 +683,7 @@ def search_symbols(request):
 
 @ampule.route("/", method="GET")
 def stock_interface(request):
-    return (200, {}, header("Stocks", app=True) + html_body + footer())
+    return (200, {}, header("Stocks", app=True) + (app_header("Stocks") if app_header else "") + html_body + footer())
 
 @ampule.route("/exit", method="GET")
 def exit_interface(request):
@@ -717,7 +749,6 @@ def stock_post(request):
         cfg["symbols"] = ",".join(syms)
         quotes[:] = [q for q in quotes if q[0] != sym]
         rebuild = True
-        _save_cfg()
     if "add" in request.params:
         sym = ampule.url_decoder(request.params["add"]).strip().upper()
         syms = [x for x in cfg["symbols"].replace(" ", "").split(",") if x]
@@ -735,17 +766,15 @@ def stock_post(request):
             cfg["symbols"] = ",".join([x for x in syms if x != sym])
             return (200, {}, "notfound")
         rebuild = True
-        _save_cfg()
     if rebuild:
         _rebuild_current_mode()
-    if "save" in request.params:
-        _save_cfg()
+    _save_cfg()   # every change saves itself; nothing is written when nothing changed
     return (200, {}, "ok")
 
 # Main loop
 splash()
-fetch_quotes()
-_rebuild_current_mode()
+if load_settings.app_running: fetch_quotes()
+if load_settings.app_running: _rebuild_current_mode()
 last_fetch     = time.monotonic()
 graph_last_adv = time.monotonic()
 while load_settings.app_running:
@@ -786,6 +815,9 @@ while load_settings.app_running:
     ampule.listen(socket)
 
     b = check_if_button_pressed()
+    if b == 0 and _short_press:
+        b = 1
+    _short_press = False
     if b == 1:
         # Cycle scroll → list → graph → scroll
         _modes = ["scroll", "list", "graph"]
@@ -796,10 +828,13 @@ while load_settings.app_running:
         _rebuild_current_mode()
     elif b == 2:
         load_settings.app_running = False
+        break
 
     # Periodic refresh
     if time.monotonic() - last_fetch > cfg.get("interval", 60):
         fetch_quotes()
+        if not load_settings.app_running:     # long press during the download
+            break
         if cfg["mode"] != "graph":
             _rebuild_current_mode()
         last_fetch = time.monotonic()

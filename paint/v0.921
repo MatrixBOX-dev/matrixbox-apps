@@ -1,0 +1,8 @@
+{
+  "description": "A canvas for you to paint, on web or via API",
+  "emoji": "✏️",
+  "v0.91": ["Documented API for remote use"],
+  "v0.92": ["Improve web UI", "Add fullscreen support"],
+  "system": "1.022",
+  "v0.921": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app", "The drawing card is titled \"Canvas\""]
+}

@@ -1,10 +1,3 @@
-<header class="brand-header">
-<div class="brand-lockup">
-<svg class="brand-mark" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#000"/><polyline points="6,21 11.5,14.5 15.5,18 23,9.5" fill="none" stroke="#3ddc84" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><polyline points="18.5,9 23.5,9 23.5,14" fill="none" stroke="#ff8a1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-<span class="brand-name">Matrix<b>BOX</b> <span>Stocks</span></span>
-</div>
-</header>
-
 <div class="card">
 <div class="section-title">Live Quotes <span id="qt" class="qt"></span></div>
 <div id="ql"><p class="qempty">Loading&hellip;</p></div>
@@ -87,15 +80,7 @@
 </div>
 </div>
 
-<button class="btn btn-full" onclick="sv()">&#128190; Save Settings</button>
-
 <style>
-.brand-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 6px 12px}
-.brand-lockup{display:flex;align-items:center;gap:10px;color:var(--text)}
-.brand-mark{width:30px;height:30px;flex-shrink:0}
-.brand-name{font-size:1.45rem;font-weight:800;letter-spacing:-.6px;color:var(--text)}
-.brand-name b{color:var(--accent);font-weight:900}
-.brand-name span{font-weight:500;color:var(--text)}
 .qt{float:right;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted)}
 .qempty{color:var(--muted);font-size:.88rem;padding:8px 0}
 .hint{color:var(--muted);font-size:.78rem;margin-top:10px}
@@ -131,7 +116,9 @@ var symbols=[];
 var busy=false;
 var NAMES={"GC=F":"Gold","SI=F":"Silver","BTC-USD":"Bitcoin"};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
-function p(d){return fetch("/?"+d,{method:"POST"})}
+// Sends one change to the board, which saves it. Gives false when it failed: an error shows
+// and the settings are read again, so the controls go back to what the board has.
+function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){if(!r.ok)throw 0;return r}).catch(function(){_toast("Could not save: the board did not answer","error");ls();return false})}
 function setOn(prefix,val){document.querySelectorAll(".seg button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
 function sb(on){p("border="+(on?1:0))}
 function sbg(on){p("background="+(on?1:0))}
@@ -141,7 +128,6 @@ function si(n){p("interval="+n);setOn("i",n)}
 function sf(f){p("font="+f);setOn("f_",f)}
 function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("graph_opts").style.display=m==="graph"?"":"none"}
 function sgr(r){p("graph_range="+r);setOn("gr_",r)}
-function sv(){p("save=1").then(function(){_toast("Settings saved")})}
 
 function renderChips(){
   var full=symbols.length>=8;
@@ -178,7 +164,7 @@ function rmSym(s){
   var row=document.querySelector('.qx[data-s="'+s+'"]');
   if(row)row.closest(".q").remove();
   renderChips();
-  p("remove="+encodeURIComponent(s)).then(function(){_toast("Removed "+(NAMES[s]||s));lq()});
+  p("remove="+encodeURIComponent(s)).then(function(r){if(r)_toast("Removed "+(NAMES[s]||s));lq()});
 }
 
 function addSym(s){

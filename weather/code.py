@@ -2,6 +2,8 @@ from __main__ import *
 import sys, time, random, math, bitmaptools
 import load_screen
 from check_button import check_if_button_pressed
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 microcontroller.cpu.frequency = 240000000
 
@@ -42,6 +44,22 @@ for k, v in [("city", ""), ("lat", 0.0), ("lon", 0.0), ("unit", "C"), ("interval
     if k not in cfg:
         cfg[k] = v
 
+_saved = json.dumps(cfg)   # the settings as they were last written (or read)
+def save_cfg():
+    """Writes the settings file, but only when something changed: the page sends every change
+    as it is made. False when the file could not be written."""
+    global _saved
+    text = json.dumps(cfg)
+    if text == _saved: return True
+    try:
+        with open("weathersettings.txt", "w") as f:
+            f.write(text)
+        _saved = text
+        return True
+    except Exception as e:
+        print("Could not save settings:", e)
+        return False
+
 # ── HTML (using shared design system from web_interface.py) ───────────────────
 _CONTENT = """
 <div class="card">
@@ -58,7 +76,7 @@ _CONTENT = """
 <div class="section-title">Location</div>
 <label>City name</label>
 <div style="display:flex;gap:8px">
-<input type="text" id="city" placeholder="e.g. Stockholm">
+<input type="text" id="city" placeholder="e.g. Stockholm" onchange="sc()">
 <button class="btn" onclick="sc()">Set</button>
 </div>
 </div>
@@ -86,32 +104,34 @@ _CONTENT = """
 <div class="card">
 <div class="section-title">Auto-refresh Interval</div>
 <div class="action-row" style="margin-top:8px">
-<button class="btn btn-ghost" onclick="si(60)">1 min</button>
-<button class="btn btn-ghost" onclick="si(300)">5 min</button>
-<button class="btn btn-ghost" onclick="si(600)">10 min</button>
+<button class="btn btn-ghost" id="i60" onclick="si(60)">1 min</button>
+<button class="btn btn-ghost" id="i300" onclick="si(300)">5 min</button>
+<button class="btn btn-ghost" id="i600" onclick="si(600)">10 min</button>
 </div>
 </div>
-<button class="btn btn-full" style="margin-top:4px" onclick="sv()">&#128190; Save Settings</button>
 <script>
-function p(d,cb){fetch("/?"+d,{method:"POST"}).then(function(r){return r.json()}).then(function(j){if(cb)cb(j)}).catch(function(){})}
-function sc(){var c=document.getElementById("city").value.trim();if(!c)return;p("city="+encodeURIComponent(c),function(j){var m=document.getElementById("msg");if(j.error){m.textContent=j.error;}else{m.textContent="";lw();}})}
-function su(u){p("unit="+u);uh(u)}
+// Every change is sent to the board as it is made (there is no Save button). One that does not
+// arrive says so, and the page shows the board's own settings again.
+var CITY=null;
+function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){_toast("Could not save: the board did not answer","error");ls();throw 0})}
+function sc(){var e=document.getElementById("city"),c=e.value.trim();if(!c||c===CITY)return;CITY=c;p("city="+encodeURIComponent(c)).then(function(j){var m=document.getElementById("msg");if(j.error){m.textContent=j.error;CITY=null;}else{m.textContent="";if(j.city){e.value=j.city;CITY=j.city;}lw();}}).catch(function(){})}
+function su(u){p("unit="+u).catch(function(){});uh(u)}
 function uh(u){document.getElementById("uc").style.opacity=u==="C"?"1":"0.4";document.getElementById("uf").style.opacity=u==="F"?"1":"0.4";}
-function stk(v){p("clock="+v);ckh(v)}
+function stk(v){p("clock="+v).catch(function(){});ckh(v)}
 function ckh(v){document.getElementById("ckon").style.opacity=v?"1":"0.4";document.getElementById("ckoff").style.opacity=v?"0.4":"1";}
-function scm(m){p("clockmode="+m);cmh(m)}
+function scm(m){p("clockmode="+m).catch(function(){});cmh(m)}
 function cmh(m){document.getElementById("cm24").style.opacity=m==="24"?"1":"0.4";document.getElementById("cm12").style.opacity=m==="12"?"1":"0.4";}
-function si(n){p("interval="+n)}
-function sv(){p("save=1")}
-function rf(){p("refresh=1",function(){lw()})}
+function si(n){p("interval="+n).catch(function(){});ih(n)}
+function ih(n){[60,300,600].forEach(function(k){document.getElementById("i"+k).style.opacity=k==n?"1":"0.4"})}
+function rf(){fetch("/?refresh=1",{method:"POST"}).then(function(){lw()}).catch(function(){})}
 function lw(){fetch("/weather").then(function(r){return r.json()}).then(function(d){var t=document.getElementById("wt");if(d.temp!==null&&d.temp!==undefined){var u=d.unit==="F"?"°F":"°C";t.textContent=d.temp.toFixed(1)+u;}else{t.textContent="--";}document.getElementById("wc").textContent=d.desc||"--";document.getElementById("wl").textContent=d.city||"";}).catch(function(){})}
-function ls(){fetch("/settings").then(function(r){return r.json()}).then(function(d){if(d.city)document.getElementById("city").value=d.city;uh(d.unit||"C");ckh(d.clock||0);cmh(d.clockmode||"24");}).catch(function(){})}
+function ls(){fetch("/settings").then(function(r){return r.json()}).then(function(d){document.getElementById("city").value=d.city||"";CITY=d.city||null;uh(d.unit||"C");ckh(d.clock||0);cmh(d.clockmode||"24");ih(d.interval||300);}).catch(function(){})}
 ls();lw();setInterval(lw,20000);
 </script>
 """
 
 try:
-    html = header("Weather", app=True) + _CONTENT + footer()
+    html = header("Weather", app=True) + (app_header("Weather") if app_header else "") + _CONTENT + footer()
 except Exception as _e:
     print("HTML build error:", _e)
     html = "<html><body><h2>Weather</h2><a href='/exit'>Exit</a></body></html>"
@@ -140,7 +160,7 @@ function dm(m){fetch("/debug?mode="+m,{method:"POST"}).then(function(r){return r
 </script>
 """
 try:
-    _DEBUG_HTML = header("Debug", app=True) + _DEBUG_CONTENT + footer()
+    _DEBUG_HTML = header("Debug", app=True) + (app_header("Weather") if app_header else "") + _DEBUG_CONTENT + footer()
 except Exception:
     _DEBUG_HTML = "<html><body><h2>Debug</h2></body></html>"
 
@@ -775,6 +795,8 @@ def wx_post(request):
             cfg["lon"]  = lon
             fetch_weather()
             last_fetch = time.monotonic()
+            if not save_cfg():
+                return (500, {}, json.dumps({"error": "Could not save"}))
             return (200, {}, json.dumps({"ok": True, "city": name}))
         except Exception as e:
             print("Geocode error:", e)
@@ -798,12 +820,9 @@ def wx_post(request):
     if "refresh" in params:
         fetch_weather()
         last_fetch = time.monotonic()
-    if "save" in params:
-        try:
-            with open("weathersettings.txt", "w") as f:
-                f.write(json.dumps(cfg))
-        except Exception:
-            pass
+    # Every change saves itself: the file is written only when a setting really changed.
+    if not save_cfg():
+        return (500, {}, json.dumps({"error": "Could not save"}))
     return (200, {}, json.dumps({"ok": True}))
 
 # ── Startup ───────────────────────────────────────────────────────────────────

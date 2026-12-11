@@ -1,8 +1,7 @@
 <style>
 #time-app{--ink:#191918;--muted:#74736e;--line:#deddd7;--paper:#f4f3ee;--panel:#fff;--accent:#ed5a36;--ac:#00ff88;--wa:#ffaa00;--er:#ff4444;color:var(--ink);font-family:"Segoe UI",Tahoma,sans-serif;max-width:680px;margin:0 auto;padding:8px 0 28px}
 #time-app *{box-sizing:border-box}
-.clock-head{display:flex;align-items:flex-end;justify-content:space-between;padding:20px 4px 15px;border-bottom:1px solid var(--line)}
-.clock-head h1{font-family:Georgia,serif;font-size:1.7rem;font-weight:400;letter-spacing:0;margin:0}
+.clock-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px}.clock-head .panel-title{margin:0}
 .clock-state{font-size:.72rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:20px;border:1px solid var(--line);transition:all .2s}
 .clock-state.running{border-color:var(--ac);background:#041a0c;color:var(--ac)}
 .clock-state.paused{border-color:var(--wa);background:#1a1200;color:var(--wa)}
@@ -22,19 +21,18 @@
 .setting-row{min-height:42px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #efeee9;font-size:.84rem}.setting-row:first-of-type{border-top:0}.setting-copy{min-width:0}.setting-copy small{display:block;color:var(--muted);font-size:.68rem;margin-top:2px}
 .sw{position:relative;width:36px;height:20px;flex:0 0 36px}.sw input{position:absolute;opacity:0}.sl{position:absolute;inset:0;background:#cfcec8;border-radius:20px;cursor:pointer;transition:.15s}.sl:after{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.22)}.sw input:checked+.sl{background:var(--accent)}.sw input:checked+.sl:after{transform:translateX(16px)}
 .color-input{display:flex;align-items:center;gap:8px;color:var(--muted);font:600 .68rem "Courier New",monospace;text-transform:uppercase}.color-input input{width:31px;height:31px;padding:2px;border:1px solid var(--line);background:#fff;cursor:pointer}
-.weather-row{display:grid;grid-template-columns:1fr auto;gap:8px;padding-top:10px}.weather-row input{width:100%;padding:10px 11px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;outline:0}.weather-row input:focus{border-color:var(--ink)}
+.weather-row{display:grid;grid-template-columns:1fr;gap:8px;padding-top:10px}.weather-row input{width:100%;padding:10px 11px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;outline:0}.weather-row input:focus{border-color:var(--ink)}
 .preset-row{display:flex;gap:8px;padding-top:10px}.preset-row input[type=text]{flex:1;padding:10px 11px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;outline:0}.preset-row input[type=text]:focus{border-color:var(--ink)}
 .ctrls{display:flex;gap:10px;margin:0 0 14px}
 .cbtn{flex:1;padding:13px 10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:700 .78rem "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .cbtn.go{border-color:var(--ac);background:#041a0c;color:var(--ac)}
 .cbtn.paus{border-color:var(--wa);background:#1a1200;color:var(--wa)}
-.small-btn,.save-btn{border:0;background:var(--ink);color:#fff;font:600 .72rem "Segoe UI",Tahoma,sans-serif;cursor:pointer;padding:0 15px}.save-bar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:11px 12px;background:rgba(244,243,238,.96);border:1px solid var(--line);backdrop-filter:blur(8px)}.save-note{font-size:.72rem;color:var(--muted)}.save-btn{padding:11px 19px;background:var(--accent)}
+.small-btn{border:0;background:var(--ink);color:#fff;font:600 .72rem "Segoe UI",Tahoma,sans-serif;cursor:pointer;padding:0 15px}
 .mode-only,.func-only{display:none}
-@media(max-width:560px){#time-app{padding-left:8px;padding-right:8px}.settings-grid{grid-template-columns:1fr}.clock-panel.wide{grid-column:auto}.clock-preview{height:132px}.preview-time,.timer-digits{font-size:2.1rem}.clock-head{padding-top:12px}}
+@media(max-width:560px){#time-app{padding-left:8px;padding-right:8px}.settings-grid{grid-template-columns:1fr}.clock-panel.wide{grid-column:auto}.clock-preview{height:132px}.preview-time,.timer-digits{font-size:2.1rem}}
 </style>
 
 <div id="time-app">
-  <header class="clock-head"><h1>Time</h1><span class="clock-state" id="state">Loading</span></header>
   <div class="clock-preview" id="pv">
     <div class="preview-grid"></div>
     <div class="preview-digital" id="preview-digital"><div class="preview-time" id="preview-time">10:28</div><div class="preview-rule" id="preview-rule"></div><div class="preview-meta" id="preview-meta">Fri / 17 Jul</div></div>
@@ -49,7 +47,7 @@
   </div>
 
   <section class="clock-panel wide" style="margin-bottom:12px">
-    <h2 class="panel-title">Function</h2>
+    <div class="clock-head"><h2 class="panel-title">Function</h2><span class="clock-state" id="state">Loading</span></div>
     <div class="seg" id="func-seg">
       <button id="func_clock" onclick="setFunc('clock')">Clock</button>
       <button id="func_stopwatch" onclick="setFunc('stopwatch')">Stopwatch</button>
@@ -104,10 +102,10 @@
 
     <section class="clock-panel mode-only analog-only">
       <h2 class="panel-title">Hands</h2>
-      <div class="setting-row"><span>Hour</span><label class="color-input"><input type="color" id="hour_hex" oninput="sendColor(this)"><b></b></label></div>
-      <div class="setting-row"><span>Minute</span><label class="color-input"><input type="color" id="min_hex" oninput="sendColor(this)"><b></b></label></div>
-      <div class="setting-row"><span>Second</span><label class="color-input"><input type="color" id="sec_hex" oninput="sendColor(this)"><b></b></label></div>
-      <div class="setting-row"><span>Markers</span><label class="color-input"><input type="color" id="dots_hex" oninput="sendColor(this)"><b></b></label></div>
+      <div class="setting-row"><span>Hour</span><label class="color-input"><input type="color" id="hour_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
+      <div class="setting-row"><span>Minute</span><label class="color-input"><input type="color" id="min_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
+      <div class="setting-row"><span>Second</span><label class="color-input"><input type="color" id="sec_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
+      <div class="setting-row"><span>Markers</span><label class="color-input"><input type="color" id="dots_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
     </section>
 
     <section class="clock-panel func-only clock-only">
@@ -115,46 +113,53 @@
       <div class="setting-row"><span>Weekday</span><label class="sw"><input type="checkbox" id="show_day" onchange="sendToggle(this);updatePreview()"><span class="sl"></span></label></div>
       <div class="setting-row"><span>Date</span><label class="sw"><input type="checkbox" id="show_date" onchange="sendToggle(this);updatePreview()"><span class="sl"></span></label></div>
       <div class="setting-row"><span>Temperature</span><label class="sw"><input type="checkbox" id="show_temp" onchange="sendToggle(this);showWeather();updatePreview()"><span class="sl"></span></label></div>
-      <div class="weather-row" id="weather-row"><input type="text" id="city" placeholder="City" aria-label="Weather city"><button class="small-btn" onclick="setCity()">Set</button></div>
+      <div class="weather-row" id="weather-row"><input type="text" id="city" placeholder="City" aria-label="Weather city" onblur="setCity()" onkeydown="if(event.key==='Enter')this.blur()"></div>
     </section>
 
     <section class="clock-panel">
       <h2 class="panel-title">Palette</h2>
-      <div class="setting-row"><span>Background</span><label class="color-input"><input type="color" id="b_hex" oninput="sendColor(this)"><b></b></label></div>
-      <div class="setting-row mode-only digital-only"><span>Time</span><label class="color-input"><input type="color" id="f_hex" oninput="sendColor(this)"><b></b></label></div>
+      <div class="setting-row"><span>Background</span><label class="color-input"><input type="color" id="b_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
+      <div class="setting-row mode-only digital-only"><span>Time</span><label class="color-input"><input type="color" id="f_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
       <div class="setting-row mode-only digital-only"><span>Soft shadow</span><label class="sw"><input type="checkbox" id="show_shadow" onchange="sendToggle(this);showShadow();updatePreview()"><span class="sl"></span></label></div>
-      <div class="setting-row mode-only digital-only" id="shadow-row"><span>Shadow color</span><label class="color-input"><input type="color" id="shadow_hex" oninput="sendColor(this)"><b></b></label></div>
-      <div class="setting-row mode-only analog-only"><span>Outline</span><label class="color-input"><input type="color" id="frame_hex" oninput="sendColor(this)"><b></b></label></div>
+      <div class="setting-row mode-only digital-only" id="shadow-row"><span>Shadow color</span><label class="color-input"><input type="color" id="shadow_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
+      <div class="setting-row mode-only analog-only"><span>Outline</span><label class="color-input"><input type="color" id="frame_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
       <div class="setting-row"><span>Accent line</span><label class="sw"><input type="checkbox" id="accent" onchange="sendToggle(this);showAccent();updatePreview()"><span class="sl"></span></label></div>
-      <div class="setting-row" id="accent-row"><span>Accent color</span><label class="color-input"><input type="color" id="accent_hex" oninput="sendColor(this)"><b></b></label></div>
+      <div class="setting-row" id="accent-row"><span>Accent color</span><label class="color-input"><input type="color" id="accent_hex" oninput="sendColor(this,true)" onchange="sendColor(this,false)"><b></b></label></div>
       <div class="setting-row mode-only digital-only func-only clock-only"><span class="setting-copy">Color cycle<small>Slow spectrum animation</small></span><label class="sw"><input type="checkbox" id="rainbow" onchange="sendToggle(this)"><span class="sl"></span></label></div>
     </section>
   </div>
-
-  <div class="save-bar"><span class="save-note" id="save-note">Changes appear on the display immediately</span><button class="save-btn" onclick="saveSettings()">Save settings</button></div>
 </div>
 
 <script>
-var func="clock",mode="digital",debounceTimer;
+var func="clock",mode="digital",debounceTimer,cityWas="",started=false;
 var swState="stopped",serverMs=0,lastPoll=0,presetMs=60000,tenths=true,fgColor="#ffffff";
 
-function post(query){
+// Every change is sent as it is made and the board saves it. A change that
+// did not get through shows a message and the controls go back to what the
+// board really has. quiet: a colour picker that is still moving.
+function post(query,quiet){
   document.getElementById("state").textContent="Updating";
-  document.getElementById("save-note").textContent="Unsaved changes";
   return fetch("/?"+query,{method:"POST"}).then(function(response){
     if(!response.ok)throw new Error("Request failed");
     if(func==="clock")document.getElementById("state").textContent="Live";
     return true;
-  }).catch(function(){document.getElementById("state").textContent="Offline";return false});
+  }).catch(function(){
+    document.getElementById("state").textContent="Offline";
+    if(!quiet){_toast("Could not save: the board did not answer","error");loadSettings()}
+    return false;
+  });
 }
 function sendToggle(input){post(input.id+"="+(input.checked?1:0))}
 function syncAnalogSeconds(){document.getElementById("analog_seconds").checked=document.getElementById("show_seconds").checked}
 function setAnalogSeconds(input){document.getElementById("show_seconds").checked=input.checked;post("show_seconds="+(input.checked?1:0));updatePreview()}
-function sendColor(input){
+// live: the picker is still moving, the board shows the colour but does not
+// write it. When the picker is closed the colour is sent once more and saved.
+function sendColor(input,live){
   var label=input.parentNode.querySelector("b");if(label)label.textContent=input.value;
   if(input.id==="f_hex")fgColor=input.value;
   updatePreview();clearTimeout(debounceTimer);
-  debounceTimer=setTimeout(function(){post(input.id+"="+input.value.slice(1))},180);
+  if(!live){post(input.id+"="+input.value.slice(1));return}
+  debounceTimer=setTimeout(function(){post(input.id+"="+input.value.slice(1)+"&live=1",true)},180);
 }
 function setMode(next,send){
   mode=next;if(send)post("mode="+next);
@@ -196,8 +201,7 @@ function setSelected(group,id){document.querySelectorAll("#"+group+" button").fo
 function showWeather(){document.getElementById("weather-row").style.display=document.getElementById("show_temp").checked?"grid":"none"}
 function showShadow(){document.getElementById("shadow-row").style.display=document.getElementById("show_shadow").checked?"flex":"none"}
 function showAccent(){document.getElementById("accent-row").style.display=document.getElementById("accent").checked?"flex":"none"}
-function setCity(){post("city="+encodeURIComponent(document.getElementById("city").value.trim()))}
-function saveSettings(){post("save=true").then(function(saved){if(saved){document.getElementById("save-note").textContent="Saved on the device";document.getElementById("state").textContent="Saved"}})}
+function setCity(){var v=document.getElementById("city").value.trim();if(v===cityWas)return;post("city="+encodeURIComponent(v)).then(function(ok){if(ok)cityWas=v})}
 
 function doAction(a){post("action="+a)}
 function btnMain(){
@@ -268,6 +272,7 @@ function updatePreview(){
   }
 }
 
+function loadSettings(){
 fetch("/settings").then(function(response){return response.json()}).then(function(s){
   ["show_day","show_date","show_seconds","show_border","show_dots","show_temp","h12","blink_colon","rainbow","accent","show_shadow","show_tenths","show_progress"].forEach(function(key){document.getElementById(key).checked=s[key]==1});syncAnalogSeconds();
   ["f_hex","b_hex","hour_hex","min_hex","sec_hex","dots_hex","shadow_hex","frame_hex","accent_hex"].forEach(function(key){
@@ -275,13 +280,15 @@ fetch("/settings").then(function(response){return response.json()}).then(functio
     var input=document.getElementById(key);input.value=s[key]||fallback;var label=input.parentNode.querySelector("b");if(label)label.textContent=input.value;
   });
   fgColor=s.f_hex||"#ffffff";
-  document.getElementById("city").value=s.city||"";setSelected("font-seg","fb_"+(s.font||"large"));setSelected("scale-seg","sc_"+(s.scale||1));showWeather();showAccent();
+  cityWas=s.city||"";document.getElementById("city").value=cityWas;setSelected("font-seg","fb_"+(s.font||"large"));setSelected("scale-seg","sc_"+(s.scale||1));showWeather();showAccent();
   presetMs=s.preset_ms||60000;
   var ps=Math.floor(presetMs/1000);
   document.getElementById("preset-val").value=pad(Math.floor(ps/60))+":"+pad(ps%60);
   setMode(s.mode||"digital",false);
   setFunc(s.function||"clock",false);
   document.getElementById("state").textContent="Live";
-  pollState();timerTick();
+  if(!started){started=true;pollState();timerTick()}
 }).catch(function(){document.getElementById("state").textContent="Offline"});
+}
+loadSettings();
 </script>

@@ -18,6 +18,8 @@ from __main__ import (
 )
 from check_button import check_if_button_pressed
 from load_screen import font_large, pprint, refresh, strlen, window
+try: from web_components import app_header
+except ImportError: app_header = None   # system before 1.022: no shared header row
 
 SETTINGS_FILE = "lastfm_settings.json"
 POLL_INTERVAL = 5
@@ -85,11 +87,22 @@ def load_config() -> dict:
     return config
 
 
+_saved = None  # the settings text as it was last written
+
+
 def save_config(config: dict) -> bool:
+    """Writes the settings file, but only when something changed: the page
+    sends every change as it is made. False when the file could not be written."""
+    global _saved
+    text = json.dumps(config)
+    if text == _saved:
+        return True
+
     try:
         with open(SETTINGS_FILE, "w") as f:
-            f.write(json.dumps(config))
+            f.write(text)
 
+        _saved = text
         return True
     except OSError:
         return False
@@ -232,6 +245,7 @@ def render() -> None:
 
 
 config = load_config()
+_saved = json.dumps(config)  # what the file holds now (with the standard values filled in)
 apply_colors()
 lines = []
 needs_rebuild = False  # layout change -> rebuild the bitmaps
@@ -253,7 +267,7 @@ def get_settings(request):
 
 @ampule.route("/", method="GET")
 def index(request):
-    return (200, {}, header("Last.fm", app=True) + html_body + footer())
+    return (200, {}, header("Last.fm", app=True) + (app_header("Last.fm") if app_header else "") + html_body + footer())
 
 
 @ampule.route("/", method="POST")
@@ -285,13 +299,14 @@ def update_settings(request):
         except ValueError:
             config["idle_timeout"] = 0
 
-    if "save" in p:
-        save_config(config)
-
     # Cheap enough to just reapply the palette and repaint for any change; the
     # loop rebuilds on the next iteration if the layout changed.
     apply_colors()
     render()
+
+    # Every change saves itself; nothing is written when nothing changed.
+    if not save_config(config):
+        return (500, {}, "Could not save")
 
     return (200, {}, "ok")
 
