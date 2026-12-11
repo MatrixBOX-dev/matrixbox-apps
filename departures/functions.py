@@ -850,7 +850,7 @@ def disp_init():
     varinit.palette[3] = 0x000765      # morkbla
     varinit.palette[4] = (100,0,0)     # rod
     varinit.palette[5] = (20,20,20)    # grå
-    varinit.palette[6] = (20,20,20)    # grå
+    varinit.palette[6] = (10,10,10)    # dark gray: the unlit figures of the crowding icons
     varinit.palette[7] = (0,20,0)    # grå
     varinit.display.root_group = varinit.group
     varinit.text = load_text()
@@ -2436,6 +2436,16 @@ def _list_mode(mini=False, half=False):
     # not rotated). _crowd[0] is set per list: only when a row on the screen has a level.
     _crowd_on = bool(int(varinit.settings.get("crowd_icons", 0))) and not half and not varinit.rotated
     _crowd = [False]
+    if _crowd_on:
+        # The icons carry their colours: made when first needed and when the colour changes.
+        _cc = _SEG_CODE.get(varinit.settings.get("crowd_color"), 8)
+        if getattr(varinit, "crowd_made", None) != _cc:
+            try:
+                dicts.make_crowd_icons(_cc, 6)
+                for _k in [_k for _k in _GLYPHS if _k[1] in (dicts.CROWD_PAD, dicts.CROWD_NONE) or _k[1] in dicts.CROWD_ICONS.values()]: del _GLYPHS[_k]
+                varinit.crowd_made = _cc
+            except Exception as e:
+                print("Crowding icons not made:", e); _crowd_on = False
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
@@ -2763,9 +2773,10 @@ def _list_mode(mini=False, half=False):
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey, orange or amber. Not set yet: orange, the standard.
                 icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
-                # The crowding icon of this row ("" for a row without a level: its place stays dark).
-                _cg = dicts.CROWD_ICONS.get(all[11], "") if (_crowd[0] and len(all) > 11 and not (is_clock_row or is_msg_row)) else ""
-                crowd_color = _cmap.get(varinit.settings.get("crowd_color"), "brightwhite")
+                # The crowding icon of this row (a row without a level: all three figures in dark gray).
+                _cg = ""
+                if _crowd[0] and not (is_clock_row or is_msg_row):
+                    _cg = dicts.CROWD_ICONS.get(all[11] if len(all) > 11 else "", dicts.CROWD_NONE)
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
@@ -2849,7 +2860,7 @@ def _list_mode(mini=False, half=False):
                                  sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
                     if _cg:
                         renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
-                                     sys_msg=crowd_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
+                                     target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
@@ -2865,7 +2876,7 @@ def _list_mode(mini=False, half=False):
                     varinit.overlay_tg.hidden = False
                 else:
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x)
-                    if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, sys_msg=crowd_color, start_x=mins_start_x)
+                    if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x)
                     _drawn = False
                     if _cell_scroll:
                         # The whole name goes into a bitmap of its own; the part that fits is

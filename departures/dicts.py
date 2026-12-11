@@ -83,12 +83,15 @@ try: _make_list_icons()
 except Exception as e: print("List icons not made:", e)
 del _LIST_ICON_ART, _make_list_icons
 # Crowding icons for the list (setting "crowd_icons"): three small figures before the time, one,
-# two or three of them lit (few, some, many people on board). One glyph per level in each list
-# font (CROWD_ICONS, keyed by the level as the data server sends it), and an empty glyph of the
-# same width (CROWD_PAD) that keeps the place free in the time text.
+# two or three of them lit (few, some, many people on board), the others in dark gray. One glyph
+# per level in each list font (CROWD_ICONS, keyed by the level as the data server sends it), and
+# an empty glyph of the same width (CROWD_PAD) that keeps the place free in the time text.
+# The glyphs hold their colours themselves (a row is a text of palette numbers), so they are
+# made again when the colour setting changes: make_crowd_icons(lit, dim).
 CROWD_ICONS = {"1": "\ue011", "2": "\ue012", "3": "\ue013"}
 CROWD_PAD = "\ue010"
-def _make_crowd_icons():
+CROWD_NONE = "\ue014"       # a departure without a level: all three figures in dark gray
+def make_crowd_icons(lit_color, dim_color):
     _mini = ("#", ".", "#", "#", "#")
     _small = (".#.", ".#.", "###", ".#.", ".#.", "#.#", "#.#")
     # font, rows of a glyph, empty rows above the figure, the figure
@@ -101,13 +104,11 @@ def _make_crowd_icons():
                 line = ""
                 if top <= r < top + len(fig):
                     for k in range(3):
-                        line += (fig[r - top] if k < lit else "." * fw) + ("." if k < 2 else "")
+                        line += fig[r - top].replace("#", str(lit_color if k < lit else dim_color)) + ("." if k < 2 else "")
                 else: line = "." * w
-                g.append(int(line.replace(".", "0").replace("#", "1") + "00", 2))
-            font[CROWD_ICONS[str(lit)] if lit else CROWD_PAD] = g
-try: _make_crowd_icons()
-except Exception as e: print("Crowding icons not made:", e)
-del _make_crowd_icons
+                g.append("0" + line.replace(".", "0") + "0")     # an empty column on each side
+            font[CROWD_ICONS[str(lit)] if lit else CROWD_NONE] = g
+        font[CROWD_PAD] = [w + 2] + ["0" * (w + 2)] * rows
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
