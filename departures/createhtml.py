@@ -219,6 +219,7 @@ def huvudsidan(request):
             varinit.deviations_list = []
             functions.ticker_reset()
             stn["country"] = request.params["country"].lower()
+            if stn["country"] == "bg": varinit.dicts.load_cyrillic()
         return (200, {}, "")
     elif "country" in request.params:
         varinit.results = ""
@@ -233,6 +234,7 @@ def huvudsidan(request):
             varinit.settings["stations"][num]["siteid"] = "0"
         
         varinit.settings["stations"][num]["country"] = request.params["country"].lower()
+        if request.params["country"].lower() == "bg": varinit.dicts.load_cyrillic()
         return (200, {}, "")
     elif "newstation" in request.params: 
         try: 
