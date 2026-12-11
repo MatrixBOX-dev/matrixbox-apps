@@ -165,7 +165,7 @@ web interface while the app runs.
 - Check every page in both skins.
 - Controls are black and white (switches, slider knobs, primary buttons);
   orange is for focus, links and the one thing to notice.
-- The logo on every official app's page: the orange MatrixBOX symbol (S9).
+- The logo on every official app's page: the MatrixBOX symbol S2 (a dark box of LEDs with an orange M, no glow).
   Third party apps use their own.
 
 ### Controls

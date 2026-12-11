@@ -64,8 +64,7 @@ while not varinit.exit:
             # No WiFi: holding the button leaves the app for the board's start page, where
             # "WiFi setup" is. (A short press does nothing here.)
             if check_if_button_pressed() == 2: varinit.exit = True
-    # The status page (station, direction, address) stands still for a moment before the
-    # departures; it no longer slides up into place.
+    # The list's screen comes into place in one step (no status page is drawn any more).
     if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom, animate=False)
     varinit.first_start = False
     if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()

@@ -82,6 +82,33 @@ def _make_list_icons():
 try: _make_list_icons()
 except Exception as e: print("List icons not made:", e)
 del _LIST_ICON_ART, _make_list_icons
+# Crowding icons for the list (setting "crowd_icons"): three small figures before the time, one,
+# two or three of them lit (few, some, many people on board), the others stay dark. One glyph
+# per level in each list font (CROWD_ICONS, keyed by the level as the data server sends it), and
+# an empty glyph of the same width (CROWD_PAD) that keeps the place free in the time text.
+# The glyphs hold their colours themselves (a row is a text of palette numbers), so they are
+# made again when the colour setting changes: make_crowd_icons(lit, dim).
+CROWD_ICONS = {"1": "\ue011", "2": "\ue012", "3": "\ue013"}
+CROWD_PAD = "\ue010"
+CROWD_NONE = "\ue014"       # a departure without a level: no figures (an empty place)
+def make_crowd_icons(lit_color, dim_color):
+    _mini = ("#", ".", "#", "#", "#")
+    _small = (".#.", ".#.", "###", ".#.", ".#.", "#.#", "#.#")
+    # font, rows of a glyph, empty rows above the figure, the figure
+    for font, rows, top, fig in ((font_mini, 6, 0, _mini), (font_small, 8, 0, _small), (font_large, 14, 3, _small)):
+        fw = len(fig[0])
+        w = fw * 3 + 2                      # three figures with one empty column between them
+        for lit in range(4):
+            g = [w + 2]
+            for r in range(rows):
+                line = ""
+                if top <= r < top + len(fig):
+                    for k in range(3):
+                        line += fig[r - top].replace("#", str(lit_color if k < lit else dim_color)) + ("." if k < 2 else "")
+                else: line = "." * w
+                g.append("0" + line.replace(".", "0") + "0")     # an empty column on each side
+            font[CROWD_ICONS[str(lit)] if lit else CROWD_NONE] = g
+        font[CROWD_PAD] = [w + 2] + ["0" * (w + 2)] * rows
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
@@ -230,6 +257,8 @@ settingstxt = {"password": "none",
             "clocktime": 0, 
             "list_icons": 0,    # vehicle icons in the list modes, not the scroll view (off as standard)
             "icon_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
+            "crowd_icons": 0,   # crowding icons before the time in the list (off as standard)
+            "crowd_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
 
             "user": "", 
             "data_host": "", 

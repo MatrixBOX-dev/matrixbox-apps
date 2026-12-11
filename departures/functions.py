@@ -372,8 +372,9 @@ def _fetch_idle():
     dest_scroll_tick()
 
 def _msgs_on():
-    # Traffic messages: switched on, and an operator that sends them.
-    try: return bool(int(varinit.settings.get("show_msgs", 0)) and varinit.settings["stations"]["1"]["operator"] in ("sl", "vt"))
+    # Traffic messages: switched on. (Any operator: the data server answers with an empty
+    # list for the ones that have no messages for the station.)
+    try: return bool(int(varinit.settings.get("show_msgs", 0)))
     except: return False
 
 def ticker_wanted():
@@ -578,7 +579,6 @@ def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=Fal
         direction = -1 if force and not varinit.tg3.y == 0 or not varinit.tg3.y == 0 else 1
         if direction == -1: 
             cls(topbottom)
-            if not force: list_splash(_settings=varinit.shared["startup"])
             if wifi_screen: update_screen()
         else: 
             renderstring(_top_colour() + varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0,large=True, _cls=top)
@@ -1213,7 +1213,9 @@ def traffic_parser(data, traffic_type, num="1"):
                        # for skins: the platform (operators that send one) and the departure as clock time
                        str(all.get("platform") or ""), str(all["expected"].split("T")[1][:5]),
                        # the transport mode, for the vehicle icon in the list
-                       str(line["transport_mode"])]
+                       str(line["transport_mode"]),
+                       # how full it is: "1" few, "2" some, "3" many people ("" when the operator sends none)
+                       str(all.get("crowding") or "")]
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
                     for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
@@ -2122,7 +2124,7 @@ def _prep(r, left):
     # Traffic messages: every MSG_EVERY-th pass of row 1 (counted here: one call per pass).
     _sf["passes"] = _sf.get("passes", 0) + 1
     _dev = not after_msg and _sf["passes"] >= MSG_EVERY and int(varinit.settings["show_msgs"]) \
-        and varinit.shared["nightcount"] < 2 and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]
+        and varinit.shared["nightcount"] < 2
     # New departures when the loaded ones are due for an update before the middle of the next
     # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
     _pass = (varinit.if_long + varinit.scrollsum) * _px_secs()
@@ -2326,15 +2328,14 @@ def scroll_mode():
             
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
-                and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"] and scroll_two():
+                and scroll_two():
                 # two stations: the message goes on the last row, station 1 keeps its departures
                 try: scroll_second(message=get_deviations())
                 except Exception as e: print("Scroll, message:", e)
                 varinit.deviations_timer = time.monotonic()
                 varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
-                and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
-                and varinit.settings["stations"]["1"]["operator"] in ["sl","vt"]:
+                and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2:
                 try: varinit.scrollsum = renderstring(_msg_colour() + reformat_data([["1", get_deviations(),"***","",""]]), large=True, _cls=bottom)
                 except: varinit.scrollsum = renderstring(reformat_data([["1", " ","***","",""]]), large=True, _cls=bottom)
                 varinit.deviations_timer = time.monotonic()
@@ -2430,6 +2431,20 @@ def _list_mode(mini=False, half=False):
     large_list = not mini and not half and not varinit.rotated and int(varinit.settings.get("large_list", 0))
     # "Show line ID" (with a line ID length above 0) shows it in every list mode, rotated too.
     _show_line = line_len() > 0
+    # Crowding icons: before the time, in a list with one station per row (not side by side,
+    # not rotated). _crowd[0] is set per list: only when a row on the screen has a level.
+    _crowd_on = bool(int(varinit.settings.get("crowd_icons", 0))) and not half and not varinit.rotated
+    _crowd = [False]
+    if _crowd_on:
+        # The icons carry their colours: made when first needed and when the colour changes.
+        _cc = _SEG_CODE.get(varinit.settings.get("crowd_color"), 1)
+        if getattr(varinit, "crowd_made", None) != _cc:
+            try:
+                dicts.make_crowd_icons(_cc, 0)     # (the figures that are not lit stay dark)
+                for _k in [_k for _k in _GLYPHS if _k[1] in (dicts.CROWD_PAD, dicts.CROWD_NONE) or _k[1] in dicts.CROWD_ICONS.values()]: del _GLYPHS[_k]
+                varinit.crowd_made = _cc
+            except Exception as e:
+                print("Crowding icons not made:", e); _crowd_on = False
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
@@ -2465,6 +2480,7 @@ def _list_mode(mini=False, half=False):
             _pad = len(t) - len(t.lstrip(BLANK))
             t = t[:_pad] + row[7] + t[_pad:]
         if half: t = t.replace(" " + _suffix, "")
+        if _crowd[0] and not plain: t = dicts.CROWD_PAD + t      # the place of the crowding icon
         return t
     _now = time.monotonic()
     # The old picture stays (and keeps moving) while the new data is fetched; it is cleared
@@ -2487,10 +2503,8 @@ def _list_mode(mini=False, half=False):
         _old_scroll = _clear()
         ticker_hide()
 
-    if varinit.shared["startup"]:
-        list_splash()
-        varinit.shared["startup"] = False
-        return time.monotonic() - varinit.updatedelay + 2
+    # (No status page with station, direction and address first: the departures come at once.)
+    varinit.shared["startup"] = False
     if varinit.shared["loop_counter"] == -7: reset()
     if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
         # An ad goes along the message row at the bottom, like a traffic message (ticker_rows).
@@ -2632,6 +2646,24 @@ def _list_mode(mini=False, half=False):
                     else: _wr.append(_a)
                 trainlist = _wr
 
+            # Crowding icons: the column is kept free on every row when a row on the screen has one.
+            _crowd[0] = False
+            if _crowd_on and isinstance(trainlist, list):
+                for _a in _vis:
+                    if isinstance(_a, list) and len(_a) > 11 and _a[11] in dicts.CROWD_ICONS: _crowd[0] = True; break
+            # The icons stand in one column, right before the widest time on the screen: a time
+            # with one digit starts with an empty place, and when every time on the screen has
+            # one, the icons move in over it (no wide gap between icon and time).
+            _crowd_shift = 0
+            if _crowd[0]:
+                _crowd_shift = -1
+                for _a in _vis:
+                    if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+                        _m = _time_text(_a, False).replace(dicts.CROWD_PAD, "")
+                        _w = strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
+                        if _crowd_shift < 0 or _w < _crowd_shift: _crowd_shift = _w
+                if _crowd_shift < 0: _crowd_shift = 0
+
             # Time align Left: the widest time on the screen sets the column all times start in.
             _time_w = 0
             if _time_left and isinstance(trainlist, list):
@@ -2750,6 +2782,10 @@ def _list_mode(mini=False, half=False):
                 lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
                 # White, grey, orange or amber. Not set yet: orange, the standard.
                 icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
+                # The crowding icon of this row (a row without a level: all three figures in dark gray).
+                _cg = ""
+                if _crowd[0] and not (is_clock_row or is_msg_row):
+                    _cg = dicts.CROWD_ICONS.get(all[11] if len(all) > 11 else "", dicts.CROWD_NONE)
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
@@ -2831,6 +2867,9 @@ def _list_mode(mini=False, half=False):
                     varinit.dest_tgs[x].hidden = False
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini,
                                  sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
+                    if _cg:
+                        renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
+                                     target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
@@ -2846,6 +2885,7 @@ def _list_mode(mini=False, half=False):
                     varinit.overlay_tg.hidden = False
                 else:
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x)
+                    if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x + _crowd_shift)
                     _drawn = False
                     if _cell_scroll:
                         # The whole name goes into a bitmap of its own; the part that fits is
@@ -2881,22 +2921,6 @@ def _list_mode(mini=False, half=False):
     refresh()
 
     return time.monotonic()
-
-def list_splash(_settings=False):
-    direction = varinit.text[9]
-    lastrow = 103 if int(varinit.settings["long"]) == -1 else 102
-    extra_space = " " if int(varinit.settings["long"]) == -1 else ""
-    if varinit.settings["direction"] == 1: direction = varinit.text[10]
-    if varinit.settings["direction"] == 2: direction = varinit.text[11]
-    varinit.text[5] = extra_space + direction
-    if varinit.shared["startup"] == 1 or _settings:
-        sysprint(extra_space + _D()["settings"].strip(), lastrow, color="white", _refresh=False)
-        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, color="white", _refresh=False)
-    else:
-        if int(varinit.settings["stations"]["1"]["offset"]):
-            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, color="white", _refresh=False)
-    sysprint(str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
-    sysprint(varinit.text[5], 101, color="white", _refresh=True)
 
 def update_screen():
     
