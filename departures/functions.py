@@ -579,7 +579,6 @@ def switch(_screen=True, _cls=False, force=False, wifi_screen=False, animate=Fal
         direction = -1 if force and not varinit.tg3.y == 0 or not varinit.tg3.y == 0 else 1
         if direction == -1: 
             cls(topbottom)
-            if not force: list_splash(_settings=varinit.shared["startup"])
             if wifi_screen: update_screen()
         else: 
             renderstring(_top_colour() + varinit.text[4]+ varinit.settings["stations"]["1"]["mystation"][:16], 1, 0,large=True, _cls=top)
@@ -850,7 +849,9 @@ def disp_init():
     varinit.palette[3] = 0x000765      # morkbla
     varinit.palette[4] = (100,0,0)     # rod
     varinit.palette[5] = (20,20,20)    # grå
-    varinit.palette[6] = (10,10,10)    # dark gray: the unlit figures of the crowding icons
+    # Dark gray, for the unlit figures of the crowding icons. 16 is the weakest light the display
+    # can give (it has 16 steps per colour: anything under 16 is off).
+    varinit.palette[6] = (16,16,16)
     varinit.palette[7] = (0,20,0)    # grå
     varinit.display.root_group = varinit.group
     varinit.text = load_text()
@@ -2438,7 +2439,7 @@ def _list_mode(mini=False, half=False):
     _crowd = [False]
     if _crowd_on:
         # The icons carry their colours: made when first needed and when the colour changes.
-        _cc = _SEG_CODE.get(varinit.settings.get("crowd_color"), 8)
+        _cc = _SEG_CODE.get(varinit.settings.get("crowd_color"), 1)
         if getattr(varinit, "crowd_made", None) != _cc:
             try:
                 dicts.make_crowd_icons(_cc, 6)
@@ -2504,10 +2505,8 @@ def _list_mode(mini=False, half=False):
         _old_scroll = _clear()
         ticker_hide()
 
-    if varinit.shared["startup"]:
-        list_splash()
-        varinit.shared["startup"] = False
-        return time.monotonic() - varinit.updatedelay + 2
+    # (No status page with station, direction and address first: the departures come at once.)
+    varinit.shared["startup"] = False
     if varinit.shared["loop_counter"] == -7: reset()
     if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
         # An ad goes along the message row at the bottom, like a traffic message (ticker_rows).
@@ -2924,22 +2923,6 @@ def _list_mode(mini=False, half=False):
     refresh()
 
     return time.monotonic()
-
-def list_splash(_settings=False):
-    direction = varinit.text[9]
-    lastrow = 103 if int(varinit.settings["long"]) == -1 else 102
-    extra_space = " " if int(varinit.settings["long"]) == -1 else ""
-    if varinit.settings["direction"] == 1: direction = varinit.text[10]
-    if varinit.settings["direction"] == 2: direction = varinit.text[11]
-    varinit.text[5] = extra_space + direction
-    if varinit.shared["startup"] == 1 or _settings:
-        sysprint(extra_space + _D()["settings"].strip(), lastrow, color="white", _refresh=False)
-        sysprint(extra_space + "IP: " + str(wifi.radio.ipv4_address), lastrow+1, color="white", _refresh=False)
-    else:
-        if int(varinit.settings["stations"]["1"]["offset"]):
-            sysprint(str(dicts.language[settings["language"]]["display"]["hiding"]) + str(varinit.settings["stations"]["1"]["offset"]) + varinit.settings["mins"], 102, color="white", _refresh=False)
-    sysprint(str(varinit.settings["stations"]["1"]["mystation"]), 100, _refresh=False)
-    sysprint(varinit.text[5], 101, color="white", _refresh=True)
 
 def update_screen():
     
