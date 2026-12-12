@@ -326,7 +326,7 @@ settingstxt = {"password": "none",
             "ubahn_countdown_style": 0,
 
             "clocktime": 0, 
-            "list_icons": 0,    # vehicle icons in the list modes, not the scroll view (off as standard)
+            "list_icons": 1,    # vehicle icons in the list modes, not the scroll view (on as standard since 1.020)
             "icon_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
             "crowd_icons": 0,   # crowding icons before the time in the list (off as standard)
             "crowd_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
