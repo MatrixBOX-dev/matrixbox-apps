@@ -2,5 +2,6 @@
   "description": "Plays animated GIFs, with upload and management via the web UI",
   "v0.94": ["Uploads use the file manager's chunked route: much faster for large files", "Upload is checked before it replaces a file; bad files are rejected", "GIF frames keep their own delay; file names are no longer inserted as HTML", "Web page rebuilt in the system style"],
   "system": "1.022",
-  "v1.001": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"]
+  "v1.001": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
+  "v1.002": ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"]
 }

@@ -2,8 +2,6 @@ from __main__ import *
 import sys, time, random, math, bitmaptools
 import load_screen
 from check_button import check_if_button_pressed
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 microcontroller.cpu.frequency = 240000000
 
@@ -131,7 +129,7 @@ ls();lw();setInterval(lw,20000);
 """
 
 try:
-    html = header("Weather", app=True) + (app_header("Weather") if app_header else "") + _CONTENT + footer()
+    html = header("Weather", app=True) + _CONTENT + footer()
 except Exception as _e:
     print("HTML build error:", _e)
     html = "<html><body><h2>Weather</h2><a href='/exit'>Exit</a></body></html>"
@@ -160,7 +158,7 @@ function dm(m){fetch("/debug?mode="+m,{method:"POST"}).then(function(r){return r
 </script>
 """
 try:
-    _DEBUG_HTML = header("Debug", app=True) + (app_header("Weather") if app_header else "") + _DEBUG_CONTENT + footer()
+    _DEBUG_HTML = header("Debug", app=True) + _DEBUG_CONTENT + footer()
 except Exception:
     _DEBUG_HTML = "<html><body><h2>Debug</h2></body></html>"
 

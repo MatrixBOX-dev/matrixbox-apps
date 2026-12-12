@@ -32,6 +32,7 @@
 "v1.018" : ["Crowding icons in the list: three small figures before the time show how full a departure is (one, two or three figures for few, some or many people). Switch them on under Vehicle icons and pick their colour (orange as standard, or white, gray or amber). Only for traffic operators that send it, at the moment V\u00e4sttrafik; a departure without it shows none", "Traffic disruption messages can be switched on for every traffic operator, not only SL and V\u00e4sttrafik. They are the chosen station's own messages, from the operators that publish them", "The app no longer starts with a page showing the station, the direction and the IP address: the departures come at once. The same after a change on the settings page"],
 "v1.019" : ["Crowding icons sit closer: in the large font the destination goes on to 3 columns before the figures (it stopped 7 columns earlier when every time on the screen has one digit)", "Japan: Tokyo rail departures with Japanese letters (the Japanese fonts, about 88 KB, are downloaded only when a station is in Japan)", "Hannover's operator is now called \u00dcSTRA-GVH"],
 "v1.020" : ["Traffic messages follow the station: after picking another station the board kept the old station's messages (or none) for up to ten minutes", "A failed fetch of the messages is tried again after a minute, not after ten"],
+"v1.021" : ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"],
 "system":"1.022",
 "icon":0,
 "emoji":"🚉"}

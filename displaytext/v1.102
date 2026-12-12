@@ -5,5 +5,6 @@
   "icon": 0,
   "emoji": "🔤",
   "system": "1.022",
-  "v1.101": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"]
+  "v1.101": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
+  "v1.102": ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"]
 }

@@ -5,5 +5,6 @@
     "If a change does not reach the board, the page says so and shows the board's real settings again",
     "The top of the page has the same row as the other apps: logo, the app's name and an × that leaves the app",
     "A long press on the button now also leaves the app during the start animation and while prices are downloaded"
-  ]
+  ],
+  "v0.932": ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"]
 }
