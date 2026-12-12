@@ -404,16 +404,25 @@ def ticker_color():
 def _ticker_fetch():
     if not _msgs_on(): return
     now = time.monotonic()
+    # Another station than the one the messages were fetched for (picked on the settings page,
+    # restored settings...): the old station's messages go away and the new ones are fetched now.
+    try:
+        stn = varinit.settings["stations"]["1"]
+        _key = (stn["country"], stn["operator"], str(stn["siteid"]))
+    except Exception: _key = None
+    if _key != _ticker.get("key"):
+        _ticker["key"] = _key
+        _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["loaded"] = False; _ticker["fetched"] = -100000
     if now < _ticker["fetched"] + TICKER_REFETCH: return
     _ticker["fetched"] = now
     try:
-        stn = varinit.settings["stations"]["1"]
         data = json.loads(fetch_data(*data_server(), args="/get_deviations?country=" + stn["country"] + "&operator=" + stn["operator"] + "&station=" + str(stn["siteid"])))
         msgs = [" ".join(str(m).split()) for m in data if str(m).strip()] if isinstance(data, list) else []
         if msgs != _ticker["msgs"]:
             _ticker["msgs"] = msgs; _ticker["idx"] = 0; _ticker["loaded"] = False
     except Exception as e:
         print("ticker fetch:", e)      # keep showing the messages we already have
+        _ticker["fetched"] = now - TICKER_REFETCH + 60      # and try again in a minute
 
 def _ticker_load():
     # The next text of the message row: an ad that waits, else the next traffic message.
