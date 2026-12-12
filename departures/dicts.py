@@ -150,22 +150,21 @@ CROWD_NONE = "\ue014"       # a departure without a level: no figures (an empty 
 def make_crowd_icons(lit_color, dim_color):
     _mini = ("#", ".", "#", "#", "#")
     _small = (".#.", ".#.", "###", ".#.", ".#.", "#.#", "#.#")
-    # font, rows of a glyph, empty rows above the figure, the figure, empty columns after it (the
-    # time's first glyph starts with an empty column too: Small has one dark column before the time)
-    for font, rows, top, fig, after in ((font_mini, 6, 0, _mini, 1), (font_small, 8, 0, _small, 0), (font_large, 14, 3, _small, 1)):
+    # font, rows of a glyph, empty rows above the figure, the figure
+    for font, rows, top, fig in ((font_mini, 6, 0, _mini), (font_small, 8, 0, _small), (font_large, 14, 3, _small)):
         fw = len(fig[0])
         w = fw * 3 + 2                      # three figures with one empty column between them
         for lit in range(4):
-            g = [w + 1 + after]
+            g = [w + 2]
             for r in range(rows):
                 line = ""
                 if top <= r < top + len(fig):
                     for k in range(3):
                         line += fig[r - top].replace("#", str(lit_color if k < lit else dim_color)) + ("." if k < 2 else "")
                 else: line = "." * w
-                g.append("0" + line.replace(".", "0") + "0" * after)     # an empty column before
+                g.append("0" + line.replace(".", "0") + "0")     # an empty column on each side
             font[CROWD_ICONS[str(lit)] if lit else CROWD_NONE] = g
-        font[CROWD_PAD] = [w + 1 + after] + ["0" * (w + 1 + after)] * rows
+        font[CROWD_PAD] = [w + 2] + ["0" * (w + 2)] * rows
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
