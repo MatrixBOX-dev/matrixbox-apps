@@ -89,8 +89,8 @@ def fetch_missing(text):
             finally:
                 r.close()
             h = int(reply.split('"fontheight":')[1].split(",")[0])
-            if h != font["fontheight"]:
-                print("Japanese glyphs: helper answered %d px, wanted %d" % (h, font["fontheight"]))
+            if h != size:
+                print("Japanese glyphs: helper answered %d px, wanted %d" % (h, size))
                 continue
             got = _parse_glyphs(reply)
             del reply
