@@ -126,35 +126,19 @@ web interface while the app runs.
 - Start with the system's frame: `header("App name", app=True)` and end with
   `footer()`. For a page built as one HTML template, use `navbar("App name",
   app=True)` and `css()` (as Departures and Flights do). Never build your own
-  navbar or tab icon: the shared navbar has Home, Settings, Apps, Exit App,
-  the skin switch and the board's status, and the tab icon and title
-  ("MatrixBOX 2X") come from the system.
+  navbar or tab icon: the shared navbar has the app's name, Home,
+  Settings, Apps, the skin switch and the board's status, and the tab icon
+  and title ("MatrixBOX 2X") come from the system.
 - The content sits in `.page` (at most 480 px wide). Group settings in
   `.card` blocks, each starting with a `.section-title`.
-- **Every app has an "×" button that leaves the app**, at the top of its
-  page, on the same row as the app's name and at the right end of it. It
-  opens `/exit`, which ends the app and shows the board's start page. It is
-  the web page's way out, as the long press is the button's.
-- The row comes from the system (v1.022 and later), so it looks the same in
-  every app. Put `app_header("App name")` first in the page's content,
-  right after `header(...)`:
-
-  ```python
-  try: from web_components import app_header
-  except ImportError: app_header = None   # system before 1.022: no shared header row
-
-  header("News", app=True) + (app_header("News") if app_header else "") + html_body + footer()
-  ```
-
-  - Official MatrixBOX apps: `app_header("News")` shows the MatrixBOX logo,
-    then only the app's name (not "MatrixBOX" in words: the logo says it),
-    and the "×". Name `"system": "1.022"` in the version file.
-  - Third party apps do not use the MatrixBOX logo:
-    `app_header("My app", logo=False)` for the name and the "×" only, or
-    `app_header("My app", logo='<svg ...>')` with the app's own logo.
-  - On an older system the row is left out ("Exit App" in the navbar is
-    still there).
-  - Never build this row or style the "×" yourself.
+- **The way out is the "Exit ×" button in the navbar** (system v1.027 and
+  later). `app=True` puts it there, it stays in sight while the page
+  scrolls, and on a phone it always shows. It opens `/exit`, which ends the
+  app and shows the board's start page: the web page's way out, as the long
+  press is the button's. On an older system "Exit App" is in the navbar's
+  menu.
+- Never build a title row, a logo row or an exit button of your own: the
+  navbar has the name and the way out. Start the page with its first card.
 
 ### Colours and the two skins
 
@@ -246,7 +230,7 @@ Use the system's controls so every app works the same:
       what matters most.
 - [ ] Long text scrolls, nothing is cut off; frames are even.
 - [ ] Errors: a word or two on the LEDs, the reason on the web page.
-- [ ] Web page: an "×" button next to the app's title that leaves the app.
+- [ ] Web page: no title row or exit button of its own (the navbar has both).
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
 - [ ] Version: one step (0.001) higher than the last one released.

@@ -8,5 +8,6 @@
     "The city for the temperature saves when you leave the field or press Enter",
     "If a change does not reach the board, the page says so and shows the board's real settings again",
     "The page has the same top row as the other apps: logo, name and an × button that leaves the app"
-  ]
+  ],
+  "v1.002": ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"]
 }

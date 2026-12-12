@@ -4,5 +4,6 @@
 "v0.986" : ["Screen stays off after saving settings when it was switched off in the menu", "No data is fetched while the screen is off"],
 "v0.987" : ["Live map is the default view; airport board (departures, arrivals, both) is optional", "Airport board: country dropdown (Sweden for now), own API key entered in the app", "Built-in API key removed", "Page layout matches Departures"],
 "v0.988" : ["No Save button any more: every change saves itself", "The display follows the map on the page a moment after you stop moving or zooming it", "The page has the same top row as the other apps, with a button to leave the app", "A long press on the button also leaves the app while it starts or fetches data"],
+"v0.989" : ["The app's name and an Exit button that leaves the app are in the top bar (system 1.027); the row with the logo and the name at the top of the page is gone"],
 "icon":0,
 "emoji":"🛩️"}

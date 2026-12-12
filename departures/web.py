@@ -3,8 +3,6 @@ try: from css import _app_css as css   # this app's own rules; the rest is the s
 except: pass
 from dicts import language
 from web_components import icon
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
@@ -80,7 +78,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <title>{TITLE}</title><style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
-{APP_HEADER}
 <div class="card signup-card" id="signup-card">
 <div class="form-row" style="align-items:center">
 <div class="col"><input type="email" id="signup-email" class="form-control" value="{USER_EMAIL}" placeholder="your.name@example.com" autocomplete="email" aria-label="Email address"></div>
@@ -704,8 +701,6 @@ def html():
         # The system stylesheet (it includes the shared navbar's rules), then this app's own.
         "CSS": system_css() + css, "TITLE": tab_title(),
         "NAVBAR": navbar(T["title"], app=True),
-        # The row with the logo, the name and the "x" that leaves the app: from the system (1.022).
-        "APP_HEADER": app_header("Departures") if app_header else "",
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
