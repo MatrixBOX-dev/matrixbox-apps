@@ -2720,6 +2720,9 @@ def _list_mode(mini=False, half=False):
                             all[2] = all[2][:-1]
                 elif large_list:
                     _max_px = varinit.if_long - strlen(all[3]) - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
+                    # Crowding icons: the figures move in over the empty place of a short time, and
+                    # the name may follow them there (the same distance as before a two-digit time).
+                    if _crowd[0] and not (is_clock_row or is_msg_row): _max_px += _crowd_shift
                     _font = fonts[varinit.currentfont]
                     _lw = lambda _s: sum(_font.get(c, _font['_'])[0] for c in _s)
                     if _dest_scroll and not (is_clock_row or is_msg_row) and _lw(all[2]) > max(0, _max_px):
@@ -2853,6 +2856,7 @@ def _list_mode(mini=False, half=False):
                     # glyph starts with one empty column).
                     _m = all[3]
                     _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
+                    if large_list and _crowd[0]: _mins_lit = mins_start_x + _crowd_shift + 1    # the first figure
                     _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
                     varinit.dest_bmps[x].fill(0)
                     _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
