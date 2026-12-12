@@ -48,7 +48,7 @@ def load_cyrillic():
 # reply is read and added to font_large (12 px, padded to its height). Nothing is written to /fonts.
 GLYPH_URL = "http://data.t-skylt.se:8100/glyphs"
 _ja_added = False
-_glyph_asked = {}     # character -> time.monotonic() of its last failed request (retried after 10 min)
+_glyph_asked = {}     # (character, size) -> time.monotonic() of its last request (a failed one is retried after 10 min)
 def _is_japanese(ch):
     # the same ranges the helper accepts (glyphs/code.py in departures-server)
     cp = ord(ch)
@@ -62,38 +62,44 @@ def _parse_glyphs(text):
         out[chr(cp)] = [int(v) for v in line[line.index("[") + 1 : line.rindex("]")].split(",")]
     return out
 def fetch_missing(text):
-    """Asks the glyph helper for the Japanese characters in text that font_large has no glyph for, and adds
-    them. A character is asked for once; one that fails is tried again after 10 minutes. Only once a station
-    in Japan has been set up (load_japanese)."""
+    """Asks the glyph helper for the Japanese characters in text that a font has no glyph for, and adds them:
+    to font_large (12 px) and font_small (8 px). The helper answers in one size; a reply is merged only into
+    the font of the same height. A character is asked for once per font; a failed one is tried again after
+    10 minutes. Only once a station in Japan has been set up (load_japanese)."""
     if not _ja_added or not text: return
     import time
-    missing = []
-    for ch in str(text):
-        if ch in missing or not _is_japanese(ch) or ch in font_large: continue
-        when = _glyph_asked.get(ch)
-        if when is not None and time.monotonic() - when < 600: continue
-        missing.append(ch)
-    if not missing: return
-    chars = missing[:32]
-    now = time.monotonic()
-    for ch in chars: _glyph_asked[ch] = now
-    try:
-        from __main__ import requests
-        query = "".join("%%%02X" % b for ch in chars for b in ch.encode("utf-8"))
-        r = requests.get(GLYPH_URL + "?chars=" + query, timeout=10)
+    for font, size in ((font_large, 12), (font_small, 8)):
+        missing = []
+        for ch in str(text):
+            if ch in missing or not _is_japanese(ch) or ch in font: continue
+            when = _glyph_asked.get((ch, size))
+            if when is not None and time.monotonic() - when < 600: continue
+            missing.append(ch)
+        if not missing: continue
+        chars = missing[:32]
+        now = time.monotonic()
+        for ch in chars: _glyph_asked[(ch, size)] = now
         try:
-            if r.status_code != 200: raise OSError("http " + str(r.status_code))
-            reply = r.text
-        finally:
-            r.close()
-        got = _parse_glyphs(reply)
-        del reply
-        got["fontheight"] = 12
-        _add_glyphs(got, font_large)
-        for ch in chars:
-            if ch in font_large: _glyph_asked.pop(ch, None)
-    except Exception as e:
-        print("Japanese glyphs not fetched:", e)
+            from __main__ import requests
+            query = "".join("%%%02X" % b for ch in chars for b in ch.encode("utf-8"))
+            r = requests.get(GLYPH_URL + "?chars=" + query + "&size=%d" % size, timeout=10)
+            try:
+                if r.status_code != 200: raise OSError("http " + str(r.status_code))
+                reply = r.text
+            finally:
+                r.close()
+            h = int(reply.split('"fontheight":')[1].split(",")[0])
+            if h != font["fontheight"]:
+                print("Japanese glyphs: helper answered %d px, wanted %d" % (h, font["fontheight"]))
+                continue
+            got = _parse_glyphs(reply)
+            del reply
+            got["fontheight"] = h
+            _add_glyphs(got, font)
+            for ch in chars:
+                if ch in font: _glyph_asked.pop((ch, size), None)
+        except Exception as ex:
+            print("Japanese glyphs not fetched:", ex)
 def _add_glyphs(src, dst):
     """Copies glyphs into a font dict, padded to the dict's height. src: {char: [width, rows...]}, or a shared font."""
     height = dst["fontheight"]
