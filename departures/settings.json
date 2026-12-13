@@ -1,0 +1,336 @@
+{
+ "file": "settings.txt",
+ "sections": [
+  {
+   "title": "Station",
+   "settings": [
+    {
+     "key": "stations",
+     "type": "custom",
+     "screen": "stop-search",
+     "label": "Stations",
+     "hint": "Choose stops on the board's own page"
+    }
+   ]
+  },
+  {
+   "title": "Departures",
+   "settings": [
+    {
+     "key": "clocktime",
+     "type": "switch",
+     "label": "Countdown",
+     "hint": "On: minutes left, as “3 min”. Off: the clock time, as “14:05”.",
+     "invert": true,
+     "default": 0
+    },
+    {
+     "key": "show_line_id",
+     "type": "switch",
+     "label": "Show line ID",
+     "default": 1
+    },
+    {
+     "key": "line_align",
+     "type": "choice",
+     "label": "Line ID align",
+     "options": [
+      [
+       "left",
+       "Left"
+      ],
+      [
+       "right",
+       "Right"
+      ]
+     ],
+     "default": "left"
+    },
+    {
+     "key": "time_align",
+     "type": "choice",
+     "label": "Time align",
+     "options": [
+      [
+       "left",
+       "Left"
+      ],
+      [
+       "right",
+       "Right"
+      ]
+     ],
+     "default": "right"
+    },
+    {
+     "key": "dest_scroll",
+     "type": "switch",
+     "label": "Scroll long destination names",
+     "default": 1
+    },
+    {
+     "key": "dest_color",
+     "type": "colour",
+     "label": "Destination name color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "orange"
+    },
+    {
+     "key": "rt_indicator",
+     "type": "switch",
+     "label": "Timetable indicator",
+     "hint": "A red dot before times that come from the timetable only, with no live data. Only some traffic operators send this.",
+     "default": 0
+    }
+   ]
+  },
+  {
+   "title": "Icons",
+   "settings": [
+    {
+     "key": "list_icons",
+     "type": "switch",
+     "label": "Vehicle icons",
+     "hint": "A small train, metro, tram, bus or ferry after the line ID, in the list display style.",
+     "default": 0
+    },
+    {
+     "key": "icon_color",
+     "type": "colour",
+     "label": "Icon color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "orange",
+     "show_if": {
+      "key": "list_icons",
+      "equals": 1
+     }
+    },
+    {
+     "key": "crowd_icons",
+     "type": "switch",
+     "label": "Crowding icons",
+     "hint": "How full a departure is, where the traffic operator sends it, in the list display style.",
+     "default": 0
+    },
+    {
+     "key": "crowd_color",
+     "type": "colour",
+     "label": "Crowding color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "orange",
+     "show_if": {
+      "key": "crowd_icons",
+      "equals": 1
+     }
+    },
+    {
+     "key": "platform",
+     "type": "switch",
+     "label": "Platform",
+     "hint": "The platform or stop position as a small sign before the time, where the traffic operator sends it.",
+     "default": 0
+    },
+    {
+     "key": "platform_color",
+     "type": "colour",
+     "label": "Platform color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "orange",
+     "show_if": {
+      "key": "platform",
+      "equals": 1
+     }
+    }
+   ]
+  },
+  {
+   "title": "Clock",
+   "settings": [
+    {
+     "key": "show_clock_row",
+     "type": "switch",
+     "label": "Show clock",
+     "default": 0
+    },
+    {
+     "key": "clock_row_align",
+     "type": "choice",
+     "label": "Clock align",
+     "options": [
+      [
+       "left",
+       "Left"
+      ],
+      [
+       "center",
+       "Center"
+      ],
+      [
+       "right",
+       "Right"
+      ]
+     ],
+     "default": "center",
+     "show_if": {
+      "key": "show_clock_row",
+      "equals": 1
+     }
+    },
+    {
+     "key": "clock_row_color",
+     "type": "colour",
+     "label": "Clock color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "white",
+     "show_if": {
+      "key": "show_clock_row",
+      "equals": 1
+     }
+    }
+   ]
+  },
+  {
+   "title": "Messages",
+   "settings": [
+    {
+     "key": "show_msgs",
+     "type": "switch",
+     "label": "Show traffic disruption messages",
+     "hint": "Messages about the chosen station, from the traffic operators that publish them.",
+     "default": 0
+    },
+    {
+     "key": "msgs_color",
+     "type": "colour",
+     "label": "Message color",
+     "options": [
+      [
+       "white",
+       "White"
+      ],
+      [
+       "gray",
+       "Gray"
+      ],
+      [
+       "orange",
+       "Orange"
+      ],
+      [
+       "amber",
+       "Amber"
+      ]
+     ],
+     "default": "white",
+     "show_if": {
+      "key": "show_msgs",
+      "equals": 1
+     }
+    }
+   ]
+  },
+  {
+   "title": "Display",
+   "settings": [
+    {
+     "key": "sleep",
+     "type": "switch",
+     "label": "Turn off display when no departures",
+     "hint": "It switches on again by itself when there are departures to show.",
+     "default": 0
+    },
+    {
+     "key": "show_my_station",
+     "type": "switch",
+     "label": "Periodically show station name",
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

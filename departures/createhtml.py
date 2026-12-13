@@ -553,6 +553,31 @@ def huvudsidan_post(request):
 def huvudsidan(request):
     return _saving(_page_get, request)
 
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json, which are the keys in settings.txt. A change goes the same way as
+# one from this app's page: SETTINGS decides what it means and what is drawn again, then it saves.
+_BY_STORED = {}
+for _e in dicts.SETTINGS: _BY_STORED[_e[4] if len(_e) > 4 else _e[0]] = _e
+
+def _app_settings_set(key, value):
+    e = _BY_STORED.get(key)
+    if not e: return "Not a setting of this app"
+    if functions._saved_text is None: functions._saved_text = functions.settings_text()
+    if e[1] in ("flip", "flip_inv"):
+        on = int(bool(value))
+        params = {e[0]: "1", "on": str(1 - on if e[1] == "flip_inv" else on)}
+    else:
+        params = {e[0]: str(value)}
+    _simple_setting(params, varinit.screen_selector)
+    if varinit.settings.get(key) != value: return "Not accepted"
+    if not functions.autosave(): return "Could not save"
+    return None
+
+try:
+    import app_settings
+    app_settings.hook = {"get": lambda: varinit.settings, "set": _app_settings_set}
+except ImportError: pass      # a system before 1.031
+
 @ampule.route("/checknet")
 def checknet_route(request):
     varinit.checknet = 1

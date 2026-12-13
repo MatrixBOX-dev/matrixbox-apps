@@ -14,7 +14,7 @@ readme files are left out.
 """
 import ast
 import io
-import os
+import json, os
 import shutil
 import sys
 import tokenize
@@ -137,6 +137,28 @@ def check(src, new):
     return ""
 
 
+SETTING_TYPES = ("switch", "range", "number", "choice", "text", "password", "colour", "list", "custom")
+
+
+def compact_settings(text):
+    """settings.json without whitespace, after checking its shape (raises ValueError)."""
+    s = json.loads(text)
+    if not isinstance(s, dict) or not isinstance(s.get("file"), str) or not isinstance(s.get("sections"), list):
+        raise ValueError('needs "file" and "sections"')
+    keys = set()
+    for sec in s["sections"]:
+        if not isinstance(sec, dict) or not isinstance(sec.get("settings"), list):
+            raise ValueError('every section needs "settings"')
+        for st in sec["settings"]:
+            if not isinstance(st, dict) or not st.get("key") or not st.get("label"):
+                raise ValueError('every setting needs "key" and "label"')
+            if st.get("type") not in SETTING_TYPES:
+                raise ValueError("unknown type %r for %s" % (st.get("type"), st["key"]))
+            if st["key"] in keys: raise ValueError("key %s twice" % st["key"])
+            keys.add(st["key"])
+    return json.dumps(s, separators=(",", ":"), ensure_ascii=False) + "\n"
+
+
 def main(src_dir, out_dir):
     failures = []
     total_in = total_out = 0
@@ -158,6 +180,13 @@ def main(src_dir, out_dir):
                 if why:
                     failures.append(rel + ": " + why); continue
                 total_in += len(src.encode("utf-8")); total_out += len(new.encode("utf-8"))
+                plan.append((rel, new))
+            elif f == "settings.json":
+                # The app's settings as data (app-design.md): checked, and sent without whitespace
+                try:
+                    with open(p, encoding="utf-8") as fh: new = compact_settings(fh.read())
+                except Exception as e:
+                    failures.append(rel + ": " + type(e).__name__ + ": " + str(e)); continue
                 plan.append((rel, new))
             else:
                 plan.append((rel, None))
