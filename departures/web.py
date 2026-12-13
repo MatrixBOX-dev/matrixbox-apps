@@ -220,7 +220,7 @@ document.querySelectorAll('[data-u],[data-p]').forEach(function(el){
 el.addEventListener(el.dataset.e||'click',function(ev){
 var u=el.dataset.u;
 if(el.id==='METRO'){var mf=document.getElementById('metrofilter');if(mf)mf.style.display=el.checked?'':'none';}
-if(el.id==='DEST_SCROLL')u='/?dest_scroll='+(el.checked?'1':'0');
+if(u&&el.type==='checkbox')u+='&on='+(el.checked?1:0);
 if(!u){var v=ev.target.value.replace(/#/g,'%23');if(el.dataset.enc)v=encodeURIComponent(v);u='/?'+el.dataset.p+'='+v;}
 if(el.id==='newstation'){var so=el.options[el.selectedIndex];if(so)u+='&name='+encodeURIComponent(so.text);}
 var p=_send(u);

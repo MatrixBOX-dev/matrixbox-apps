@@ -145,6 +145,106 @@ def _page_post(request):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+_COLOURS = ("white", "gray", "orange", "amber")
+SETTINGS = (
+("show_msgs", "flip", None, "ticker"),
+("sleep", "flip", None, "redraw"),
+("show_station", "flip", None, "redraw", "show_my_station"),
+("multiple", "flip", None, "redraw"),
+("merged_list", "flip", None, "redraw"),
+("custom_scroll_show", "flip", None, "redraw"),
+("dsa_summer_time", "flip", None, "redraw"),
+("vbz_color", "flip", None, "redraw"),
+("ubahn_countdown_style", "flip", None, "redraw"),
+("platform", "flip", None, "redraw"),
+("crowd_icons", "flip", None, "redraw"),
+("list_icons", "flip", None, "redraw"),
+("clocktime", "flip_inv", None, "redraw"),
+("listcolor_time", "flip", None, "redraw"),
+("listcolor", "flip", None, "colours"),
+("show_line_id", "flip", None, "redraw"),
+("show_clock_row", "flip", None, "redraw"),
+("dest_scroll", "flip", "state", "redraw"),
+("invert", "flip", None, "colours"),
+("rt_indicator", "flip", None, "listredraw"),
+("maxdest", "int", (None, None, False), "redraw"),
+("direction", "int", (None, None, True), "redraw"),
+("brightness", "int", (None, None, False), "listcolours"),
+("color", "int", (None, None, False), "listcolours"),
+("scroll", "int", (None, None, False), ""),
+("line_length", "int", (0, 8, False), "redraw"),
+("dlr_scroll_delay", "int", (1, 300, False), "redraw"),
+("dsa_api_provider", "choice", ((1, 2, 3, 4), None), "redraw"),
+("dsa_layout", "choice", ((1, 2), None), "redraw"),
+("dest_color", "choice", (_COLOURS, "orange"), "colours"),
+("icon_color", "choice", (_COLOURS, "gray"), "redraw"),
+("crowd_color", "choice", (_COLOURS, "orange"), "redraw"),
+("platform_color", "choice", (_COLOURS, "orange"), "redraw"),
+("msgs_color", "choice", (_COLOURS, "white"), "msgcolour"),
+("line_align", "choice", (("left", "right"), "left"), "redraw"),
+("time_align", "choice", (("left", "right"), "right"), "redraw"),
+("clock_row_align", "choice", (("left", "center", "right"), "center"), "redraw"),
+("clock_row_color", "choice", (_COLOURS, "white"), "redraw"),
+)
+_SETTINGS_BY_KEY = {}
+for _e in SETTINGS: _SETTINGS_BY_KEY[_e[0]] = _e
+
+def _switch_state(params, current, inverted=False):
+
+ on = params.get("on")
+ if on in ("0", "1"): return (1 - int(on)) if inverted else int(on)
+ return 1 - int(current)
+
+def _after(what):
+ if what in ("colours", "listcolours"): functions.colors()
+ elif what == "ticker": functions.ticker_reset()
+ elif what == "msgcolour": functions.ticker_color()
+ if what in ("listcolours", "listredraw"):
+  if int(varinit.settings["listmode"]): functions.switch(_screen=False)
+ elif what: functions.switch(_screen=False)
+
+def _simple_setting(params, num):
+
+ e = None
+ for k in params:
+  e = _SETTINGS_BY_KEY.get(k)
+  if e: break
+ if not e: return None
+ key, kind, data, after = e[:4]
+ skey = e[4] if len(e) > 4 else key
+ v = params[key]
+ s = varinit.settings
+ if kind in ("flip", "flip_inv"):
+  if data == "state" and v in ("0", "1") and params.get("on") not in ("0", "1"): s[skey] = int(v)
+  else: s[skey] = _switch_state(params, s.get(skey, dicts.settingstxt.get(skey, 0)), kind == "flip_inv")
+ elif kind == "int":
+  lo, hi, per_station = data
+  try: n = int(v)
+  except ValueError: return (200, {}, "")
+  if (lo is not None and n < lo) or (hi is not None and n > hi): return (200, {}, "")
+  if per_station: s["stations"][num][skey] = n
+  else: s[skey] = n
+ else:
+  options, fallback = data
+  if options and isinstance(options[0], int):
+   try: v = int(v)
+   except ValueError: v = None
+  if v not in options: v = fallback
+  if v is not None: s[skey] = v
+ _after(after)
+ return (200, {}, "")
+
 def _page_get(request):
  print(request.params)
  num = varinit.screen_selector
@@ -160,6 +260,9 @@ def _page_get(request):
  except: pass
 
 
+
+ _done = _simple_setting(request.params, num)
+ if _done is not None: return _done
  if "set_timer" in request.params:
 
   _split = request.params["start"].split("to%3D")
@@ -294,24 +397,11 @@ def _page_get(request):
   functions.savesettings()
   x = json.dumps(functions.wifi.radio.connected)
   return (200, {}, x)
- elif "show_msgs" in request.params:
-  varinit.settings["show_msgs"] = 1 - varinit.settings["show_msgs"]
-  functions.ticker_reset()
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "sleep" in request.params:
-  varinit.settings["sleep"] = 1 - varinit.settings["sleep"]
-  functions.switch(_screen=False)
-  return (200, {}, "")
  elif "button_mode" in request.params:
 
   v = request.params["button_mode"]
   if v in ("0", "1"): varinit.settings["button_mode"] = int(v)
   else: varinit.settings["button_mode"] = 1 - int(varinit.settings.get("button_mode", 0))
-  return (200, {}, "")
- elif "show_station" in request.params:
-  varinit.settings["show_my_station"] = 1 - varinit.settings["show_my_station"]
-  functions.switch(_screen=False)
   return (200, {}, "")
  elif "buses_option" in request.params:
   varinit.settings["stations"][num]["buses_option"] = request.params["buses_option"]
@@ -319,29 +409,15 @@ def _page_get(request):
   functions.switch(_screen=False)
   return (200, {}, "")
  elif "type" in request.params:
-  varinit.settings["stations"][num][request.params["type"].upper()] = 1 - int(varinit.settings["stations"][num][request.params["type"].upper()])
+  _k = request.params["type"].upper()
+  varinit.settings["stations"][num][_k] = _switch_state(request.params, varinit.settings["stations"][num][_k])
   varinit.use_cached_data = True
   functions.switch(_screen=False)
   return (200, {}, "")
  elif "line" in request.params:
-  varinit.settings["stations"][num][request.params["line"]] = 1 - int(varinit.settings["stations"][num][request.params["line"]])
+  _k = request.params["line"]
+  varinit.settings["stations"][num][_k] = _switch_state(request.params, varinit.settings["stations"][num][_k])
   varinit.use_cached_data = True
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "maxdest" in request.params:
-  varinit.settings["maxdest"] = int(request.params["maxdest"])
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "direction" in request.params:
-  varinit.settings["stations"][num]["direction"] = int(request.params["direction"])
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "multiple" in request.params:
-  varinit.settings["multiple"] = 1 - varinit.settings["multiple"]
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "merged_list" in request.params:
-  varinit.settings["merged_list"] = 1 - int(varinit.settings.get("merged_list", 0))
   functions.switch(_screen=False)
   return (200, {}, "")
  elif "screen" in request.params:
@@ -355,25 +431,12 @@ def _page_get(request):
    for _n in varinit.settings["stations"]: varinit.settings["stations"][_n]["offset"] = int(request.params["offset"])
   functions.switch(_screen=False)
   return (200, {}, "")
- elif "brightness" in request.params:
-  varinit.settings["brightness"] = int(request.params["brightness"])
-  functions.colors()
-  if int(varinit.settings["listmode"]): functions.switch(_screen=False)
-  return (200, {}, "")
- elif "scroll" in request.params:
-  varinit.settings["scroll"] = int(request.params["scroll"])
-  return (200, {}, "")
  elif "startTime" in request.params:
   print(request.params)
   print(varinit.settings["timer"])
   varinit.settings["timer"][request.params["weekday"]] = {"start":request.params["startTime"], "end":request.params["endTime"]}
   print(varinit.settings["timer"])
   return (200, {}, mkhtml())
- elif "color" in request.params:
-  varinit.settings["color"] = int(request.params["color"])
-  functions.colors()
-  if int(varinit.settings["listmode"]): functions.switch(_screen=False)
-  return (200, {}, "")
  elif "listmode" in request.params:
   if varinit.display.width > 64 and varinit.display.height <= 32:
    varinit.settings["listmode"] = 1 - int(varinit.settings["listmode"])
@@ -406,17 +469,6 @@ def _page_get(request):
   functions.refresh()
 
   return (200, {}, web.skin_list_html())
- elif "dlr_scroll_delay" in request.params:
-  try:
-   v = int(request.params["dlr_scroll_delay"])
-   if 1 <= v <= 300: varinit.settings["dlr_scroll_delay"] = v
-  except: pass
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "custom_scroll_show" in request.params:
-  varinit.settings["custom_scroll_show"] = 1 - int(varinit.settings.get("custom_scroll_show", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
  elif "custom_scroll_text" in request.params:
   text = str(request.params["custom_scroll_text"])
   text = dicts.url_decode(text)
@@ -429,73 +481,6 @@ def _page_get(request):
   varinit.settings["dk_api_key"] = key.strip()[:64]
   functions.switch(_screen=False)
   return (200, {}, "")
- elif "dsa_api_provider" in request.params:
-  try:
-   v = int(request.params["dsa_api_provider"])
-   if v in (1, 2, 3, 4): varinit.settings["dsa_api_provider"] = v
-  except: pass
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "dsa_layout" in request.params:
-  try:
-   v = int(request.params["dsa_layout"])
-   if v in (1, 2): varinit.settings["dsa_layout"] = v
-  except: pass
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "dsa_summer_time" in request.params:
-  varinit.settings["dsa_summer_time"] = 1 - int(varinit.settings.get("dsa_summer_time", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "vbz_color" in request.params:
-  varinit.settings["vbz_color"] = 1 - int(varinit.settings.get("vbz_color", 1))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "ubahn_countdown_style" in request.params:
-  varinit.settings["ubahn_countdown_style"] = 1 - int(varinit.settings.get("ubahn_countdown_style", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "dest_color" in request.params:
-  v = request.params["dest_color"]
-  if v not in ("white", "gray", "orange", "amber"): v = "orange"
-  varinit.settings["dest_color"] = v
-  functions.colors()
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "icon_color" in request.params:
-  v = request.params["icon_color"]
-  if v not in ("white", "gray", "orange", "amber"): v = "gray"
-  varinit.settings["icon_color"] = v
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "crowd_color" in request.params:
-  v = request.params["crowd_color"]
-  if v not in ("white", "gray", "orange", "amber"): v = "orange"
-  varinit.settings["crowd_color"] = v
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "platform_color" in request.params:
-  v = request.params["platform_color"]
-  if v not in ("white", "gray", "orange", "amber"): v = "orange"
-  varinit.settings["platform_color"] = v
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "platform" in request.params:
-  varinit.settings["platform"] = 1 - int(varinit.settings.get("platform", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "crowd_icons" in request.params:
-  varinit.settings["crowd_icons"] = 1 - int(varinit.settings.get("crowd_icons", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "list_icons" in request.params:
-  varinit.settings["list_icons"] = 1 - int(varinit.settings.get("list_icons", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "clocktime" in request.params:
-  varinit.settings["clocktime"] = 1 - varinit.settings["clocktime"]
-  functions.switch(_screen = False)
-  return (200, {}, "")
  elif "mins_color" in request.params or "line_color" in request.params:
 
 
@@ -506,65 +491,10 @@ def _page_get(request):
   varinit.settings["listcolor_time" if k == "mins_color" else "listcolor"] = 0 if v == "orange" else 1
   functions.switch(_screen=False)
   return (200, {}, "")
- elif "listcolor_time" in request.params:
-  varinit.settings["listcolor_time"] = 1 - int(varinit.settings.get("listcolor_time", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "listcolor" in request.params:
-  varinit.settings["listcolor"] = 1 - int(varinit.settings["listcolor"])
-  functions.colors()
-  functions.switch(_screen=False)
-  return (200, {}, "")
  elif "font_size" in request.params:
   fs = request.params.get("font_size", "small")
   varinit.settings["mini"] = 1 if fs == "mini" else 0
   varinit.settings["large_list"] = 1 if fs == "large" else 0
-  functions.colors()
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "show_line_id" in request.params:
-  varinit.settings["show_line_id"] = 1 - int(varinit.settings.get("show_line_id", 1))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "show_clock_row" in request.params:
-  varinit.settings["show_clock_row"] = 1 - int(varinit.settings.get("show_clock_row", 0))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "msgs_color" in request.params:
-  v = request.params["msgs_color"]
-  varinit.settings["msgs_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
-  functions.ticker_color()
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "line_align" in request.params:
-  v = request.params["line_align"]
-  varinit.settings["line_align"] = v if v in ("left", "right") else "left"
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "time_align" in request.params:
-  v = request.params["time_align"]
-  varinit.settings["time_align"] = v if v in ("left", "right") else "right"
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "clock_row_align" in request.params:
-  v = request.params["clock_row_align"]
-  varinit.settings["clock_row_align"] = v if v in ("left", "center", "right") else "center"
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "clock_row_color" in request.params:
-  v = request.params["clock_row_color"]
-  varinit.settings["clock_row_color"] = v if v in ("white", "gray", "orange", "amber") else "white"
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "dest_scroll" in request.params:
-
-
-  _v = request.params["dest_scroll"]
-  varinit.settings["dest_scroll"] = int(_v) if _v in ("0", "1") else 1 - int(varinit.settings.get("dest_scroll", 1))
-  functions.switch(_screen=False)
-  return (200, {}, "")
- elif "invert" in request.params:
-  varinit.settings["invert"] = 1 - int(varinit.settings["invert"])
   functions.colors()
   functions.switch(_screen=False)
   return (200, {}, "")
@@ -612,11 +542,6 @@ def _page_get(request):
   except Exception as e:
    print(e)
   return (200, {}, "")
- elif "line_length" in request.params:
-  if int(request.params["line_length"]) > -1 and int(request.params["line_length"]) < 9:
-   varinit.settings["line_length"] = int(request.params["line_length"])
-   functions.switch(_screen=False)
-  return (200, {}, "")
  elif "mins" in request.params:
   varinit.settings["mins"] = str(request.params["mins"])
   varinit.settings["mins"] = dicts.url_decode(varinit.settings["mins"])
@@ -651,11 +576,6 @@ def _page_get(request):
   functions.colors()
   functions.switch(force=True)
   return (200, {}, "")
- elif "rt_indicator" in request.params:
-  varinit.settings["rt_indicator"] = 1 - int(varinit.settings["rt_indicator"])
-  if int(varinit.settings["listmode"]): functions.switch(_screen=False)
-  return (200, {}, "")
-
  if functions.wifi.radio.connected == True: functions.reset_scroll()
  print("mkhtml 0")
 
