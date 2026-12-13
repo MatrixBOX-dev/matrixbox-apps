@@ -89,7 +89,7 @@ function p(d){return fetch("/?"+d,{method:"POST"}).then(function(r){if(!r.ok)thr
 function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']").forEach(function(b){b.classList.toggle("on",b.id===prefix+val)})}
 function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
  vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
-segRow("secs",[0,5,8,12,20,30],"secs",function(v){return v?v+" s":"Off"});
+segRow("secs",[0,3,5,8,12],"secs",function(v){return v?v+" s":"Off"});
 segRow("face",["digital","analog"],"face",function(v){return v==="analog"?"Analog":"Digital"});
 var br=document.getElementById("bright");br.oninput=function(){document.getElementById("bval").textContent=br.value+" / 10"};br.onchange=function(){p("brightness="+br.value)};
 var SUG=[],sel=-1,tmr=0,cityIn=document.getElementById("city"),sg=document.getElementById("sugg");

@@ -77,6 +77,7 @@ cfg.pop("wxlook", None)                 # (an old setting; the weather page is a
 cfg.pop("ghost", None)
 cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
 cfg.setdefault("secs", 5)               # seconds per page; 0 = only the button changes page
+if cfg["secs"] > 12: cfg["secs"] = 12   # 20 and 30 s are no longer offered: the longest left
 cfg.setdefault("pages", [1, 1, 1, 1])
 cfg.setdefault("city", "Stockholm")
 cfg.setdefault("lat", 59.3294)
@@ -1056,7 +1057,7 @@ def post(request):
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
     if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
     if q.get("face") in ("digital", "analog"): cfg["face"] = q["face"]
-    if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 5)
+    if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 12, 5)
     if "pages" in q:
         pg = [1 if c == "1" else 0 for c in q["pages"][:4]]
         if len(pg) == 4 and sum(pg): cfg["pages"] = pg
