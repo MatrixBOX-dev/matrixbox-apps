@@ -5,8 +5,6 @@ from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
 from web_interface import navbar as web_navbar, css as web_css, _html_cls
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
@@ -1595,7 +1593,7 @@ def make_html():
             "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/system/favicon.svg?v=4\">"
             "<title>Flights</title><style>" + web_css() + "</style></head><body>"
             + web_navbar("Flights", app=True) + "<div class=\"page\">"
-            + (app_header("Flights") if app_header else "") + body + "</div></body></html>")
+            + body + "</div></body></html>")
 
 _pending_planes = False   # set by index(): viewport changed, refetch aircraft
 _pending_redraw = False   # set by index(): settings changed, redraw + refetch

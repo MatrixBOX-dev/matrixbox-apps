@@ -4,8 +4,6 @@ import displayio, bitmaptools
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 # Invisible 1px-wide glyph for pixel-precise padding. Falls back to "("
 # (also blank, same width) while the OS-side font update from #25 is still
@@ -179,7 +177,7 @@ def exit_webinterface(request):
 
 @ampule.route("/", method="GET")
 def webinterface(request):
-    return (200, {}, header("Time", app=True) + (app_header("Time") if app_header else "") + html_body + footer())
+    return (200, {}, header("Time", app=True) + html_body + footer())
 
 @ampule.route("/settings", method="GET")
 def get_settings(request):

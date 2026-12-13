@@ -1,7 +1,5 @@
 from __main__ import *
 from load_screen import *
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 import sys, board, json, gc
 import bitmaptools
 import gifio
@@ -107,7 +105,7 @@ def gif_webinterface(request):
             html_body = f.read()
     except OSError:
         html_body = ""
-    return (200, {}, header("GIF Player", app=True) + (app_header("GIF Player") if app_header else "") + html_body + footer())
+    return (200, {}, header("GIF Player", app=True) + html_body + footer())
 
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
