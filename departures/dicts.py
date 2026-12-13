@@ -2,6 +2,19 @@
 from font_large import font_large
 from font_small import font_small
 from font_mini import font_mini
+# Letters the fonts have no glyph for (Romanian, Spanish, Catalan, Turkish) are drawn as their
+# plain letter instead of "_": the font entry of the letter points at the plain letter's glyph.
+def _plain_letters():
+    for letters, plain in (("\u021b\u0163", "t"), ("\u0219\u015f", "s"), ("\u0103", "a"), ("\u00ee", "i"), ("\u00f1", "n"), ("\u00e7", "c"),
+                           ("\u021a\u0162", "T"), ("\u0218\u015e", "S"), ("\u0102", "A"), ("\u00ce", "I"), ("\u00d1", "N"), ("\u00c7", "C")):
+        for font in (font_large, font_small, font_mini):
+            base = plain if plain in font else plain.lower()       # (the mini font has no capitals)
+            if base not in font: continue
+            for ch in letters:
+                if ch not in font: font[ch] = font[base]
+try: _plain_letters()
+except Exception as e: print("Plain letters not added:", e)
+del _plain_letters
 # Cyrillic (Bulgarian) letters are the shared font /fonts/font_cyrillic.py, not part of this app.
 # They are added to the three fonts only when a station is in Bulgaria (see load_cyrillic).
 CYRILLIC_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/font_cyrillic.py"

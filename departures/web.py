@@ -6,7 +6,7 @@ from web_components import icon
 try: from web_components import app_header
 except ImportError: app_header = None   # system before 1.022: no shared header row
 
-country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
+country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","au":"Australia","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","ro":"Romania","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
 
 country_and_operators = {
   "se":[["sweden","Sweden regional"],["sl","SL (Stockholm)"],["vt","VT (Västtrafik)"],["fe","Trafikverkets färjor"],["sj","SJ (Trafikverket)"]],
@@ -24,13 +24,15 @@ country_and_operators = {
   "be":[["sncb","SNCB"], ["stib","STIB"], ["delijn","De Lijn"]],
   "uk":[["lo","Tfl (London)"],["nr","National Rail"]],
   "hu":[["bu","Budapest"]],
-  "us":[["nyc_subway","NYC Subway"],["nyc_lirr","Long Island Rail Road"],["nyc_mnr","Metro-North Railroad"],["nyc_bus_bx","MTA Bus - Bronx"],["nyc_bus_b","MTA Bus - Brooklyn"],["nyc_bus_m","MTA Bus - Manhattan"],["nyc_bus_q","MTA Bus - Queens"],["nyc_bus_si","MTA Bus - Staten Island"],["nyc_bus_co","MTA Bus Company"]],
+  "us":[["nyc_subway","NYC Subway"],["nyc_lirr","Long Island Rail Road"],["nyc_mnr","Metro-North Railroad"],["nyc_bus_bx","MTA Bus - Bronx"],["nyc_bus_b","MTA Bus - Brooklyn"],["nyc_bus_m","MTA Bus - Manhattan"],["nyc_bus_q","MTA Bus - Queens"],["nyc_bus_si","MTA Bus - Staten Island"],["nyc_bus_co","MTA Bus Company"],["boston","Boston (MBTA)"],["minneapolis","Minneapolis-St Paul (Metro Transit)"],["denver","Denver (RTD)"]],
+"au":[["brisbane","Brisbane / South East Queensland (Translink)"],["adelaide","Adelaide Metro"]],
   "cz":[["pr","Prague (PID)"]],
   "it":[["ro","Rome"]],
   "pt":[["carris","Carris"]],
-  "pl":[["wa","Warsaw"],["kr","Krakow"],["wa_tram","Warszawa Tram"],["plk","PLK"]],
+  "pl":[["wa","Warsaw"],["kr","Krakow"],["kr_bus","Krakow buses"],["kr_tram","Krakow trams"],["wa_tram","Warszawa Tram"],["plk","PLK"]],
+"ro":[["bu","Bucharest"]],
   "at":[["wl","Vienna"]],
-  "es":[["barcelona","Barcelona (AMB)"]],
+  "es":[["barcelona","Barcelona (AMB)"],["renfe","Renfe Cercan\u00edas (commuter trains, all of Spain)"]],
   "ie":[["all","All real-time operators"]],
   "de":[["local","Germany (gtfs.de)"],["db_trains","DB-trains (Deutsche Bahn)"],["db","DB (all of Germany, trains and buses)"],["be","Berlin (Unofficial API)"],["vbb","VBB/BVG (Berlin-Brandenburg)"],["vrr","VRR (Rhein-Ruhr)"],["kvv","KVV (Karlsruhe)"],["rmv","RMV (Frankfurt)"],["hochbahn","HVV (Hamburg etc.)"],["vrn","VRN (Rhein-Neckar)"],["vbn","VBN (Bremen-Niedersachsen)"],["vvo","VVO (Dresden)"],["bsvg","BSVG (Braunschweig)"],["gvh","ÜSTRA-GVH (Hannover)"],["vag","VAG/VGN (Bayern)"]]
 }
@@ -684,7 +686,7 @@ def html():
     if list_icons_html:
         list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
         # crowding icons: three figures before the time, with their own colour
-        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Only for traffic operators that send it (at the moment V&auml;sttrafik). Shown in the list display style.</small>", nb=True)
+        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Shows where the traffic operator sends crowding status, in the list display style.</small>", nb=True)
         list_icons_html += _selrow("Crowding color", "crowd_color", _color_opts(s.get("crowd_color", "orange")))
         # platform: a small sign before the time, with its own colour (Small font list only)
         list_icons_html += _chk("platform", s.get("platform", 0), "/?platform=switch", "Platform<br><small>Shows the platform or stop position as a small sign before the time. Only for traffic operators that send it (SL, V&auml;sttrafik and, in Germany, VVO, DB trains and gtfs.de). Shown in the list display style with the Small font.</small>", nb=True)
