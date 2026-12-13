@@ -561,9 +561,10 @@ def show_status(text):
     # over the rows of the screen when it is longer than one row.
     draw_centered([str(text)])
 
-def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0):
+def sysprint(_string, line, color=True, cls=False, shading=False, _refresh=True, ontop=False, _delay=0, start_x=0):
     _invertcolor = 2 if shading else 0
-    renderstring(_string + " ", line, smallfont=True, sys_msg=color, shading=shading, shade=False, invertcolor=_invertcolor, _cls=cls, ontop=ontop)
+    renderstring(_string + " ", line, smallfont=True, sys_msg=color, shading=shading, shade=False, invertcolor=_invertcolor, _cls=cls, ontop=ontop,
+                 start_x=start_x, clear_from=0)
     refresh() if _refresh else None
     time.sleep(_delay)
 
@@ -1475,9 +1476,9 @@ def reformat_data(trainlist, colored=False):
         except: pass
         if not varinit.settings["clocktime"]: tlist[3] += varinit.settings["mins"]
         if len(tlist) > 7 and tlist[7]: tlist[3] = tlist[7] + tlist[3]      # timetable-only dot before the time
-        spacing = BLANK * 9
+        gap = 9                      # dark columns between the line ID and the destination
         if varinit.if_long == 128:
-            spacing = BLANK * 3
+            gap = 3
             if tlist[2] in station_names_dict:
                 tlist[2] = station_names_dict[tlist[2]]
             else: 
@@ -1503,11 +1504,13 @@ def reformat_data(trainlist, colored=False):
         max_left_w = max(0, varinit.if_long - _strlen_top(tlist[3]))
 
         # First consume extra gap before touching destination text.
-        while len(spacing) > 1 and _strlen_top(tlist[1] + spacing + tlist[2]) > max_left_w:
-            spacing = spacing[:-1]
+        _lw_top = _strlen_top(tlist[1])
+        _need = _lw_top + _strlen_top(tlist[2])
+        while gap > 1 and _need + gap > max_left_w:
+            gap -= 1
             _bg_tick()
 
-        max_dest_w = max_left_w - _strlen_top(tlist[1] + spacing)
+        max_dest_w = max_left_w - (_lw_top + gap)
         if max_dest_w < 0:
             max_dest_w = 0
 
@@ -1521,7 +1524,6 @@ def reformat_data(trainlist, colored=False):
                     _bg_tick()
                 tlist[2] = trimmed + ("." if trimmed and trimmed != tlist[2] else "")
 
-        offs = varinit.if_long - (strlen(tlist[3]) + strlen(tlist[1] + spacing + tlist[2]))
         if int(trainlist[0][0]): return trainlist
 
         offs = max(0, varinit.if_long - strlen(tlist[3]))
@@ -1529,13 +1531,19 @@ def reformat_data(trainlist, colored=False):
         _mc = _seg_char(2 if varinit.rotated else _seg_colour("mins_color", "listcolor_time", 0))
         _lc = _seg_char(_seg_colour("line_color", "listcolor", 1))
         _dc = _seg_char(_SEG_CODE.get(varinit.settings.get("dest_color"), 1))
+        # Placed by pixel: the time ends at the right edge, the line ID starts at the left edge and
+        # the destination `gap` columns after it. (text, start, after the text before it)
         if _top_defer is not None:
-            _top_defer.append(offs*BLANK + _mc + tlist[3]); _top_defer.append(_lc + tlist[1] + spacing + _dc + tlist[2])
+            _top_defer.append((_mc + tlist[3], offs, False)); _top_defer.append((_lc + tlist[1], 0, False))
+            _top_defer.append((_dc + tlist[2], gap, True))
         else:
-            renderstring(offs*BLANK + _mc + tlist[3], 1)
-            renderstring(_lc + tlist[1] + spacing + _dc + tlist[2], 1)
+            renderstring(_mc + tlist[3], 1, start_x=offs, clear_from=0)
+            _e = renderstring(_lc + tlist[1], 1)
+            renderstring(_dc + tlist[2], 1, start_x=_e + gap, clear_from=_e)
 
         return trainlist[1:]
+    # (Inside the one moving line the gaps are empty 1 pixel characters: the line has no fixed
+    # place on the screen to give them.)
     spacing = "" if varinit.if_long == 128 else BLANK * 2
     long_buffer = BLANK * 120 if varinit.if_long > 128 else ""
     if not len(trainlist):
@@ -1627,7 +1635,24 @@ def _glyph_blit(bmp, g, x, y, clip_x):
     if x2 <= x1 or y >= bmp.height: return
     bitmaptools.blit(bmp, g, x + x1, y, x1=x1, y1=0, x2=x2, y2=g.height)
 
-def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None):
+def _clear_cols(bmp, x1, x2, y, h, clip_x=None):
+    # Empties the columns x1..x2-1 of a text row (h pixels from y), inside the bitmap.
+    if clip_x is not None and x2 > clip_x: x2 = clip_x
+    if x2 > bmp.width: x2 = bmp.width
+    if x1 < 0: x1 = 0
+    y2 = y + h
+    if y2 > bmp.height: y2 = bmp.height
+    if y < 0: y = 0
+    if x2 <= x1 or y2 <= y: return
+    try:
+        bitmaptools.fill_region(bmp, x1, y, x2, y2, 0)
+    except Exception:
+        for _x in range(x1, x2):
+            for _y in range(y, y2):
+                try: bmp[_x, _y] = 0
+                except: pass
+
+def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertcolor = 0, shading=False, smallfont=False, sys_msg=False, shade=False, large=False, _cls=False, _refresh=False, ontop=False, block=False, logo=False, mini=False, start_x=0, clip_x=None, target_bmp=None, target_offs=None, clear_from=None, pad_after=0):
     dicts.fetch_missing(_string)   # Japanese letters the font lacks come from the glyph helper (once)
     # renderstring(), one character per step: yields after each character, so the scroll view
     # can draw its next text a little at a time between two frames. res[0]: the width in pixels.
@@ -1697,6 +1722,12 @@ def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertco
         shading_width = 8
     
     
+    # Texts are placed by pixel position (start_x), not by padding them with blank characters.
+    # clear_from: the columns from there up to start_x are emptied first (what such padding did
+    # to an older text on the row). pad_after: that many empty columns after the text.
+    _fh = fonts[2]["fontheight"] if mini else font["fontheight"]
+    if clear_from is not None and start_x > clear_from:
+        _clear_cols(_write_bmp, clear_from, start_x, _write_offs, _fh, clip_x)
     _seg_pal = None
     for character in _string:
         if character in _SEG_CHARS:
@@ -1746,6 +1777,9 @@ def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertco
             pixwidth += font[character][0]
         else: pixwidth += len(font[character][1])
         yield
+    if pad_after > 0:
+        _clear_cols(_write_bmp, pixwidth, pixwidth + pad_after, _write_offs, _fh, clip_x)
+        pixwidth += pad_after
     if _refresh: refresh()
     if sys_msg: varinit.currentfont = font_before
     res[0] = pixwidth
@@ -1939,9 +1973,12 @@ def _top_bmp(r): return top if r == "1" else varinit.top2
 def _ops_iter(ops, bmp):
     # The top row's texts, one after the other into bmp, as reformat_data() draws them.
     bmp.fill(0)
+    _e = [0]
     for op in ops:
         if op is None: bmp.fill(0); continue
-        for _ in _render_iter([0], op, 1, target_bmp=bmp): yield
+        _text, _x, _after = op
+        if _after: _x += _e[0]
+        for _ in _render_iter(_e, _text, 1, target_bmp=bmp, start_x=_x, clear_from=(_e[0] if _after else 0)): yield
 
 def _compose(r, kind, data):
     # The moving text of the row's next pass. Its top row (when it changes) is drawn into a spare
@@ -2503,19 +2540,29 @@ def _list_mode(mini=False, half=False):
         # The time as the row shows it: minutes padded to two digits (not with Time align
         # Left, where every time starts in the same column), the minutes text after it and
         # the red dot for a timetable-only departure before it.
+        # Returns (text, lead): `lead` empty columns come before the text (after the place of
+        # the crowding icon), so a time with one digit lines up with those with two.
         t = row[3]
+        lead = 0
         _clk = varinit.settings["clocktime"]
         if not _clk and not plain and not _time_left:
             _ref = strlen("00")
-            if strlen(t) < _ref: t = (_ref - strlen(t)) * BLANK + t
-        _suffix = varinit.settings["mins"] if (t and not _clk and not plain) else ""
+            if strlen(t) < _ref: lead = _ref - strlen(t)
+        _suffix = varinit.settings["mins"] if ((t or lead) and not _clk and not plain) else ""
         t += _suffix
         if len(row) > 7 and row[7] and not plain:
-            _pad = len(t) - len(t.lstrip(BLANK))
-            t = t[:_pad] + row[7] + t[_pad:]
+            t = row[7] + t
         if half: t = t.replace(" " + _suffix, "")
         if _crowd[0] and not plain: t = dicts.CROWD_PAD + t      # the place of the crowding icon
-        return t
+        return t, lead
+    def _time_px(tl):
+        # The width of a time from _time_text(), its empty columns included.
+        return tl[1] + strlen(tl[0])
+    def _time_empty(t, lead):
+        # The empty columns before the first lit one of a time (none counted after the place of
+        # a crowding icon, as before).
+        if t[:1] == dicts.CROWD_PAD: return 0
+        return lead + strlen(t[:len(t) - len(t.lstrip(" "))])
     _now = time.monotonic()
     # The old picture stays (and keeps moving) while the new data is fetched; it is cleared
     # right before the new one is drawn.
@@ -2705,10 +2752,9 @@ def _list_mode(mini=False, half=False):
                 _t_w = 0
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-                        _m = _time_text(_a, False)
-                        _t_w = max(_t_w, strlen(_m))
-                        _m = _m.replace(dicts.CROWD_PAD, "")
-                        _w = strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
+                        _m, _ml = _time_text(_a, False)
+                        _t_w = max(_t_w, _ml + strlen(_m))
+                        _w = _time_empty(_m.replace(dicts.CROWD_PAD, ""), _ml)
                         if _lead < 0 or _w < _lead: _lead = _w
                 if _lead < 0: _lead = 0
                 if _crowd[0]: _crowd_shift = _lead
@@ -2722,7 +2768,7 @@ def _list_mode(mini=False, half=False):
             if _time_left and isinstance(trainlist, list):
                 for _a in trainlist[:_lr[0] + 1]:
                     if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-                        _w = strlen(_time_text(_a, False))
+                        _w = _time_px(_time_text(_a, False))
                         if _w > _time_w: _time_w = _w
 
             # Only a text (no departures) under the clock row: the clock stays on top and the
@@ -2747,11 +2793,16 @@ def _list_mode(mini=False, half=False):
                 # (No built-in shortening of names here: a long name scrolls, and the settings page
                 # has "Abbreviations" for the person's own short forms.)
 
-                all[3] = _time_text(all, is_clock_row or is_msg_row)
+                # The time and its place: _t_lead empty columns, the text, _t_tail empty columns;
+                # _t_px columns in all.
+                all[3], _t_lead = _time_text(all, is_clock_row or is_msg_row)
+                _t_tail = 0
                 # Time align Left: every time starts in the same column, as far left as the
                 # widest time on the screen needs (empty columns after the shorter ones).
                 if _time_w and not (is_clock_row or is_msg_row):
-                    while strlen(all[3]) < _time_w: all[3] += BLANK
+                    _t_tail = max(0, _time_w - (_t_lead + strlen(all[3])))
+                _t_px = _t_lead + strlen(all[3]) + _t_tail
+                _t_any = bool(all[3] or _t_lead or _t_tail)
 
                 _full_dest_w = 0
                 _max_px = 0
@@ -2759,7 +2810,7 @@ def _list_mode(mini=False, half=False):
                 _cell_scroll = False
                 if varinit.rotated or varinit.display.width <= 64:
                     _w = varinit.if_long if varinit.rotated else varinit.display.width
-                    _max_px = _w - strlen(all[3])
+                    _max_px = _w - _t_px
                     if xs_line_id and not (is_clock_row or is_msg_row):
                         _max_px -= _xs_max_lw + (1 if mini else 2)
                     _max_px -= _iw
@@ -2771,7 +2822,7 @@ def _list_mode(mini=False, half=False):
                         while len(all[2]) > 0 and strlen(all[2]) > _max_px:
                             all[2] = all[2][:-1]
                 elif large_list:
-                    _max_px = varinit.if_long - strlen(all[3]) - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
+                    _max_px = varinit.if_long - _t_px - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
                     # Crowding icons: the figures move in over the empty place of a short time, and
                     # the name may follow them there (the same distance as before a two-digit time).
                     if _crowd[0] and not (is_clock_row or is_msg_row): _max_px += _crowd_shift
@@ -2785,7 +2836,7 @@ def _list_mode(mini=False, half=False):
                             all[2] = all[2][:-1]
                 elif not half:
                     _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
-                    _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 1 - _iw
+                    _max_px = varinit.if_long - _t_px - _line_col_w - 1 - _iw
                     # Platform signs: the name ends two dark columns before their column.
                     if _plat_w and not (is_clock_row or is_msg_row): _max_px = _plat_l - _line_col_w - _iw - 2
                     _full_dest_w = strlen(all[2])
@@ -2797,17 +2848,16 @@ def _list_mode(mini=False, half=False):
                     if is_clock_row:
                         # only column 1 ever renders this row (others `continue` above), so it
                         # can use the full display width rather than a single column's share
-                        _max_px = varinit.if_long - strlen(all[3]) - 1
+                        _max_px = varinit.if_long - _t_px - 1
                         while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
                             all[2] = all[2][:-1]
                     else:
                         # The name ends at least two dark columns before the time of its own column.
                         _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-                        _max_px = (_col_r - strlen(all[3])) - (_col_l + _lead) - (1 if all[3] else 0) - _iw
+                        _max_px = (_col_r - _t_px) - (_col_l + _lead) - (1 if _t_any else 0) - _iw
                         # A time with one digit starts with an empty place: the name may use it,
                         # so it always ends two dark columns before the first lit pixel of the time.
-                        _m = all[3]
-                        if _m: _max_px += strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
+                        if _t_any: _max_px += _time_empty(all[3], _t_lead)
                         if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
                             _cell_scroll = True           # too long: it scrolls inside its column (below)
                             while len(all[2]) > 0 and strlen(all[2]) > CELL_W: all[2] = all[2][:-1]
@@ -2823,11 +2873,11 @@ def _list_mode(mini=False, half=False):
                 dest = all[2]
                 
                 if varinit.rotated:
-                    offs = varinit.if_long - strlen(all[3])
+                    offs = varinit.if_long - _t_px
                 elif varinit.display.width <= 64:
-                    offs = varinit.display.width - strlen(all[3])
-                else: offs = varinit.if_long - strlen(all[3])
-                if half: offs = _col_r - multiple_offset - strlen(all[3])
+                    offs = varinit.display.width - _t_px
+                else: offs = varinit.if_long - _t_px
+                if half: offs = _col_r - multiple_offset - _t_px
 
                 inv = 0
 
@@ -2918,8 +2968,7 @@ def _list_mode(mini=False, half=False):
                     # The name is visible up to two dark columns (large font: three) before the first lit pixel
                     # of this row's minutes (the minutes text can start with spaces, and every
                     # glyph starts with one empty column).
-                    _m = all[3]
-                    _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
+                    _mins_lit = mins_start_x + _time_empty(all[3], _t_lead) + 1
                     if large_list and _crowd[0]: _mins_lit = mins_start_x + _crowd_shift + 1    # the first figure
                     _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
                     if _plat_w: _clip_r = max(_tg_x + 1, _plat_l - 2)       # two dark columns before the signs
@@ -2936,7 +2985,8 @@ def _list_mode(mini=False, half=False):
                     varinit.dest_tgs[x].y = extrarow + x * _row_step
                     varinit.dest_tgs[x].hidden = False
                     renderstring(all[3], 100+x, 0, 0, inv, mini=mini,
-                                 sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x)
+                                 sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _t_lead,
+                                 clear_from=mins_start_x, pad_after=_t_tail)
                     if _cg:
                         renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
                                      target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
@@ -2957,7 +3007,8 @@ def _list_mode(mini=False, half=False):
                     varinit.overlay_tg.y = extrarow
                     varinit.overlay_tg.hidden = False
                 else:
-                    renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x)
+                    renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x + _t_lead,
+                                 clear_from=mins_start_x, pad_after=_t_tail)
                     if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x + _crowd_shift)
                     _drawn = False
                     if _cell_scroll:
@@ -3007,13 +3058,13 @@ def update_screen():
     _mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
     _step1 = _D().get("wifi_step1", "1. Connect to WiFi")
     # as wide as "1. ": the name and the address start right below the first letter of the step
-    indent = BLANK * _plain_width(_step1[:_step1.find(" ") + 1], fonts[2] if (_mini and len(fonts) > 2) else fonts[1], _mini)
+    indent = _plain_width(_step1[:_step1.find(" ") + 1], fonts[2] if (_mini and len(fonts) > 2) else fonts[1], _mini)
     hide_scroll_layers()
     cls(top); cls(bottom)
     sysprint(_D().get("wifi_step1", "1. Connect to WiFi"), 100, color="white", cls=topbottom, _refresh=False)
-    sysprint(indent + str(macid), 101, _refresh=False)
+    sysprint(str(macid), 101, _refresh=False, start_x=indent)
     sysprint(_D().get("wifi_step2", "2. Browse to"), lastrow, color="white", _refresh=False)
-    sysprint(indent + "IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, _refresh=True)
+    sysprint("IP: " + str(wifi.radio.ipv4_address_ap), lastrow+1, _refresh=True, start_x=indent)
 
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
