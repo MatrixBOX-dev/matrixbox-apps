@@ -1,0 +1,16 @@
+{
+  "description": "Time, weather and calendar in one: a clock, the weather now, the coming days and your calendar take turns on the board",
+  "system": "1.022",
+  "fonts": [
+    "compact",
+    "seg24"
+  ],
+  "v1.001": [
+    "First release. Four pages take turns on the board: clock, weather, forecast and calendar. A quick press on the button shows the next page",
+    "Clock: large digits or a round analog dial, with the weather now and the date",
+    "Weather: a moving picture of the sky (sun or moon, clouds, rain, snow, lightning) with the temperature now and today's highest and lowest",
+    "Forecast: the coming four days, five on the XL; on the 2X also the chance of rain and the wind",
+    "Calendar: link a Google, iCloud or Outlook calendar, or type your own events. Public holidays of your country are shown by name",
+    "Twelve colour palettes and a brightness setting; choose which pages show and for how long"
+  ]
+}
