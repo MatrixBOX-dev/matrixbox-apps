@@ -1,0 +1,14 @@
+from __main__ import *
+ampule.routes.clear()
+
+
+
+
+
+init_display(bit_depth=5)
+try: import code
+except:
+ print("Could not use bit_depth 5 - using 4")
+ init_display(bit_depth=4)
+ import code
+init_display(bit_depth=4)

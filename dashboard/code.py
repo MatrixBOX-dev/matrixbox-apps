@@ -1,0 +1,1150 @@
+from __main__ import *
+import sys, time, gc, math, random
+import load_screen
+from check_button import check_if_button_pressed
+from load_screen import *
+try: import bitmaptools
+except: bitmaptools = None
+
+
+_MISSING_FONTS = []
+def _font_missing(name):
+ if name in _MISSING_FONTS: return
+ _MISSING_FONTS.append(name)
+ try: load_settings.notify("Dashboard: the font " + name + " is missing, so a system font stands in. Update the system (v1.020 or later), then reinstall Dashboard.", "error")
+ except Exception as e: print("font missing:", name, e)
+try: from font_compact import font_compact
+except ImportError:
+ font_compact = font_small
+ _font_missing("compact")
+
+from font_dashboard_icons8 import font_icons8, ICONS8
+try: from supervisor import ticks_ms
+except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
+
+def ticks_diff(a, b):
+ return ((a - b + 0x10000000) & 0x1FFFFFFF) - 0x10000000
+
+
+
+
+
+
+microcontroller.cpu.frequency = 160000000
+DISP_W = settings["width"]
+DISP_H = settings["height"]
+CFG_FILE = "dashboardsettings.txt"
+PAGES = ("clock", "weather", "forecast", "calendar")
+
+
+
+
+
+
+
+
+SCHEMES = {
+"brand":   ("MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
+"airport": ("Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
+"green":   ("Terminal Green", 0x33ff55, 0x1f8f38, 0xc8ffc0, 0xffd000),
+"ice":     ("Ice",            0xffffff, 0x6a8cb4, 0x2ab4ff, 0x5effd2),
+"neon":    ("Neon",           0xffffff, 0x9c2a8c, 0x00e5ff, 0xffe600),
+"forest":  ("Forest",         0xf2ffe6, 0x74a064, 0x4fe04f, 0xffa000),
+"minimal": ("Minimal",        0xffffff, 0x737373, 0xb4b4b4, 0xff2a2a),
+"night":   ("Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
+"signal":  ("Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
+"cyber":   ("Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
+"candy":   ("Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
+"ocean":   ("Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
+}
+SCHEME_ORDER = ("brand", "airport", "green", "ice", "neon", "forest", "minimal", "night", "signal", "cyber", "candy", "ocean")
+C_BG, C_MAIN, C_SEC, C_ACC, C_HI = 0, 1, 2, 3, 4
+T = 15
+LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}
+
+
+try:
+ with open(CFG_FILE) as f: cfg = json.loads(f.read())
+except: cfg = {}
+if cfg and cfg.get("bscale") != 10 and "brightness" in cfg: cfg["brightness"] = min(10, cfg["brightness"] * 2)
+cfg["bscale"] = 10
+cfg.setdefault("scheme", "candy")
+cfg.setdefault("brightness", 2)
+cfg.pop("lang", None)
+cfg.pop("clock", None)
+cfg.setdefault("face", "digital")
+cfg.pop("wxlook", None)
+cfg.pop("ghost", None)
+cfg.pop("font", None)
+cfg.setdefault("secs", 5)
+cfg.setdefault("pages", [1, 1, 1, 1])
+cfg.setdefault("city", "Stockholm")
+cfg.setdefault("lat", 59.3294)
+cfg.setdefault("lon", 18.0687)
+cfg.setdefault("cc", "SE" if cfg["city"] == "Stockholm" else "")
+cfg.setdefault("tz", 60)
+cfg.setdefault("events", "")
+cfg.setdefault("ical", "")
+if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "brand"
+
+_saved = None
+def save_cfg():
+
+
+ global _saved
+ text = json.dumps(cfg)
+ if text == _saved: return
+ try:
+  with open(CFG_FILE, "w") as f: f.write(text)
+  _saved = text
+ except Exception as e: print("Could not save settings:", e)
+
+LEVELS = 31
+def _scale(rgb24, k=1.0):
+
+
+
+
+ b = min(10, max(1, int(cfg["brightness"]))) / 10 * k
+ return _levels([(((rgb24 >> s) & 255) / 255) ** 2.2 * b for s in (16, 8, 0)])
+
+def _led(rgb):
+
+
+ b = min(10, max(1, int(cfg["brightness"]))) / 10
+ return _levels([min(1.0, v / 120 * b) for v in rgb])
+
+def _levels(lin):
+ m = max(lin)
+ if 0 < m * LEVELS < 1: lin = [v / (m * LEVELS) for v in lin]
+ return tuple(min(LEVELS, int(v * LEVELS + 0.5)) * 255 // LEVELS for v in lin)
+
+def setup_palette():
+ s = SCHEMES[cfg["scheme"]]
+ palette[C_BG] = (0, 0, 0)
+ for i in (C_MAIN, C_SEC, C_ACC, C_HI): palette[i] = _scale(s[i])
+ palette[T] = (0, 0, 0)
+ scene_palette()
+
+
+TXT = {
+"en": {"days": ("sun", "mon", "tue", "wed", "thu", "fri", "sat"),
+"months": ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"),
+"none": "no more today", "tomorrow": "tomorrow"},
+}
+def tx(): return TXT["en"]
+
+
+_GL = {}
+_FONTS = {}
+
+def font(name):
+
+ if name in _FONTS: return _FONTS[name]
+ if name == "seg":
+  try: from font_seg24 import font_seg24 as f
+  except ImportError: f = font_large; _font_missing("seg24")
+ elif name == "compact": f = font_compact
+ elif name == "small": f = font_small
+ elif name == "mini": f = font_mini
+ elif name == "large": f = font_large
+ _FONTS[name] = f
+ return f
+
+def tfont(): return font("compact")
+
+def _ch(f, ch):
+ if ch in f and isinstance(f[ch][1], int): return ch
+ lo = ch.lower()
+ if lo in f and isinstance(f[lo][1], int): return lo
+ up = ch.upper()
+ if up in f and isinstance(f[up][1], int): return up
+ return None
+
+def glyph(f, ch, c):
+ key = (id(f), ch, c)
+ g = _GL.get(key)
+ if g is not None or key in _GL: return g
+ if len(_GL) > 600: _GL.clear()
+ g = None
+ k = _ch(f, ch)
+ if k is not None:
+  fg = f[k]
+  gw, fh = fg[0], f["fontheight"]
+  if gw > 0:
+   g = displayio.Bitmap(gw, fh, 16)
+   g.fill(T)
+   for x in range(gw):
+    sh = gw - x
+    for y in range(min(fh, len(fg) - 1)):
+     if (fg[y + 1] >> sh) & 1: g[x, y] = c
+ _GL[key] = g
+ return g
+
+def text_w(s, f):
+ w = 0
+ for ch in s:
+  k = _ch(f, ch)
+  if k is not None: w += f[k][0]
+ return w
+
+def _blit(dst, g, x, y):
+ x1, y1, x2, y2 = 0, 0, g.width, g.height
+ if x < 0: x1 = -x
+ if y < 0: y1 = -y
+ if x + x2 > dst.width: x2 = dst.width - x
+ if y + y2 > dst.height: y2 = dst.height - y
+ if x2 <= x1 or y2 <= y1: return
+ if bitmaptools:
+  bitmaptools.blit(dst, g, x + x1, y + y1, x1=x1, y1=y1, x2=x2, y2=y2, skip_source_index=T)
+ else:
+  for yy in range(y1, y2):
+   for xx in range(x1, x2):
+    v = g[xx, yy]
+    if v != T: dst[x + xx, y + yy] = v
+
+def text(bmp, s, x, y, c, f):
+ for ch in s:
+  g = glyph(f, ch, c)
+  if g is None: continue
+  _blit(bmp, g, x, y)
+  x += g.width
+ return x
+
+def text_r(bmp, s, xr, y, c, f): return text(bmp, s, xr - text_w(s, f), y, c, f)
+def _lead(s, f):
+
+ for ch in s:
+  k = _ch(f, ch)
+  if k is None: continue
+  g = f[k]; w = g[0]
+  for x in range(w):
+   if any((r >> (w - x)) & 1 for r in g[1:]): return x
+  return w
+ return 0
+
+def text_c(bmp, s, xc, y, c, f):
+ lb = _lead(s, f)
+ return text(bmp, s, xc - (text_w(s, f) - lb) // 2 - lb, y, c, f)
+
+def icon(bmp, name, x, y):
+ w = 0
+ for ch, layer in ICONS8.get(name, ()):
+  g = glyph(font_icons8, ch, LAYER_C.get(layer, C_MAIN))
+  if g is not None:
+   _blit(bmp, g, x, y); w = g.width
+ return x + w
+
+
+_MON = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12}
+
+
+
+
+clock = {"utc": 0, "mono": 0.0, "off": cfg["tz"] * 60, "src": "", "off_src": ""}
+
+def _days(y, m, d):
+ if m <= 2: y -= 1
+ era = y // 400
+ yoe = y - era * 400
+ doy = (153 * (m + (-3 if m > 2 else 9)) + 2) // 5 + d - 1
+ doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+ return era * 146097 + doe - 719468
+
+def _civil(z):
+
+ z += 719468
+ era = z // 146097
+ doe = z - era * 146097
+ yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+ y = yoe + era * 400
+ doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+ mp = (5 * doy + 2) // 153
+ d = doy - (153 * mp + 2) // 5 + 1
+ m = mp + 3 if mp < 10 else mp - 9
+ return (y + 1 if m <= 2 else y), m, d
+
+def _tz_secs(z):
+ z = z.strip()
+ if not z or z in ("GMT", "UTC", "UT", "Z"): return 0
+ sign = -1 if z[0] == "-" else 1
+ z = z[1:].replace(":", "") if z[0] in "+-" else z
+ if len(z) >= 4 and z[:4].isdigit(): return sign * (int(z[:2]) * 3600 + int(z[2:4]) * 60)
+ return 0
+
+def parse_http_date(s):
+ try:
+  p = s.strip().split()
+  if p[0][-1:] == ",": p = p[1:]
+  d, mo, y = int(p[0]), _MON[p[1][:3]], int(p[2])
+  t = p[3].split(":")
+  off = _tz_secs(p[4]) if len(p) > 4 else 0
+  return _days(y, mo, d) * 86400 + int(t[0]) * 3600 + int(t[1]) * 60 + int(t[2]) - off, off
+ except: return 0, 0
+
+def sync_time():
+ try:
+  with pool.socket() as s:
+   s.settimeout(5)
+   s.connect(("data.t-skylt.se", 89))
+   s.sendall(b"GET / HTTP/1.0\r\nHost: data.t-skylt.se\r\n\r\n")
+   buf = bytearray(512)
+   n = s.recv_into(buf)
+   raw = bytes(buf[:n]).decode("utf-8")
+  utc, off = parse_http_date(raw.split("Date:", 1)[1].split("\r\n")[0])
+  if utc:
+   clock["utc"], clock["mono"], clock["src"] = utc, time.monotonic(), "t-skylt"
+   if clock["off_src"] != "place": clock["off"], clock["off_src"] = off, "t-skylt"
+   return True
+ except Exception as e: print("Time server:", e)
+ return False
+
+def local_now():
+
+ if not clock["utc"]: return 0
+ return clock["utc"] + int(time.monotonic() - clock["mono"]) + clock["off"]
+
+def split_time(loc):
+ days = loc // 86400
+ s = loc - days * 86400
+ y, m, d = _civil(days)
+ return {"y": y, "m": m, "d": d, "wd": (days + 4) % 7, "h": s // 3600, "min": (s // 60) % 60, "s": s % 60, "days": days}
+
+def hm(h, m): return ("0" if h < 10 else "") + str(h) + ":" + ("0" if m < 10 else "") + str(m)
+def date_str(t): return tx()["days"][t["wd"]] + " " + str(t["d"]) + " " + tx()["months"][t["m"] - 1]
+
+
+weather = {"ok": False, "last": -9999.0, "err": ""}
+WX_MIN = 15 * 60
+TALL = DISP_H >= 64
+
+def wmo(code, day=1):
+ if code == 0: return "clear", ("sun" if day else "clear_night")
+ if code <= 2: return "partly", ("partly" if day else "partly_night")
+ if code == 3: return "cloud", "cloud"
+ if code in (45, 48): return "fog", "fog"
+ if 51 <= code <= 57: return "drizzle", "rain"
+ if code in (65, 82): return "heavy", "heavy_rain"
+ if 61 <= code <= 64 or 80 <= code <= 81: return "rain", "rain"
+ if code in (66, 67): return "sleet", "sleet"
+ if 71 <= code <= 77 or code in (85, 86): return "snow", "snow"
+ if code >= 95: return "thunder", "thunder"
+ return "cloud", "cloud"
+ICON8_OF = {"sun": "sun", "clear_night": "moon", "partly": "partly", "partly_night": "partly", "cloud": "cloud", "fog": "fog",
+"rain": "rain", "heavy_rain": "rain", "sleet": "sleet", "snow": "snow", "thunder": "thunder"}
+
+def fetch_weather():
+ weather["last"] = time.monotonic()
+ try:
+  url = ("https://api.open-meteo.com/v1/forecast?latitude=" + str(cfg["lat"]) + "&longitude=" + str(cfg["lon"]) +
+"&current=temperature_2m,weather_code,is_day"
+"&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+(",precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms" if TALL else "") +
+"&timezone=auto&forecast_days=6")
+  r = requests.get(url, timeout=10)
+  if not clock["utc"]:
+   utc, off = parse_http_date(r.headers.get("date", ""))
+   if utc: clock["utc"], clock["mono"], clock["src"] = utc, time.monotonic(), "weather"
+  j = r.json()
+  r.close()
+  cur, dl = j["current"], j["daily"]
+  if "utc_offset_seconds" in j:
+   clock["off"], clock["off_src"] = j["utc_offset_seconds"], "place"
+   if cfg["tz"] != clock["off"] // 60: cfg["tz"] = clock["off"] // 60; save_cfg()
+  weather.update({"ok": True, "err": "", "temp": cur["temperature_2m"],
+"code": cur["weather_code"], "day": cur.get("is_day", 1),
+"days": [(dl["time"][i], dl["temperature_2m_max"][i], dl["temperature_2m_min"][i], dl["weather_code"][i],
+dl["precipitation_probability_max"][i] if TALL else None, dl["wind_speed_10m_max"][i] if TALL else None)
+for i in range(len(dl["time"]))]})
+  j = None
+ except Exception as e:
+  weather["err"] = str(e)
+  print("Weather:", e)
+ gc.collect()
+ fetch_calendar()
+ fetch_holidays()
+
+def deg(v): return str(int(v + 0.5) if v >= 0 else -int(-v + 0.5))
+
+
+
+
+
+hol = {"key": "", "days": {}, "try": -99999.0, "err": ""}
+
+def fetch_holidays():
+ loc = local_now()
+ if not loc: return
+ t = split_time(loc)
+ if not cfg["cc"]:
+  if hol["key"] == "?": return
+  hol["key"] = "?"
+  try:
+   r = requests.get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + cfg["city"].replace(" ", "+"), timeout=10)
+   j = r.json()
+   r.close()
+   cfg["cc"] = j["results"][0]["country_code"].upper()[:2]
+   save_cfg()
+  except Exception as e:
+   print("Country:", e); return
+ key = cfg["cc"] + str(t["y"]) + "-" + str(t["days"])
+ if hol["key"][:6] == key[:6] and (hol["key"] == key or time.monotonic() - hol["try"] < 3600): return
+ if hol["key"][:6] != key[:6]: hol["days"] = {}
+ hol["try"] = time.monotonic()
+ try:
+  r = requests.get("https://date.nager.at/api/v3/PublicHolidays/" + str(t["y"]) + "/" + cfg["cc"], timeout=10)
+  if r.status_code != 200:
+   r.close()
+   hol["err"] = "no holidays for " + cfg["cc"]
+  else:
+   j = r.json()
+   r.close()
+   hol["days"] = {h["date"]: _hol_name(h) for h in j if h.get("global", True)}
+   hol["err"] = ""
+   j = None
+  hol["key"] = key
+  cal["key"] = ""
+ except Exception as e:
+  hol["key"] = key[:6]
+  hol["err"] = "no answer"
+  print("Holidays:", e)
+ gc.collect()
+
+def _hol_name(h):
+
+ n = (h.get("localName") or "").strip()
+ if n and all(c == " " or _ch(font_compact, c) is not None for c in n): return n[:40]
+ return h["name"][:40]
+
+def holiday(t):
+
+ return hol["days"].get("%04d-%02d-%02d" % (t["y"], t["m"], t["d"]), "")
+
+def turn(t): return (t["s"] // 3) % 2 == 1
+
+
+
+
+_WD = {}
+for _days_ in (TXT["en"]["days"], ("sön", "mån", "tis", "ons", "tor", "fre", "lör")):
+ for _i, _d in enumerate(_days_): _WD[_d] = _i
+
+
+
+CAL_URL = "https://data.t-skylt.se/calendar"
+ical = {"lines": [], "err": "", "at": ""}
+
+def fetch_calendar():
+ if not cfg["ical"]:
+  ical.update({"lines": [], "err": "", "at": ""}); return
+ try:
+  r = requests.post(CAL_URL, json={"url": cfg["ical"], "tz": clock["off"] // 60, "days": 2}, timeout=25)
+  j = r.json()
+  r.close()
+  if j.get("ok"):
+   ical["lines"] = [l[:80] for l in j.get("events", [])[:40]]
+   ical["err"] = ""
+   t = split_time(local_now()) if local_now() else None
+   ical["at"] = hm(t["h"], t["min"]) if t else ""
+  else: ical["err"] = j.get("err", "?")
+  j = None
+ except Exception as e:
+  ical["err"] = "no answer"
+  print("Calendar:", e)
+ cal["key"] = ""
+ gc.collect()
+
+def events_on(t):
+ out = []
+ h = holiday(t)
+ if h: out.append((-2, h))
+ for line in cfg["events"].split("\n") + ical["lines"]:
+  p = line.strip().split(" ", 1)
+  if len(p) < 2: continue
+  first, rest = p[0].lower(), p[1].strip()
+  if first in _WD:
+   if _WD[first] != t["wd"]: continue
+   p = rest.split(" ", 1)
+   if len(p) < 2: continue
+   first, rest = p[0], p[1].strip()
+  elif len(first) == 10 and first[4] == "-":
+   try:
+    if (int(first[:4]), int(first[5:7]), int(first[8:10])) != (t["y"], t["m"], t["d"]): continue
+   except: continue
+   p = rest.split(" ", 1)
+   if len(p) < 2: continue
+   first, rest = p[0], p[1].strip()
+  if first == "--:--": out.append((-1, rest)); continue
+  q = first.replace(".", ":").split(":")
+  try: h, m = int(q[0]), int(q[1])
+  except: continue
+  out.append((h * 60 + m, rest))
+ out.sort()
+ return out
+
+
+bmp = displayio.Bitmap(DISP_W, DISP_H, 16)
+screen = displayio.Group()
+screen.append(displayio.TileGrid(bmp, pixel_shader=palette))
+state = {"page": 0, "since": 0.0, "drawn": "", "msg": ""}
+
+_BL = {}
+GAP = 2
+def _blank(f, ch):
+
+ k = (id(f), ch)
+ if k not in _BL:
+  g = f[ch]; w = g[0]
+  ink = [x for x in range(w) if any((r >> (w - x)) & 1 for r in g[1:])]
+  _BL[k] = (ink[0], w - 1 - ink[-1]) if ink else (0, 0)
+ return _BL[k]
+
+def draw_clock(t):
+ if cfg["face"] == "analog": return draw_analog(t)
+ s = hm(t["h"], t["min"])
+ blink = t["s"] % 2 == 0
+ if True:
+  f = font("seg")
+  fh = f["fontheight"]
+  y = max(0, min((DISP_H - fh) // 2, DISP_H - 8 - fh))
+
+  pos, x = [], 0
+  for i in range(len(s)):
+   ch = s[i]
+   if ch == ":" and i: x += GAP - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
+   if i and s[i - 1] == ":": x += GAP - (_blank(f, ":")[1] + _blank(f, ch)[0])
+   pos.append(x)
+   x += f[ch][0]
+
+
+  a = pos[0] + _blank(f, s[0])[0]
+  b = x - _blank(f, s[-1])[1]
+  x0 = (DISP_W - (b - a)) // 2 - a
+  for i in range(len(s)):
+   ch = s[i]
+   g = glyph(f, ch, C_ACC)
+   if g is not None and (ch != ":" or blink): _blit(bmp, g, x0 + pos[i], y)
+ y = DISP_H - 7
+ f = tfont()
+ h = holiday(t)
+ if h and turn(t) and text_w(h, f) <= DISP_W:
+  text_c(bmp, h, DISP_W // 2, y, C_HI, f); return
+ if weather["ok"]:
+  x = icon(bmp, ICON8_OF[wmo(weather["code"], weather["day"])[1]], 0, y)
+  text(bmp, deg(weather["temp"]) + "°", x + 1, y, C_SEC, f)
+ text_r(bmp, date_str(t), DISP_W, y, C_MAIN, f)
+
+
+
+
+def line(x0, y0, x1, y1, c):
+ if bitmaptools:
+  bitmaptools.draw_line(bmp, x0, y0, x1, y1, c); return
+ dx, dy = abs(x1 - x0), -abs(y1 - y0)
+ sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+ e = dx + dy
+ while True:
+  bmp[x0, y0] = c
+  if x0 == x1 and y0 == y1: return
+  e2 = 2 * e
+  if e2 >= dy: e += dy; x0 += sx
+  if e2 <= dx: e += dx; y0 += sy
+
+def _angle(v, total): return v / total * 2 * math.pi - math.pi / 2
+
+def hand(cx, cy, a, length, c, thick):
+ ex = int(cx + math.cos(a) * length + 0.5)
+ ey = int(cy + math.sin(a) * length + 0.5)
+ line(cx, cy, ex, ey, c)
+ if thick:
+  dx = int(math.cos(a + math.pi / 2) + 0.5)
+  dy = int(math.sin(a + math.pi / 2) + 0.5)
+  line(cx + dx, cy + dy, ex, ey, c)
+  line(cx - dx, cy - dy, ex, ey, c)
+
+def circle(cx, cy, r, c):
+ x, y, d = 0, r, 3 - 2 * r
+ while x <= y:
+  for px, py in ((cx + x, cy + y), (cx - x, cy + y), (cx + x, cy - y), (cx - x, cy - y),
+(cx + y, cy + x), (cx - y, cy + x), (cx + y, cy - x), (cx - y, cy - x)):
+   if 0 <= px < DISP_W and 0 <= py < DISP_H: bmp[px, py] = c
+  if d < 0: d += 4 * x + 6
+  else:
+   d += 4 * (x - y) + 10
+   y -= 1
+  x += 1
+
+def draw_analog(t):
+ R = min(DISP_W, DISP_H) // 2 - 2
+ wide = DISP_W >= 100
+ cx, cy = (DISP_W // 2 if wide else R + 2), DISP_H // 2
+ circle(cx, cy, R, C_SEC)
+ for i in range(12):
+  a = _angle(i, 12)
+  bmp[int(cx + math.cos(a) * R + 0.5), int(cy + math.sin(a) * R + 0.5)] = C_MAIN
+ hand(cx, cy, _angle(t["min"], 60), int(R * 0.8), C_ACC, True)
+ hand(cx, cy, _angle(t["h"] % 12 + t["min"] / 60, 12), int(R * 0.5), C_MAIN, True)
+ hand(cx, cy, _angle(t["s"], 60), int(R * 0.85), C_HI, False)
+ bmp[cx, cy] = C_MAIN
+
+
+ f = tfont()
+ day, date = tx()["days"][t["wd"]], str(t["d"]) + " " + tx()["months"][t["m"] - 1]
+ dc = C_ACC
+ h = holiday(t)
+ hc = C_HI if h else C_ACC
+ if h and turn(t) and text_w(h, f) <= DISP_W - (cx + R + 5 if wide else cx + R + 2): day, dc = h, C_HI
+ temp = deg(weather["temp"]) + "°" if weather["ok"] else ""
+ y = (DISP_H - 28) // 2
+ if wide:
+  need = max(text_w(day, f), text_w(date, f), 9 + text_w(temp, f))
+  x = min(cx + R + 5, DISP_W - need)
+  text(bmp, day, x, y, dc, f)
+  text(bmp, date, x, y + 9, hc, f)
+  x += 1
+ else:
+  xc = (cx + R + 2 + DISP_W) // 2
+  text_c(bmp, day, xc, y, dc, f)
+  text_c(bmp, date, xc, y + 9, hc, f)
+  x = xc - (9 + text_w(temp, f)) // 2
+ if temp:
+  icon(bmp, ICON8_OF[wmo(weather["code"], weather["day"])[1]], x, y + 20)
+  text(bmp, temp, x + 9, y + 20, C_SEC, f)
+
+
+
+
+
+
+S_SKY, S_SUN, S_GLOW, S_WHITE, S_CLA, S_CLB, S_PART, S_X1, S_X2, S_X3 = 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+SKY_H = DISP_H - 8
+_SKY = {"clear": (10, 25, 40), "partly_cloudy": (8, 20, 38), "cloudy": (8, 20, 38), "snow": (8, 20, 38),
+"fog": (30, 31, 34), "drizzle": (5, 18, 40), "rain": (5, 18, 40), "storm": (3, 4, 7)}
+scn = {"key": None, "frame": 0, "clouds": [], "parts": [], "birds": [], "bolt": [], "age": 9999, "next": 0}
+
+def wx_cond(code):
+ if code <= 1: return "clear"
+ if code == 2: return "partly_cloudy"
+ if code == 3: return "cloudy"
+ if code in (45, 48): return "fog"
+ if 51 <= code <= 57: return "drizzle"
+ if 61 <= code <= 67 or 80 <= code <= 82: return "rain"
+ if 71 <= code <= 77 or code in (85, 86): return "snow"
+ if code >= 95: return "storm"
+ return "clear"
+
+def scene_key():
+
+ cond = wx_cond(weather["code"])
+ night = not weather["day"]
+ return (cond, night, cond == "clear" and weather["temp"] > 23 and not night, cond == "snow" and weather["temp"] < 0)
+
+def scene_palette():
+ if not scn["key"]: return
+ cond, night, beach, winter = scn["key"]
+ cols = {S_SKY: (0, 0, 0) if night else _SKY[cond], S_WHITE: (120, 120, 120), S_CLB: (40, 42, 48),
+S_SUN: (120, 110, 30) if night else (120, 100, 0), S_GLOW: (120, 55, 0),
+S_CLA: (90, 92, 100) if cond in ("partly_cloudy", "cloudy") else (55, 58, 65),
+S_PART: (90, 95, 110) if cond == "snow" else (40, 60, 100), S_X1: (130, 130, 60)}
+ if beach: cols.update({S_X1: (100, 15, 15), S_X2: (110, 90, 30), S_X3: (15, 50, 90), S_PART: (60, 30, 10)})
+ if winter: cols.update({S_X1: (90, 12, 12), S_X2: (8, 45, 12), S_X3: (20, 55, 20), S_GLOW: (50, 28, 8),
+S_SUN: (120, 100, 20), S_CLA: (30, 50, 80)})
+ for i in cols: palette[i] = _led(cols[i])
+
+def scene_init():
+ W, H = DISP_W, DISP_H
+ cond = scn["key"][0]
+ scn["clouds"], scn["parts"], scn["birds"], scn["bolt"] = [], [], [], []
+ scn["age"] = 9999
+ scn["next"] = scn["frame"] + random.randint(60, 120)
+ if cond in ("clear", "partly_cloudy"):
+  for _ in range(1 if scn["key"][1] else 3):
+   scn["birds"].append([float(random.randint(-W, W)), float(random.randint(3, max(4, H // 2 - 8))),
+random.uniform(0.0, 6.28), random.uniform(0.25, 0.55)])
+  if cond == "partly_cloudy":
+   scn["clouds"].append([float(random.randint(W // 3, W - 10)), 2.0, 12, S_CLA])
+ elif cond in ("cloudy", "fog"):
+  for _ in range(4):
+   scn["clouds"].append([float(random.randint(-12, W)), float(random.randint(1, H // 3)),
+random.randint(10, 18), S_CLA if cond == "cloudy" else S_WHITE])
+ elif cond in ("drizzle", "rain", "storm"):
+  for _ in range(3):
+   scn["clouds"].append([float(random.randint(0, max(1, W - 20))), float(random.randint(0, 5)),
+random.randint(16, 24), S_CLB if cond == "storm" else S_CLA])
+  for _ in range(40 if cond == "storm" else (22 if cond == "rain" else 5)):
+   vy = random.uniform(1.5, 2.8)
+   scn["parts"].append([float(random.randint(0, W - 1)), float(random.randint(-H, 0)), -vy * 0.18, vy])
+ elif cond == "snow":
+  scn["clouds"].append([float(random.randint(0, W - 16)), 0.0, 14, S_CLA])
+  scn["clouds"].append([float(random.randint(0, W - 14)), 2.0, 12, S_CLB])
+  for _ in range(20):
+   scn["parts"].append([float(random.randint(0, W - 1)), float(random.randint(-H, 0)),
+random.uniform(-0.35, 0.35), random.uniform(0.2, 0.55)])
+
+def _sp(x, y, c):
+ x, y = int(x), int(y)
+ if 0 <= x < DISP_W and 0 <= y < SKY_H: bmp[x, y] = c
+
+def _fill(x, y, w, h, c):
+ x1, y1, x2, y2 = max(0, x), max(0, y), min(DISP_W, x + w), min(SKY_H, y + h)
+ if x2 > x1 and y2 > y1: rect_fill(x1, y1, x2, y2, c)
+
+def _disc(cx, cy, r, c):
+ for dy in range(-r, r + 1):
+  for dx in range(-r, r + 1):
+   if dx * dx + dy * dy <= r * r: _sp(cx + dx, cy + dy, c)
+
+def scene_cloud(x, y, w, c):
+ hw = max(2, w // 3)
+ _fill(x, y + 2, w, max(3, w // 5), c)
+ _fill(x + 1, y + 1, hw, 2, c)
+ _fill(x + w // 2 - 1, y, hw + 1, 2, c)
+ _fill(x + w - hw - 1, y + 1, hw, 2, c)
+
+def scene_sun(night):
+ r = min(5, DISP_H // 7)
+ cx, cy = DISP_W - r - 4, r + 2
+ if night:
+  sx, sy = cx - r // 3, cy - 1
+  for dy in range(-r, r + 1):
+   for dx in range(-r, r + 1):
+    if dx * dx + dy * dy <= r * r and (cx + dx - sx) ** 2 + (cy + dy - sy) ** 2 > r * r:
+     _sp(cx + dx, cy + dy, S_SUN)
+  return
+ for dy in range(-r - 1, r + 2):
+  for dx in range(-r - 1, r + 2):
+   if r * r < dx * dx + dy * dy <= (r + 1) * (r + 1): _sp(cx + dx, cy + dy, S_GLOW)
+ _disc(cx, cy, r, S_SUN)
+ phase = (scn["frame"] // 6) % 2
+ for i, (rx, ry) in enumerate(((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))):
+  for l in range(1, (2 if (i + phase) % 2 == 0 else 1) + 1):
+   _sp(cx + rx * (r + 1 + l), cy + ry * (r + 1 + l), S_GLOW)
+
+def scene_beach():
+ W = DISP_W
+ sea_y, sand_y = SKY_H * 2 // 3, SKY_H - 3
+ rect_fill(0, sea_y, W, sand_y, S_X3)
+ for x in range(W):
+  wv = int(math.sin(scn["frame"] * 0.06 + x * 0.25) * 1.2)
+  _sp(x, sea_y + wv, S_WHITE)
+  if wv < 0: _sp(x, sea_y + wv + 1, S_X3)
+ rect_fill(0, sand_y, W, SKY_H, S_X2)
+ px, top, pr = W // 4, sand_y - 7, max(4, W // 10)
+ for y in range(top, sand_y + 1): _sp(px, y, S_PART)
+ for dy in range(0, pr + 1):
+  for dx in range(-pr, pr + 1):
+   if dx * dx + dy * dy <= pr * pr:
+    _sp(px + dx, top - dy, S_X1 if (((dx + pr) * 4) // (2 * pr + 1)) % 2 == 0 else S_WHITE)
+ for dx in range(-pr, pr + 1): _sp(px + dx, top, S_X1)
+
+def _pine(cx, ground_y, h, c):
+ trunk = max(2, h // 4)
+ ch = h - trunk
+ top = ground_y - h
+ for y in range(ground_y - trunk, ground_y): _sp(cx, y, S_GLOW)
+ for row in range(ch):
+  hw = (row * (ch // 3 + 2)) // ch
+  for dx in range(-hw, hw + 1): _sp(cx + dx, top + row, c)
+  if row < 2 or row % 3 == 0:
+   _sp(cx - hw, top + row, S_WHITE); _sp(cx + hw, top + row, S_WHITE)
+ _sp(cx, top, S_WHITE); _sp(cx, top + 1, S_WHITE)
+
+def scene_winter():
+ W = DISP_W
+ gy = SKY_H - 2
+ hx, hw, hh = W * 3 // 5, max(10, W // 5), max(7, SKY_H // 4)
+ hy = gy - hh
+ rh = max(3, hh // 3)
+ _fill(hx, hy, hw, hh, S_X1)
+ cxh = hx + hw // 2
+ for row in range(rh):
+  span = (row + 1) * hw // (2 * rh)
+  for x in range(cxh - span, cxh + span + 1): _sp(x, hy - rh + row, S_WHITE if row < 2 else C_BG)
+ chx = cxh + hw // 4
+ for y in range(hy - rh - max(2, rh // 2), hy - rh + rh // 2 + 1):
+  _sp(chx, y, C_BG); _sp(chx + 1, y, C_BG)
+ _fill(hx + hw // 5, hy + hh // 3, max(2, hw // 5), max(2, hh // 4), S_SUN)
+ dh = max(3, hh // 2)
+ _fill(hx + hw * 3 // 5, gy - dh, max(2, hw // 6), dh, S_GLOW)
+ _pine(W * 2 // 5, gy, max(8, SKY_H // 3), S_X2)
+ _pine(W // 7, gy, max(5, SKY_H // 5), S_X3)
+ sx, br = W // 4, max(3, SKY_H // 10)
+ by = gy - br
+ hr = max(2, br * 2 // 3)
+ hdy = by - br - hr
+ _disc(sx, by, br, S_WHITE)
+ _disc(sx, hdy, hr, S_WHITE)
+ _sp(sx - 1, hdy - 1, C_BG); _sp(sx + 1, hdy - 1, C_BG)
+ _sp(sx, hdy, S_SUN); _sp(sx + 1, hdy, S_SUN)
+ for y in (by - br // 2, by, by + br // 2): _sp(sx, y, C_BG)
+ for i in range(1, br + 1):
+  _sp(sx - br - i, by - br // 2 + i // 2, S_GLOW); _sp(sx + br + i, by - br // 2 + i // 2, S_GLOW)
+ rect_fill(0, gy, W, gy + 2, S_CLA)
+ for x in range(W):
+  h = (x * 137 + 53) % 97
+  if h % 5 < 2: _sp(x, gy, S_WHITE)
+  if h % 7 < 1: _sp(x, gy + 1, S_WHITE)
+
+def scene_draw():
+
+ W = DISP_W
+ key = scene_key()
+ if key != scn["key"]:
+  scn["key"] = key
+  scene_palette()
+  scene_init()
+ cond, night, beach, winter = key
+ fr = scn["frame"] = scn["frame"] + 1
+ rect_fill(0, 0, W, SKY_H, S_SKY)
+ if cond == "storm":
+  if fr >= scn["next"]:
+   scn["age"] = 0
+   scn["next"] = fr + random.randint(60, 140)
+   scn["bolt"] = []
+   x = random.randint(W // 5, 4 * W // 5)
+   for y in range(SKY_H - 2):
+    scn["bolt"].append((x, y))
+    if (y + 1) % 3 == 0: x = max(2, min(W - 3, x + random.choice((-2, -1, 1, 2))))
+  if scn["age"] < 3:
+   for bx, by in scn["bolt"]: _fill(bx - 3, by, 7, 1, S_X1)
+  scn["age"] += 1
+ if cond in ("clear", "partly_cloudy"): scene_sun(night)
+ if cond != "clear":
+  for cl in scn["clouds"]:
+   cl[0] -= 0.07
+   if cl[0] + cl[2] < -5: cl[0] = float(W + 3)
+   scene_cloud(int(cl[0]), int(cl[1]), cl[2], cl[3])
+ for b in scn["birds"]:
+  b[0] += b[3]
+  b[2] += 0.12
+  if b[0] > W + 5:
+   b[0] = -5.0
+   b[1] = float(random.randint(3, max(4, DISP_H // 2 - 8)))
+  x, y = int(b[0]), int(b[1])
+  wy = -1 if int(b[2] * 2) % 4 < 2 else 0
+  _sp(x - 2, y + wy, S_CLB); _sp(x - 1, y, S_CLB); _sp(x, y + 1, S_CLB); _sp(x + 1, y, S_CLB); _sp(x + 2, y + wy, S_CLB)
+ if beach: scene_beach()
+ if winter: scene_winter()
+ snow = cond == "snow"
+ for p in scn["parts"]:
+  if snow: p[0] = (p[0] + p[2] + math.sin(fr * 0.04 + p[0] * 0.15) * 0.08) % W
+  else: p[0] += p[2]
+  p[1] += p[3]
+  if p[1] >= SKY_H:
+   p[0], p[1] = float(random.randint(0, W - 1)), -1.0
+   continue
+  _sp(p[0], p[1], S_PART)
+  if not snow: _sp(p[0] - 1, p[1] - 1, S_PART)
+ if cond == "storm" and 3 <= scn["age"] < 12:
+  for bx, by in scn["bolt"]:
+   _sp(bx, by, S_X1); _sp(bx + 1, by, S_X1)
+
+def draw_weather(t):
+
+ f = tfont()
+ if not weather["ok"]:
+  text(bmp, "...", 2, 2, C_MAIN, f); return
+ scene_draw()
+ y = DISP_H - 7
+ text(bmp, deg(weather["temp"]) + "°", 0, y, C_MAIN, f)
+ d0 = weather["days"][0]
+ lo = deg(d0[2]) + "°"
+ text_r(bmp, lo, DISP_W, y, C_SEC, f)
+ text_r(bmp, deg(d0[1]) + "°", DISP_W - text_w(lo, f) - 2, y, C_HI, f)
+
+def draw_forecast(t):
+
+
+ if not weather["ok"]: return
+ f = font("compact")
+ n = 5 if DISP_W >= 192 else 4
+ cw = DISP_W // n
+ ys = (2, 11, 21, 30, 43, 53) if TALL else (0, 8, 16, 24)
+ for i, (day, mx, mn, code, rain, wind) in enumerate(weather["days"][1:1 + n]):
+  cx = i * cw + cw // 2
+  try: wd = (_days(int(day[:4]), int(day[5:7]), int(day[8:10])) + 4) % 7
+  except: wd = 0
+  text_c(bmp, tx()["days"][wd], cx, ys[0], C_ACC, f)
+  icon(bmp, ICON8_OF[wmo(code, 1)[1]], cx - 4, ys[1])
+  s = deg(mx) + "°"
+  if text_w(s, f) > cw: s = deg(mx)
+  text_c(bmp, s, cx, ys[2], C_MAIN, f)
+  s = deg(mn) + "°"
+  if text_w(s, f) > cw: s = deg(mn)
+  text_c(bmp, s, cx, ys[3], C_SEC, f)
+  if TALL:
+   if rain is not None: text_c(bmp, str(int(rain)) + "%", cx, ys[4], C_ACC, f)
+   if wind is not None: text_c(bmp, deg(wind) + "m/s", cx, ys[5], C_SEC, f)
+
+
+
+
+
+LIST_Y = 8
+LINE = 8
+TITLE_X = text_w("00:00", font_compact) + 2
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False}
+
+def cal_lines(t):
+ nowm = t["h"] * 60 + t["min"]
+ left = [e for e in events_on(t) if e[0] < 0 or e[0] > nowm - 30]
+ out = []
+ if not [e for e in left if e[0] >= 0]:
+  for m, title in left: out.append(("hol" if m == -2 else "--:--", title))
+  if not left: out.append((None, tx()["none"]))
+  ev = events_on(split_time((t["days"] + 1) * 86400))
+  if ev: out.append((None, tx()["tomorrow"]))
+  left = ev
+ for m, title in left: out.append(("hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60), title))
+ return out
+
+def _line_bmp(s, c, f):
+ b = displayio.Bitmap(max(1, text_w(s, f)), f["fontheight"], 16)
+ b.fill(T)
+ text(b, s, 0, 0, c, f)
+ return b
+
+def cal_prepare(t):
+ f = tfont()
+ lines = cal_lines(t)
+ key = repr(lines) + cfg["scheme"]
+ if key == cal["key"]: return
+ cal["key"] = key
+ out = []
+ for tm, title in lines:
+  if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
+  elif tm in ("--:--", "hol"):
+   tb = _line_bmp(title, C_HI if tm == "hol" else C_MAIN, f)
+   out.append((None, tb, max(0, tb.width - DISP_W)))
+  else:
+   tb = _line_bmp(title, C_MAIN, f)
+   out.append((_line_bmp(tm, C_HI, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+ cal["lines"] = out
+ cal["v"] = cal["vt"] = cal["h"] = 0
+ cal["dir"] = 1
+ cal["moving"] = len(out) * LINE > DISP_H - LIST_Y or any(o[2] for o in out)
+
+def _blit_clip(src, sx, x, y, w, ytop):
+
+ y1 = max(0, ytop - y)
+ y2 = min(src.height, DISP_H - y)
+ w = min(w, src.width - sx, DISP_W - x)
+ if y2 <= y1 or w <= 0: return
+ if bitmaptools:
+  bitmaptools.blit(bmp, src, x, y + y1, x1=sx, y1=y1, x2=sx + w, y2=y2, skip_source_index=T)
+ else:
+  for yy in range(y1, y2):
+   for xx in range(w):
+    v = src[sx + xx, yy]
+    if v != T: bmp[x + xx, y + yy] = v
+
+PAUSE = 25
+def _pingpong(over, h):
+ if not over: return 0
+ p = h % (2 * (over + PAUSE))
+ if p < PAUSE: return 0
+ if p < PAUSE + over: return p - PAUSE
+ if p < 2 * PAUSE + over: return over
+ return over - (p - 2 * PAUSE - over)
+
+def cal_draw_list():
+ rect_fill(0, LIST_Y, DISP_W, DISP_H)
+ lines = cal["lines"]
+ n = len(lines)
+ if not n: return
+ vis = (DISP_H - LIST_Y) // LINE
+ first = cal["v"] // LINE
+ for k in range(vis + 1):
+  i = first + k
+  if i >= n: continue
+  y = LIST_Y + k * LINE - cal["v"] % LINE
+  tb, xb, over = lines[i]
+  if tb is None: _blit_clip(xb, _pingpong(over, cal["h"]), 0, y, DISP_W, LIST_Y)
+  else:
+   _blit_clip(tb, 0, 0, y, TITLE_X, LIST_Y)
+   _blit_clip(xb, _pingpong(over, cal["h"]), TITLE_X, y, DISP_W - TITLE_X, LIST_Y)
+
+def rect_fill(x0, y0, x1, y1, c=C_BG):
+ if bitmaptools: bitmaptools.fill_region(bmp, x0, y0, x1, y1, c)
+ else:
+  for yy in range(y0, y1):
+   for xx in range(x0, x1): bmp[xx, yy] = c
+
+LIST_HOLD = 60
+def cal_step():
+
+ if not cal["moving"]: return False
+ cal["h"] += 1
+ n = len(cal["lines"])
+ if n * LINE > DISP_H - LIST_Y:
+  cal["vt"] += 1
+  if cal["vt"] > LIST_HOLD:
+   last = n * LINE - (DISP_H - LIST_Y)
+   cal["v"] += cal["dir"]
+   if cal["v"] % LINE == 0 or cal["v"] in (0, last): cal["vt"] = 0
+   if cal["v"] >= last: cal["v"], cal["dir"] = last, -1
+   elif cal["v"] <= 0: cal["v"], cal["dir"] = 0, 1
+ cal_draw_list()
+ return True
+
+def draw_calendar(t, first):
+ f = tfont()
+ s = date_str(t)
+ lb = _lead(s, f)
+ x0 = (DISP_W - (7 + 2 + text_w(s, f) - lb)) // 2
+ icon(bmp, "calendar", x0 - 1, 0)
+ text(bmp, s, x0 + 9 - lb, 0, C_ACC, f)
+ if first: cal["key"] = ""
+ cal_prepare(t)
+ cal_draw_list()
+
+def redraw(first=False):
+ loc = local_now()
+ bmp.fill(C_BG)
+ if not loc:
+  text(bmp, "Dashboard", 0, 0, C_MAIN, tfont())
+  text(bmp, state["msg"] or "...", 0, 10, C_SEC, tfont())
+  return
+ t = split_time(loc)
+ p = PAGES[state["page"]]
+ if p == "clock": draw_clock(t)
+ elif p == "weather": draw_weather(t)
+ elif p == "forecast": draw_forecast(t)
+ else: draw_calendar(t, first)
+
+def next_page():
+ for k in range(1, 5):
+  p = (state["page"] + k) % 4
+  if cfg["pages"][p]:
+   state["page"] = p; break
+ state["since"] = time.monotonic()
+ redraw(True)
+ display.refresh()
+
+
+with open("dashboard.html") as f: html_body = f.read()
+
+@ampule.route("/", method="GET")
+def page(request):
+ return (200, {}, header("Dashboard", app=True) + html_body + footer())
+
+@ampule.route("/exit", method="GET")
+def exit_app(request):
+ load_settings.app_running = False
+ return (302, {"Location": "/"}, "")
+
+@ampule.route("/settings", method="GET")
+def get_settings(request):
+ out = dict(cfg)
+ out["schemes"] = [[k, SCHEMES[k][0]] + ["#%06x" % c for c in SCHEMES[k][1:]] for k in SCHEME_ORDER]
+ out["page_now"] = state["page"]
+ out["weather_err"] = weather["err"]
+ out["clock_src"] = clock["src"]
+ out["clock_off"], out["clock_off_src"] = clock["off"] // 60, clock["off_src"]
+ out["hol_n"], out["hol_err"] = len(hol["days"]), hol["err"]
+ out["ical_err"], out["ical_n"], out["ical_at"] = ical["err"], len(ical["lines"]), ical["at"]
+ return (200, {}, json.dumps(out))
+
+def _int(v, lo, hi, d):
+ try: return min(hi, max(lo, int(v)))
+ except: return d
+
+@ampule.route("/", method="POST")
+def post(request):
+ q = request.params
+ pal = refetch = False
+ if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
+ if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
+ if q.get("face") in ("digital", "analog"): cfg["face"] = q["face"]
+ if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 120, 5)
+ if "pages" in q:
+  pg = [1 if c == "1" else 0 for c in q["pages"][:4]]
+  if len(pg) == 4 and sum(pg): cfg["pages"] = pg
+ if "show" in q:
+  state["page"] = _int(q["show"], 0, 3, 0); state["since"] = time.monotonic()
+ if "lat" in q and "lon" in q:
+  try:
+   cfg["lat"], cfg["lon"] = round(float(q["lat"]), 4), round(float(q["lon"]), 4)
+   cfg["city"] = ampule.url_decoder(q.get("city", "")).strip()[:40] or "?"
+   cfg["cc"] = "".join(c for c in q.get("cc", "").upper() if "A" <= c <= "Z")[:2]
+   refetch = True
+  except: return (200, {}, json.dumps({"error": "bad place"}))
+ if pal: setup_palette()
+ _GL.clear()
+ if refetch: fetch_weather()
+ save_cfg()
+ redraw(True); display.refresh()
+ return (200, {}, json.dumps({"ok": True, "city": cfg["city"]}))
+
+@ampule.route("/ical", method="POST")
+def post_ical(request):
+ u = (request.body or "").strip()[:600]
+ if u and not (u.startswith("https://") or u.startswith("http://") or u.startswith("webcal://")):
+  return (200, {}, json.dumps({"ok": False, "err": "not a link"}))
+ cfg["ical"] = u
+ save_cfg()
+ fetch_calendar()
+ redraw(True); display.refresh()
+ return (200, {}, json.dumps({"ok": not ical["err"], "err": ical["err"], "n": len(ical["lines"])}))
+
+@ampule.route("/events", method="POST")
+def post_events(request):
+ cfg["events"] = (request.body or "")[:1500]
+ save_cfg()
+ redraw(True); display.refresh()
+ return (200, {}, json.dumps({"ok": True}))
+
+
+setup_palette()
+display.root_group = screen
+state["msg"] = "time..."
+redraw(); display.refresh()
+if sync_time(): state["synced"] = time.monotonic()
+state["msg"] = "weather..."
+redraw(); display.refresh()
+fetch_weather()
+if not cfg["pages"][state["page"]]: next_page()
+state["since"] = time.monotonic()
+redraw(True); display.refresh()
+gc.collect()
+
+SCROLL_MS = 45
+SCENE_MS = 50
+last_sec = -1
+last_listen = last_scroll = last_btn = last_scene = ticks_ms()
+while load_settings.app_running:
+ t = ticks_ms()
+ if ticks_diff(t, last_listen) >= 120:
+  last_listen = t
+  ampule.listen(socket)
+ if ticks_diff(t, last_btn) >= 30:
+  last_btn = t
+  b = check_if_button_pressed()
+  if b == 1: next_page()
+  elif b == 2: load_settings.app_running = False; break
+ if PAGES[state["page"]] == "calendar" and ticks_diff(t, last_scroll) >= SCROLL_MS:
+  last_scroll = t
+  if local_now() and cal_step(): display.refresh()
+ if PAGES[state["page"]] == "weather" and weather["ok"] and ticks_diff(t, last_scene) >= SCENE_MS:
+  last_scene = t
+  if local_now():
+   scene_draw(); display.refresh()
+ now = time.monotonic()
+ loc = local_now()
+ if not loc and now - state.get("retry", 0) >= 30:
+  state["retry"] = now
+  if sync_time(): state["synced"] = now
+  if not weather["ok"]: fetch_weather()
+ sec = loc % 86400
+ if sec != last_sec:
+  last_sec = sec
+  hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
+  if cfg["secs"] and now - state["since"] >= hold and sum(cfg["pages"]) > 1:
+   if now - weather["last"] >= WX_MIN:
+    fetch_weather()
+   if now - state.get("synced", 0) >= 6 * 3600 and sync_time(): state["synced"] = now
+   next_page()
+  else:
+   redraw(); display.refresh()
+  if not cfg["secs"] and now - weather["last"] >= WX_MIN: fetch_weather()
+ time.sleep(0.005)
