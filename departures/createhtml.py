@@ -80,8 +80,7 @@ def _page_post(request):
                 varinit.shared["startup"] = 0
                 settings_output_one = dicts.language[varinit.settings["language"]]["display"]["searching"]
                 settings_output_two = str(request.params["sstring"].replace("+"," "))
-                for a in varinit.html_decode:
-                    settings_output_two = settings_output_two.replace(a, varinit.html_decode[a])
+                settings_output_two = dicts.url_decode(settings_output_two)
                 settings_output_two = settings_output_two[:20]
                 datalist = []
                 #datastr = ""
@@ -160,7 +159,6 @@ def _page_get(request):
         if "prefetch" in request.headers["purpose"]: return (204, {}, "")
     except: pass
 
-    html_decode = dicts.html_decode
 
     if "set_timer" in request.params:
         #print(request.params["set_timer"])
@@ -239,8 +237,7 @@ def _page_get(request):
     elif "newstation" in request.params: 
         try: 
             station_decoded = str(request.params["newstation"])
-            for a in varinit.html_decode:
-                station_decoded = station_decoded.replace(a, varinit.html_decode[a])
+            station_decoded = dicts.url_decode(station_decoded)
             if station_decoded in varinit.datadict:
                 name = str(varinit.datadict[station_decoded])
             else:
@@ -259,13 +256,12 @@ def _page_get(request):
     
     elif "ssid" in request.params:
         varinit.settings["ssid"] = request.params["ssid"]
-        for a in html_decode:
-            varinit.settings["ssid"] = varinit.settings["ssid"].replace(a, html_decode[a])
+        varinit.settings["ssid"] = dicts.url_decode(varinit.settings["ssid"])
         return (200, {}, "")
     elif "data_server" in request.params:
         # "host" or "host:port"; "default" restores data.t-skylt.se:90, empty is ignored
         value = request.params["data_server"]
-        for a in html_decode: value = value.replace(a, html_decode[a])
+        value = dicts.url_decode(value)
         value = value.strip().replace("http://", "").rstrip("/")
         if value.lower() == "default":
             varinit.settings["data_host"], varinit.settings["data_port"] = "", 90
@@ -280,13 +276,11 @@ def _page_get(request):
         return (200, {}, "")
     elif "user" in request.params:
         varinit.settings["user"] = request.params["user"]
-        for a in html_decode:
-            varinit.settings["user"] = varinit.settings["user"].replace(a, html_decode[a])
+        varinit.settings["user"] = dicts.url_decode(varinit.settings["user"])
         return (200, {}, "")
     elif "password" in request.params:
         varinit.settings["password"] = request.params["password"]
-        for a in html_decode:
-            varinit.settings["password"] = varinit.settings["password"].replace(a, html_decode[a])
+        varinit.settings["password"] = dicts.url_decode(varinit.settings["password"])
         #functions.sysprint(str(dicts.language[varinit.settings["language"]]["display"]["connecting"]),10,cls=topbottom)
         #functions.sysprint(str(varinit.settings["ssid"]),11, _refresh=True, _delay=1)
         return (200, {}, "")
@@ -425,14 +419,13 @@ def _page_get(request):
         return (200, {}, "")
     elif "custom_scroll_text" in request.params:
         text = str(request.params["custom_scroll_text"])
-        for a in html_decode:
-            text = text.replace(a, html_decode[a])
+        text = dicts.url_decode(text)
         varinit.settings["custom_scroll_text"] = text
         functions.switch(_screen=False)
         return (200, {}, "")
     elif "dk_api_key" in request.params:
         key = str(request.params["dk_api_key"])
-        for a in html_decode: key = key.replace(a, html_decode[a])
+        key = dicts.url_decode(key)
         varinit.settings["dk_api_key"] = key.strip()[:64]
         functions.switch(_screen=False)
         return (200, {}, "")
@@ -579,7 +572,7 @@ def _page_get(request):
         try:
             strip_dest = []
             parts = request.params["strip_dest"]
-            for a in html_decode: parts = parts.replace(a, html_decode[a])
+            parts = dicts.url_decode(parts)
             for part in parts.split(","):
                 part = part.strip()
                 if part: strip_dest.append(part)
@@ -594,7 +587,7 @@ def _page_get(request):
         try:
             dest_abbrev = []
             parts = request.params["dest_abbrev"]
-            for a in html_decode: parts = parts.replace(a, html_decode[a])
+            parts = dicts.url_decode(parts)
             for part in parts.split(","):
                 part = part.strip()
                 if "=" in part:
@@ -626,8 +619,7 @@ def _page_get(request):
         return (200, {}, "")
     elif "mins" in request.params:
         varinit.settings["mins"] = str(request.params["mins"])
-        for a in html_decode:
-            varinit.settings["mins"] = varinit.settings["mins"].replace(a, html_decode[a])
+        varinit.settings["mins"] = dicts.url_decode(varinit.settings["mins"])
         # At most 5 characters (" min", " Min."): a longer text pushes the names off the row.
         varinit.settings["mins"] = varinit.settings["mins"][:5]
         functions.switch(_screen=False)

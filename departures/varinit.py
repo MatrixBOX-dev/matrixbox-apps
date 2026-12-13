@@ -53,7 +53,6 @@ saving_state = False
 settingstoml = dicts.settingstoml
 settingstxt = dicts.settingstxt
 fonts = [dicts.font_large, dicts.font_small]
-html_decode = dicts.html_decode
 station_names_dict = dicts.station_names_dict
 first_start = True
 on_off_counter = 1

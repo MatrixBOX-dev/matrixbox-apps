@@ -9,7 +9,6 @@ id = "".join(mac)
 ap_name = "matrixbox-" + "".join(mac).replace("0x","")[:3] # mac-id för hotspot
 
 
-def pwd_gen(): return id.replace("0x","")[:8]
 def cls(__screen, _refresh=False):
     __screen.fill(0)
     if _refresh: refresh()
@@ -800,28 +799,6 @@ def wifiattempt(errmsg=True, _timeout=None, skipversion=False):
         varinit.network_delay = 20 if "authentication" in str(e).lower() else 5
         if errmsg:
             if not varinit.first_start: screen_message(wifi_error_text(e), _delay=1)
-
-def check_version():
-    try: 
-        try: 
-            ver_txt = json.loads(fetch_data(host="t-skylt.se", port=80, args="/update/ver.txt",filetype="text"))
-            varinit.new_ver = ver_txt["ver"]
-            print(varinit.new_ver)
-        except: print("Failed to download ver.txt")
-        
-        if float(varinit.new_ver) > float(varinit.settings["version"]): varinit.new_version_available = 1
-        else: print("No new version available")
-        #try: varinit.dicts.country_and_operators = ver_txt["country_and_operators"]
-        #except: print("Failed to append Operators/Countries")
-        try: varinit.ad_delay = ver_txt["ad_delay"]
-        except: print("Failed to set advertisement-delay, using default: ", varinit.ad_delay)
-        try: varinit.temperature_threshold = ver_txt["temperature_threshold"]
-        except: print("Failed to set temperature_threshold, using default: ", varinit.temperature_threshold)
-        try: varinit.socket_timeout = ver_txt["socket_timeout"]
-        except: print("Failed to set socket_timeout, using default: ", varinit.socket_timeout)
-    except:
-        varinit.new_version_available = 0
-        print("Failed to verify latest version")
 
 def start_ap():
     try:
