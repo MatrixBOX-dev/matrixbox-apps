@@ -2449,7 +2449,62 @@ def list_mode(mini=False, half=False):
  try: return _list_mode(mini, half)
  finally: varinit.list_small_rot = False
 
-def _list_mode(mini=False, half=False):
+class _ListView:
+
+
+
+ pass
+
+
+def _list_time(c, row, plain):
+
+
+
+
+
+ t = row[3]
+ lead = 0
+ _clk = varinit.settings["clocktime"]
+ if not _clk and not plain and not c._time_left:
+  _ref = strlen("00")
+  if strlen(t) < _ref: lead = _ref - strlen(t)
+ _suffix = varinit.settings["mins"] if ((t or lead) and not _clk and not plain) else ""
+ t += _suffix
+ if len(row) > 7 and row[7] and not plain:
+  t = row[7] + t
+ if c.half: t = t.replace(" " + _suffix, "")
+ if c._crowd[0] and not plain: t = dicts.CROWD_PAD + t
+ return t, lead
+
+
+def _list_time_px(tl):
+
+ return tl[1] + strlen(tl[0])
+
+
+def _list_time_empty(t, lead):
+
+
+ if t[:1] == dicts.CROWD_PAD: return 0
+ return lead + strlen(t[:len(t) - len(t.lstrip(" "))])
+
+
+def _list_clear():
+ cls(topbottom)
+
+ _os = {}
+ try:
+  _os = varinit.dest_scroll_state
+  for _dtg in varinit.dest_tgs: _dtg.hidden = True
+  varinit.overlay_tg.hidden = True
+  varinit.overlay_bmp.fill(0)
+  varinit.dest_scroll_state = {}
+ except: pass
+ return _os
+
+
+def _list_layout(mini, half):
+
  mini = varinit.settings["mini"]
 
 
@@ -2513,67 +2568,6 @@ def _list_mode(mini=False, half=False):
 
  _line_left = varinit.settings.get("line_align", "left") != "right"
  _time_left = varinit.settings.get("time_align", "right") == "left"
- def _time_text(row, plain):
-
-
-
-
-
-  t = row[3]
-  lead = 0
-  _clk = varinit.settings["clocktime"]
-  if not _clk and not plain and not _time_left:
-   _ref = strlen("00")
-   if strlen(t) < _ref: lead = _ref - strlen(t)
-  _suffix = varinit.settings["mins"] if ((t or lead) and not _clk and not plain) else ""
-  t += _suffix
-  if len(row) > 7 and row[7] and not plain:
-   t = row[7] + t
-  if half: t = t.replace(" " + _suffix, "")
-  if _crowd[0] and not plain: t = dicts.CROWD_PAD + t
-  return t, lead
- def _time_px(tl):
-
-  return tl[1] + strlen(tl[0])
- def _time_empty(t, lead):
-
-
-  if t[:1] == dicts.CROWD_PAD: return 0
-  return lead + strlen(t[:len(t) - len(t.lstrip(" "))])
- _now = time.monotonic()
-
-
- _old_scroll = {}
- def _clear():
-  cls(topbottom)
-
-  _os = {}
-  try:
-   _os = varinit.dest_scroll_state
-   for _dtg in varinit.dest_tgs: _dtg.hidden = True
-   varinit.overlay_tg.hidden = True
-   varinit.overlay_bmp.fill(0)
-   varinit.dest_scroll_state = {}
-  except: pass
-  return _os
-
- if varinit.shared["startup"] or varinit.shared["loop_counter"] == -7:
-  _old_scroll = _clear()
-  ticker_hide()
-
-
- varinit.shared["startup"] = False
- if varinit.shared["loop_counter"] == -7: reset()
- if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
-
-  try:
-   ad = ad_message()
-   if ad: _ticker["ad"] = " ".join(str(ad).split())
-  except Exception as e: print("ad:", e)
-
-
-
-
  _r = 1
  try:
   if side_by_side():
@@ -2590,6 +2584,38 @@ def _list_mode(mini=False, half=False):
 
  col_w = varinit.if_long // _r
  COL_MARGIN = 2
+ c = _ListView()
+ c.mini, c.half, c.large_list, c._show_line, c._crowd_on, c._crowd = mini, half, large_list, _show_line, _crowd_on, _crowd
+ c._plat_on, c._plat_cc, c.xs_line_id, c.multi_station_line_id, c._icon_w, c._small_gap = _plat_on, _plat_cc, xs_line_id, multi_station_line_id, _icon_w, _small_gap
+ c.extrarow, c._dest_scroll, c._line_left, c._time_left, c._r, c.col_w = extrarow, _dest_scroll, _line_left, _time_left, _r, col_w
+ c.COL_MARGIN = COL_MARGIN
+ return c
+
+
+def _list_fetch(c):
+
+ half, _r = c.half, c._r
+
+
+ _old_scroll = {}
+
+ if varinit.shared["startup"] or varinit.shared["loop_counter"] == -7:
+  _old_scroll = _list_clear()
+  ticker_hide()
+
+
+ varinit.shared["startup"] = False
+ if varinit.shared["loop_counter"] == -7: reset()
+ if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
+
+  try:
+   ad = ad_message()
+   if ad: _ticker["ad"] = " ".join(str(ad).split())
+  except Exception as e: print("ad:", e)
+
+
+
+
 
  merge_list_mode = merged_list()
  _fresh = getattr(varinit, "list_fresh", False)
@@ -2630,20 +2656,396 @@ def _list_mode(mini=False, half=False):
  if _wait > 0: time.sleep(min(_wait, 5))
  varinit.station_name_until = 0
 
- _old_scroll = _clear() or _old_scroll
+ _old_scroll = _list_clear() or _old_scroll
  varinit.traindata[i+1] = apply_clock_row(_data, is_clock_station=(i == 0))
+ return _old_scroll
+
+
+def _list_column(c, record, trainlist):
+
+ large_list, multi_station_line_id, xs_line_id, half, col_w, _r = c.large_list, c.multi_station_line_id, c.xs_line_id, c.half, c.col_w, c._r
+ COL_MARGIN, _crowd_on, _crowd, _plat_on, _time_left = c.COL_MARGIN, c._crowd_on, c._crowd, c._plat_on, c._time_left
+
+
+ _lr = _list_rows()
+ _vis = trainlist[:_lr[0] + (1 if varinit.display.height > _lr[0] * _lr[1] else 0)] if isinstance(trainlist, list) else trainlist
+ if (large_list or multi_station_line_id) and isinstance(trainlist, list):
+  _max_lw = 0
+  for _a in _vis:
+   if isinstance(_a, list) and len(_a) > 1:
+    _w = strlen(_a[1][:line_len()])
+    if _w > _max_lw: _max_lw = _w
+  if large_list: line_col = (_max_lw + 2) if (_max_lw and line_len()) else 0
+  else: line_col = _max_lw + 1 if _max_lw else 0
+ else:
+  line_col = 0
+
+ _xs_max_lw = 0
+ if xs_line_id and isinstance(trainlist, list):
+  for _a in _vis:
+   if isinstance(_a, list) and len(_a) > 1:
+    _w = strlen(_a[1][:line_len()])
+    if _w > _xs_max_lw: _xs_max_lw = _w
+
+
+
+ _norm_max_lw = 0
+ if isinstance(trainlist, list):
+  for _a in _vis:
+   if isinstance(_a, list) and len(_a) > 1:
+    _w = strlen(_a[1][:line_len()])
+    if _w > _norm_max_lw: _norm_max_lw = _w
+
+
+
+ multiple_offset = (int(record) - 1) * col_w if half else 0
+ _col_l = multiple_offset + (COL_MARGIN if (half and int(record) > 1) else 0)
+ _col_r = (multiple_offset + col_w - (COL_MARGIN if int(record) < _r else 0)) if half else varinit.if_long
+
+
+ if isinstance(trainlist, list) and (half or len(trainlist) > 1 or varinit.display.width <= 64):
+  _wr = []
+  for _a in trainlist:
+   if isinstance(_a, list) and len(_a) > 4 and _a[4] == MSG_ROW_MARK:
+    _aw = (_col_r - _col_l - 1) if half else ((varinit.display.width if varinit.display.width <= 64 else varinit.if_long) - 1)
+    for _l in _wrap_text(_a[2], _aw): _wr.append(["", "", _l, "", MSG_ROW_MARK])
+   else: _wr.append(_a)
+  trainlist = _wr
+
+
+ _crowd[0] = False
+ if _crowd_on and isinstance(trainlist, list):
+  for _a in _vis:
+   if isinstance(_a, list) and len(_a) > 11 and _a[11] in dicts.CROWD_ICONS: _crowd[0] = True; break
 
 
 
 
+ _plat_w = 0
+ if _plat_on and isinstance(trainlist, list):
+  try:
+   for _a in _vis:
+    if isinstance(_a, list) and len(_a) > 8 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+     _p = dicts.plat_text(_a[8])
+     if _p: _plat_w = max(_plat_w, dicts.plat_width(_p))
+  except Exception as e:
+   print("Platform signs not made:", e); _plat_w = 0
+ _crowd_shift = 0
+ _plat_r = 0
+ if _crowd[0] or _plat_w:
+  _lead = -1
+  _t_w = 0
+  for _a in _vis:
+   if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+    _m, _ml = _list_time(c, _a, False)
+    _t_w = max(_t_w, _ml + strlen(_m))
+    _w = _list_time_empty(_m.replace(dicts.CROWD_PAD, ""), _ml)
+    if _lead < 0 or _w < _lead: _lead = _w
+  if _lead < 0: _lead = 0
+  if _crowd[0]: _crowd_shift = _lead
+
+
+  _plat_r = varinit.if_long - _t_w + _lead - 2
+ _plat_l = _plat_r - _plat_w + 1
+
+
+ _time_w = 0
+ if _time_left and isinstance(trainlist, list):
+  for _a in trainlist[:_lr[0] + 1]:
+   if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+    _w = _list_time_px(_list_time(c, _a, False))
+    if _w > _time_w: _time_w = _w
+
+
+
+ _centre_msgs = []
+ _kinds = [(_a[4] if (isinstance(_a, list) and len(_a) > 4) else None) for _a in trainlist] if isinstance(trainlist, list) else []
+ if not half and _kinds and MSG_ROW_MARK in _kinds and not [_k for _k in _kinds if _k not in (CLOCK_ROW_MARK, MSG_ROW_MARK)]:
+  _centre_msgs = [" ".join(_a[2] for _a in trainlist if _a[4] == MSG_ROW_MARK)]
+  trainlist = [_a for _a in trainlist if _a[4] == CLOCK_ROW_MARK]
+ c._lr, c._vis, c.line_col, c._xs_max_lw, c._norm_max_lw, c.multiple_offset = _lr, _vis, line_col, _xs_max_lw, _norm_max_lw, multiple_offset
+ c._col_l, c._col_r, c._plat_w, c._crowd_shift, c._plat_r, c._plat_l = _col_l, _col_r, _plat_w, _crowd_shift, _plat_r, _plat_l
+ c._time_w, c._centre_msgs = _time_w, _centre_msgs
+ return trainlist
+
+
+def _list_row(c, record, x, all, _old_scroll):
+
+ mini, half, large_list, _show_line, _crowd, _plat_cc = c.mini, c.half, c.large_list, c._show_line, c._crowd, c._plat_cc
+ xs_line_id, multi_station_line_id, _icon_w, _small_gap, extrarow, _dest_scroll = c.xs_line_id, c.multi_station_line_id, c._icon_w, c._small_gap, c.extrarow, c._dest_scroll
+ _line_left, line_col, _xs_max_lw, _norm_max_lw, multiple_offset, _col_l = c._line_left, c.line_col, c._xs_max_lw, c._norm_max_lw, c.multiple_offset, c._col_l
+ _col_r, _plat_w, _crowd_shift, _plat_r, _plat_l, _time_w = c._col_r, c._plat_w, c._crowd_shift, c._plat_r, c._plat_l, c._time_w
+ _centre_msgs = c._centre_msgs
+ is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
+ is_msg_row = len(all) > 4 and all[4] == MSG_ROW_MARK
+ _iw = 0 if (is_clock_row or is_msg_row) else _icon_w
+ if is_clock_row and int(record) != 1: return
+ all[2] = all[2].split('(')[0].split(" via")[0]
+ _strip_dest = varinit.settings.get("strip_dest", [])
+ if isinstance(_strip_dest, list):
+  for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
+   if _sd: all[2] = all[2].replace(_sd, "").strip()
+
+
+
+
+
+ all[3], _t_lead = _list_time(c, all, is_clock_row or is_msg_row)
+ _t_tail = 0
+
+
+ if _time_w and not (is_clock_row or is_msg_row):
+  _t_tail = max(0, _time_w - (_t_lead + strlen(all[3])))
+ _t_px = _t_lead + strlen(all[3]) + _t_tail
+ _t_any = bool(all[3] or _t_lead or _t_tail)
+
+ _full_dest_w = 0
+ _max_px = 0
+ _line_col_w = 0
+ _cell_scroll = False
+ if varinit.rotated or varinit.display.width <= 64:
+  _w = varinit.if_long if varinit.rotated else varinit.display.width
+  _max_px = _w - _t_px
+  if xs_line_id and not (is_clock_row or is_msg_row):
+   _max_px -= _xs_max_lw + (1 if mini else 2)
+  _max_px -= _iw
+  all[2] = abbreviate_dest(all[2], _max_px)
+  if (_dest_scroll and not (is_clock_row or is_msg_row)
+and strlen(all[2]) > max(0, _max_px)):
+   _full_dest_w = strlen(all[2])
+  else:
+   while len(all[2]) > 0 and strlen(all[2]) > _max_px:
+    all[2] = all[2][:-1]
+ elif large_list:
+  _max_px = varinit.if_long - _t_px - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
+
+
+  if _crowd[0] and not (is_clock_row or is_msg_row): _max_px += _crowd_shift
+  _font = fonts[varinit.currentfont]
+  _lw = lambda _s: sum(_font.get(c, _font['_'])[0] for c in _s)
+  if _dest_scroll and not (is_clock_row or is_msg_row) and _lw(all[2]) > max(0, _max_px):
+   _full_dest_w = _lw(all[2])
+  else:
+   all[2] = abbreviate_dest(all[2], _max_px)
+   while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
+    all[2] = all[2][:-1]
+ elif not half:
+  _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
+  _max_px = varinit.if_long - _t_px - _line_col_w - 1 - _iw
+
+  if _plat_w and not (is_clock_row or is_msg_row): _max_px = _plat_l - _line_col_w - _iw - 2
+  _full_dest_w = strlen(all[2])
+  if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
+   all[2] = abbreviate_dest(all[2], _max_px)
+   while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
+    all[2] = all[2][:-1]
+ if half:
+  if is_clock_row:
+
+
+   _max_px = varinit.if_long - _t_px - 1
+   while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
+    all[2] = all[2][:-1]
+  else:
+
+   _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
+   _max_px = (_col_r - _t_px) - (_col_l + _lead) - (1 if _t_any else 0) - _iw
+
+
+   if _t_any: _max_px += _list_time_empty(all[3], _t_lead)
+   if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
+    _cell_scroll = True
+    while len(all[2]) > 0 and strlen(all[2]) > CELL_W: all[2] = all[2][:-1]
+   else:
+    while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
+     all[2] = all[2][:-1]
+ mins = all[2]
+
+ if mini: all[2] = mins
+ all[1] = all[1][:line_len()]
+
+ line = all[1]
+ dest = all[2]
+
+ if varinit.rotated:
+  offs = varinit.if_long - _t_px
+ elif varinit.display.width <= 64:
+  offs = varinit.display.width - _t_px
+ else: offs = varinit.if_long - _t_px
+ if half: offs = _col_r - multiple_offset - _t_px
+
+ inv = 0
+
+ mins_start_x = multiple_offset + offs
+
+
+
+ _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow", "amber": "amber"}
+ min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
+ lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
+
+ icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
+
+ _cg = ""
+ if _crowd[0] and not (is_clock_row or is_msg_row):
+  _cg = dicts.CROWD_ICONS.get(all[11] if len(all) > 11 else "", dicts.CROWD_NONE)
+
+ _pg = ""
+ _pg_x = 0
+ if _plat_w and not (is_clock_row or is_msg_row) and len(all) > 8:
+  _p = dicts.plat_text(all[8])
+  if _p:
+   try:
+    _pg = _plat_char(_p, _plat_cc)
+    _pg_x = _plat_r - dicts.plat_width(_p) + 1
+   except Exception as e: print("Platform sign:", e); _pg = ""
+
+ dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
+ clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
+
+
+ if varinit.rotated or varinit.display.width <= 64:
+  added_space_w = 0
+  _line_w = 0
+  line = ""
+  if xs_line_id:
+   line = all[1][:line_len()]
+   added_space_w = _xs_max_lw + (1 if mini else 2)
+   _line_w = _xs_max_lw
+ elif mini:
+  added_space_w = _norm_max_lw + 1
+  _line_w = _norm_max_lw
+  if half:
+   added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
+   _line_w = (line_col - 1) if (multi_station_line_id and line_col) else 0
+ elif large_list:
+  added_space_w = line_col
+  _line_w = (line_col - 2) if line_col else 0
+ else:
+  added_space_w = _norm_max_lw + _small_gap
+  _line_w = _norm_max_lw
+ if not line_len():
+  added_space_w = (_col_l - multiple_offset) if half else 0
+  _line_w = 0
+  line = ""
+
+
+ _line_x = _col_l + (0 if _line_left else max(0, _line_w - strlen(line)))
+
+ if is_clock_row:
+  _clock_align = varinit.settings.get("clock_row_align", "center")
+  _clock_avail = varinit.display.width if varinit.display.width <= 64 else varinit.if_long
+  _clock_pad = max(0, _clock_avail - strlen(dest))
+  if _clock_align == "center": _clock_pad = _clock_pad // 2
+  elif _clock_align == "left": _clock_pad = 0
+  added_space_w = _clock_pad
+  line = ""
+ elif is_msg_row:
+  added_space_w = (_col_l - multiple_offset) if half else 0
+  line = ""
+
+
+ _icon = ""
+ _icon_x = multiple_offset + added_space_w
+ if _iw:
+  _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
+  added_space_w += _iw
+
+ _use_tg = (_dest_scroll and not half
+and x < len(varinit.dest_tgs)
+and _full_dest_w > max(0, _max_px))
+ if _use_tg:
+
+
+  _row_step = 6 if mini else (13 if large_list else 8)
+  _xs = varinit.display.width <= 64
+  _tg_x = multiple_offset + added_space_w
+
+
+
+  _mins_lit = mins_start_x + _list_time_empty(all[3], _t_lead) + 1
+  if large_list and _crowd[0]: _mins_lit = mins_start_x + _crowd_shift + 1
+  _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
+  if _plat_w: _clip_r = max(_tg_x + 1, _plat_l - 2)
+  varinit.dest_bmps[x].fill(0)
+  _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
+target_bmp=varinit.dest_bmps[x], target_offs=0)
+  _overflow = _dest_px - (_clip_r - _tg_x)
+  _st = _old_scroll.get(x)
+  if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
+   _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
+"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+  varinit.dest_scroll_state[x] = _st
+  varinit.dest_tgs[x].x = _tg_x - _st["pos"]
+  varinit.dest_tgs[x].y = extrarow + x * _row_step
+  varinit.dest_tgs[x].hidden = False
+  renderstring(all[3], 100+x, 0, 0, inv, mini=mini,
+sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _t_lead,
+clear_from=mins_start_x, pad_after=_t_tail)
+  if _cg:
+   renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
+target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
+  if _pg:
+   renderstring(_pg, 100+x, 0, 0, inv, mini=mini,
+target_bmp=varinit.overlay_bmp, start_x=_pg_x)
+  if _show_line:
+   renderstring(line, 100+x, 0, 0, inv, mini=mini,
+sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
+  if _icon:
+   renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
+sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_icon_x)
+  _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
+
+
+
+  _mask_overlay(multiple_offset, _tg_x + 1, x * _row_step, (x + 1) * _row_step)
+  varinit.overlay_tg.y = extrarow
+  varinit.overlay_tg.hidden = False
+ else:
+  renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x + _t_lead,
+clear_from=mins_start_x, pad_after=_t_tail)
+  if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x + _crowd_shift)
+  _drawn = False
+  if _cell_scroll:
+
+
+   _row_step = 6 if mini else 8
+   _key = int(record) * 100 + x
+   _cb = _cell_bmp(_key, _row_step)
+   _cb.fill(0)
+   _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=dest_color, target_bmp=_cb, target_offs=0)
+   _tg_x = multiple_offset + added_space_w
+   _overflow = _dest_px - _max_px
+   _st = _old_scroll.get(_key)
+   if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
+    _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
+"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+   _st["bmp"] = _cb; _st["w"] = _max_px; _st["y"] = x * _row_step
+   if _overflow > 0 and _copy_window(topbottom, _cb, _tg_x, x * _row_step, _st["pos"], _max_px):
+    varinit.dest_scroll_state[_key] = _st
+    _drawn = True
+   else:
+    while len(dest) > 0 and strlen(dest) > max(0, _max_px): dest = dest[:-1]
+  if not _drawn:
+   renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else dest_color), start_x=multiple_offset + added_space_w)
+  if _show_line:
+   renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
+  if _icon:
+   renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
+  if _pg: renderstring(_pg, 100+x, 0, 0, inv, mini=mini, start_x=_pg_x)
+
+
+def _list_mode(mini=False, half=False):
+ c = _list_layout(mini, half)
+ _old_scroll = _list_fetch(c)
  try:
   for record in varinit.traindata:
    print(record)
    trainlist = varinit.traindata[record]
    if isinstance(trainlist, list):
     trainlist = [row[:] for row in trainlist if isinstance(row, list)]
-   if int(record) > _r: continue
-   if not half and "str" in str(type(trainlist)):
+   if int(record) > c._r: continue
+   if not c.half and "str" in str(type(trainlist)):
     show_status(trainlist.strip())
     if dicts.language[settings["language"]]["display"]["no_more_departures"] in trainlist: return time.monotonic()
     if varinit.server_msg: return time.monotonic()
@@ -2656,368 +3058,10 @@ def _list_mode(mini=False, half=False):
 
 
 
-
-
-
-   _lr = _list_rows()
-   _vis = trainlist[:_lr[0] + (1 if varinit.display.height > _lr[0] * _lr[1] else 0)] if isinstance(trainlist, list) else trainlist
-   if (large_list or multi_station_line_id) and isinstance(trainlist, list):
-    _max_lw = 0
-    for _a in _vis:
-     if isinstance(_a, list) and len(_a) > 1:
-      _w = strlen(_a[1][:line_len()])
-      if _w > _max_lw: _max_lw = _w
-    if large_list: line_col = (_max_lw + 2) if (_max_lw and line_len()) else 0
-    else: line_col = _max_lw + 1 if _max_lw else 0
-   else:
-    line_col = 0
-
-   _xs_max_lw = 0
-   if xs_line_id and isinstance(trainlist, list):
-    for _a in _vis:
-     if isinstance(_a, list) and len(_a) > 1:
-      _w = strlen(_a[1][:line_len()])
-      if _w > _xs_max_lw: _xs_max_lw = _w
-
-
-
-   _norm_max_lw = 0
-   if isinstance(trainlist, list):
-    for _a in _vis:
-     if isinstance(_a, list) and len(_a) > 1:
-      _w = strlen(_a[1][:line_len()])
-      if _w > _norm_max_lw: _norm_max_lw = _w
-
-
-
-   multiple_offset = (int(record) - 1) * col_w if half else 0
-   _col_l = multiple_offset + (COL_MARGIN if (half and int(record) > 1) else 0)
-   _col_r = (multiple_offset + col_w - (COL_MARGIN if int(record) < _r else 0)) if half else varinit.if_long
-
-
-   if isinstance(trainlist, list) and (half or len(trainlist) > 1 or varinit.display.width <= 64):
-    _wr = []
-    for _a in trainlist:
-     if isinstance(_a, list) and len(_a) > 4 and _a[4] == MSG_ROW_MARK:
-      _aw = (_col_r - _col_l - 1) if half else ((varinit.display.width if varinit.display.width <= 64 else varinit.if_long) - 1)
-      for _l in _wrap_text(_a[2], _aw): _wr.append(["", "", _l, "", MSG_ROW_MARK])
-     else: _wr.append(_a)
-    trainlist = _wr
-
-
-   _crowd[0] = False
-   if _crowd_on and isinstance(trainlist, list):
-    for _a in _vis:
-     if isinstance(_a, list) and len(_a) > 11 and _a[11] in dicts.CROWD_ICONS: _crowd[0] = True; break
-
-
-
-
-   _plat_w = 0
-   if _plat_on and isinstance(trainlist, list):
-    try:
-     for _a in _vis:
-      if isinstance(_a, list) and len(_a) > 8 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-       _p = dicts.plat_text(_a[8])
-       if _p: _plat_w = max(_plat_w, dicts.plat_width(_p))
-    except Exception as e:
-     print("Platform signs not made:", e); _plat_w = 0
-   _crowd_shift = 0
-   _plat_r = 0
-   if _crowd[0] or _plat_w:
-    _lead = -1
-    _t_w = 0
-    for _a in _vis:
-     if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-      _m, _ml = _time_text(_a, False)
-      _t_w = max(_t_w, _ml + strlen(_m))
-      _w = _time_empty(_m.replace(dicts.CROWD_PAD, ""), _ml)
-      if _lead < 0 or _w < _lead: _lead = _w
-    if _lead < 0: _lead = 0
-    if _crowd[0]: _crowd_shift = _lead
-
-
-    _plat_r = varinit.if_long - _t_w + _lead - 2
-   _plat_l = _plat_r - _plat_w + 1
-
-
-   _time_w = 0
-   if _time_left and isinstance(trainlist, list):
-    for _a in trainlist[:_lr[0] + 1]:
-     if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-      _w = _time_px(_time_text(_a, False))
-      if _w > _time_w: _time_w = _w
-
-
-
-   _centre_msgs = []
-   _kinds = [(_a[4] if (isinstance(_a, list) and len(_a) > 4) else None) for _a in trainlist] if isinstance(trainlist, list) else []
-   if not half and _kinds and MSG_ROW_MARK in _kinds and not [_k for _k in _kinds if _k not in (CLOCK_ROW_MARK, MSG_ROW_MARK)]:
-    _centre_msgs = [" ".join(_a[2] for _a in trainlist if _a[4] == MSG_ROW_MARK)]
-    trainlist = [_a for _a in trainlist if _a[4] == CLOCK_ROW_MARK]
-
-   for x, all in enumerate(trainlist):
-
-    is_clock_row = len(all) > 4 and all[4] == CLOCK_ROW_MARK
-    is_msg_row = len(all) > 4 and all[4] == MSG_ROW_MARK
-    _iw = 0 if (is_clock_row or is_msg_row) else _icon_w
-    if is_clock_row and int(record) != 1: continue
-    all[2] = all[2].split('(')[0].split(" via")[0]
-    _strip_dest = varinit.settings.get("strip_dest", [])
-    if isinstance(_strip_dest, list):
-     for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
-      if _sd: all[2] = all[2].replace(_sd, "").strip()
-
-
-
-
-
-    all[3], _t_lead = _time_text(all, is_clock_row or is_msg_row)
-    _t_tail = 0
-
-
-    if _time_w and not (is_clock_row or is_msg_row):
-     _t_tail = max(0, _time_w - (_t_lead + strlen(all[3])))
-    _t_px = _t_lead + strlen(all[3]) + _t_tail
-    _t_any = bool(all[3] or _t_lead or _t_tail)
-
-    _full_dest_w = 0
-    _max_px = 0
-    _line_col_w = 0
-    _cell_scroll = False
-    if varinit.rotated or varinit.display.width <= 64:
-     _w = varinit.if_long if varinit.rotated else varinit.display.width
-     _max_px = _w - _t_px
-     if xs_line_id and not (is_clock_row or is_msg_row):
-      _max_px -= _xs_max_lw + (1 if mini else 2)
-     _max_px -= _iw
-     all[2] = abbreviate_dest(all[2], _max_px)
-     if (_dest_scroll and not (is_clock_row or is_msg_row)
-and strlen(all[2]) > max(0, _max_px)):
-      _full_dest_w = strlen(all[2])
-     else:
-      while len(all[2]) > 0 and strlen(all[2]) > _max_px:
-       all[2] = all[2][:-1]
-    elif large_list:
-     _max_px = varinit.if_long - _t_px - (0 if (is_clock_row or is_msg_row) else line_col) - _iw
-
-
-     if _crowd[0] and not (is_clock_row or is_msg_row): _max_px += _crowd_shift
-     _font = fonts[varinit.currentfont]
-     _lw = lambda _s: sum(_font.get(c, _font['_'])[0] for c in _s)
-     if _dest_scroll and not (is_clock_row or is_msg_row) and _lw(all[2]) > max(0, _max_px):
-      _full_dest_w = _lw(all[2])
-     else:
-      all[2] = abbreviate_dest(all[2], _max_px)
-      while len(all[2]) > 0 and _lw(all[2]) > max(0, _max_px):
-       all[2] = all[2][:-1]
-    elif not half:
-     _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
-     _max_px = varinit.if_long - _t_px - _line_col_w - 1 - _iw
-
-     if _plat_w and not (is_clock_row or is_msg_row): _max_px = _plat_l - _line_col_w - _iw - 2
-     _full_dest_w = strlen(all[2])
-     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
-      all[2] = abbreviate_dest(all[2], _max_px)
-      while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
-       all[2] = all[2][:-1]
-    if half:
-     if is_clock_row:
-
-
-      _max_px = varinit.if_long - _t_px - 1
-      while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
-       all[2] = all[2][:-1]
-     else:
-
-      _lead = line_col if (multi_station_line_id and not is_msg_row) else 0
-      _max_px = (_col_r - _t_px) - (_col_l + _lead) - (1 if _t_any else 0) - _iw
-
-
-      if _t_any: _max_px += _time_empty(all[3], _t_lead)
-      if _dest_scroll and not is_msg_row and _max_px >= 10 and strlen(all[2]) > _max_px:
-       _cell_scroll = True
-       while len(all[2]) > 0 and strlen(all[2]) > CELL_W: all[2] = all[2][:-1]
-      else:
-       while len(all[2]) > 0 and strlen(all[2]) > max(0, _max_px):
-        all[2] = all[2][:-1]
-    mins = all[2]
-
-    if mini: all[2] = mins
-    all[1] = all[1][:line_len()]
-
-    line = all[1]
-    dest = all[2]
-
-    if varinit.rotated:
-     offs = varinit.if_long - _t_px
-    elif varinit.display.width <= 64:
-     offs = varinit.display.width - _t_px
-    else: offs = varinit.if_long - _t_px
-    if half: offs = _col_r - multiple_offset - _t_px
-
-    inv = 0
-
-    mins_start_x = multiple_offset + offs
-
-
-
-    _cmap = {"white": "brightwhite", "gray": "white", "orange": "yellow", "amber": "amber"}
-    min_color = _cmap.get(varinit.settings.get("mins_color"), "white" if varinit.settings.get("listcolor_time", 0) else "yellow")
-    lin_color = _cmap.get(varinit.settings.get("line_color"), "white" if varinit.settings["listcolor"] else "yellow")
-
-    icon_color = _cmap.get(varinit.settings.get("icon_color"), "yellow")
-
-    _cg = ""
-    if _crowd[0] and not (is_clock_row or is_msg_row):
-     _cg = dicts.CROWD_ICONS.get(all[11] if len(all) > 11 else "", dicts.CROWD_NONE)
-
-    _pg = ""
-    _pg_x = 0
-    if _plat_w and not (is_clock_row or is_msg_row) and len(all) > 8:
-     _p = dicts.plat_text(all[8])
-     if _p:
-      try:
-       _pg = _plat_char(_p, _plat_cc)
-       _pg_x = _plat_r - dicts.plat_width(_p) + 1
-      except Exception as e: print("Platform sign:", e); _pg = ""
-
-    dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
-    clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
-
-
-    if varinit.rotated or varinit.display.width <= 64:
-     added_space_w = 0
-     _line_w = 0
-     line = ""
-     if xs_line_id:
-      line = all[1][:line_len()]
-      added_space_w = _xs_max_lw + (1 if mini else 2)
-      _line_w = _xs_max_lw
-    elif mini:
-     added_space_w = _norm_max_lw + 1
-     _line_w = _norm_max_lw
-     if half:
-      added_space_w = (_col_l - multiple_offset) + (line_col if multi_station_line_id else 0)
-      _line_w = (line_col - 1) if (multi_station_line_id and line_col) else 0
-    elif large_list:
-     added_space_w = line_col
-     _line_w = (line_col - 2) if line_col else 0
-    else:
-     added_space_w = _norm_max_lw + _small_gap
-     _line_w = _norm_max_lw
-    if not line_len():
-     added_space_w = (_col_l - multiple_offset) if half else 0
-     _line_w = 0
-     line = ""
-
-
-    _line_x = _col_l + (0 if _line_left else max(0, _line_w - strlen(line)))
-
-    if is_clock_row:
-     _clock_align = varinit.settings.get("clock_row_align", "center")
-     _clock_avail = varinit.display.width if varinit.display.width <= 64 else varinit.if_long
-     _clock_pad = max(0, _clock_avail - strlen(dest))
-     if _clock_align == "center": _clock_pad = _clock_pad // 2
-     elif _clock_align == "left": _clock_pad = 0
-     added_space_w = _clock_pad
-     line = ""
-    elif is_msg_row:
-     added_space_w = (_col_l - multiple_offset) if half else 0
-     line = ""
-
-
-    _icon = ""
-    _icon_x = multiple_offset + added_space_w
-    if _iw:
-     _icon = dicts.LIST_ICONS.get(all[10], "") if len(all) > 10 else ""
-     added_space_w += _iw
-
-    _use_tg = (_dest_scroll and not half
-and x < len(varinit.dest_tgs)
-and _full_dest_w > max(0, _max_px))
-    if _use_tg:
-
-
-     _row_step = 6 if mini else (13 if large_list else 8)
-     _xs = varinit.display.width <= 64
-     _tg_x = multiple_offset + added_space_w
-
-
-
-     _mins_lit = mins_start_x + _time_empty(all[3], _t_lead) + 1
-     if large_list and _crowd[0]: _mins_lit = mins_start_x + _crowd_shift + 1
-     _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
-     if _plat_w: _clip_r = max(_tg_x + 1, _plat_l - 2)
-     varinit.dest_bmps[x].fill(0)
-     _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
-target_bmp=varinit.dest_bmps[x], target_offs=0)
-     _overflow = _dest_px - (_clip_r - _tg_x)
-     _st = _old_scroll.get(x)
-     if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
-      _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
-"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
-     varinit.dest_scroll_state[x] = _st
-     varinit.dest_tgs[x].x = _tg_x - _st["pos"]
-     varinit.dest_tgs[x].y = extrarow + x * _row_step
-     varinit.dest_tgs[x].hidden = False
-     renderstring(all[3], 100+x, 0, 0, inv, mini=mini,
-sys_msg=min_color, target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _t_lead,
-clear_from=mins_start_x, pad_after=_t_tail)
-     if _cg:
-      renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
-target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
-     if _pg:
-      renderstring(_pg, 100+x, 0, 0, inv, mini=mini,
-target_bmp=varinit.overlay_bmp, start_x=_pg_x)
-     if _show_line:
-      renderstring(line, 100+x, 0, 0, inv, mini=mini,
-sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
-     if _icon:
-      renderstring(_icon, 100+x, 0, 0, inv, mini=mini,
-sys_msg=icon_color, target_bmp=varinit.overlay_bmp, start_x=_icon_x)
-     _mask_overlay(_clip_r, varinit.display.width if _xs else varinit.if_long, x * _row_step, (x + 1) * _row_step)
-
-
-
-     _mask_overlay(multiple_offset, _tg_x + 1, x * _row_step, (x + 1) * _row_step)
-     varinit.overlay_tg.y = extrarow
-     varinit.overlay_tg.hidden = False
-    else:
-     renderstring(all[3], 100+x, 0, 0, inv, mini=mini, sys_msg=min_color, start_x=mins_start_x + _t_lead,
-clear_from=mins_start_x, pad_after=_t_tail)
-     if _cg: renderstring(_cg, 100+x, 0, 0, inv, mini=mini, start_x=mins_start_x + _crowd_shift)
-     _drawn = False
-     if _cell_scroll:
-
-
-      _row_step = 6 if mini else 8
-      _key = int(record) * 100 + x
-      _cb = _cell_bmp(_key, _row_step)
-      _cb.fill(0)
-      _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=dest_color, target_bmp=_cb, target_offs=0)
-      _tg_x = multiple_offset + added_space_w
-      _overflow = _dest_px - _max_px
-      _st = _old_scroll.get(_key)
-      if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
-       _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
-"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
-      _st["bmp"] = _cb; _st["w"] = _max_px; _st["y"] = x * _row_step
-      if _overflow > 0 and _copy_window(topbottom, _cb, _tg_x, x * _row_step, _st["pos"], _max_px):
-       varinit.dest_scroll_state[_key] = _st
-       _drawn = True
-      else:
-       while len(dest) > 0 and strlen(dest) > max(0, _max_px): dest = dest[:-1]
-     if not _drawn:
-      renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=(clock_color if is_clock_row else dest_color), start_x=multiple_offset + added_space_w)
-     if _show_line:
-      renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
-     if _icon:
-      renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
-     if _pg: renderstring(_pg, 100+x, 0, 0, inv, mini=mini, start_x=_pg_x)
-    if x > varinit.if_tall // 8 - 1: continue
-   if _centre_msgs:
-    draw_centered(_centre_msgs, top_min=_lr[1] + 2, _refresh=False)
+   trainlist = _list_column(c, record, trainlist)
+   for x, all in enumerate(trainlist): _list_row(c, record, x, all, _old_scroll)
+   if c._centre_msgs:
+    draw_centered(c._centre_msgs, top_min=c._lr[1] + 2, _refresh=False)
 
  except Exception as e: print("ERROR ", e)
  refresh()
