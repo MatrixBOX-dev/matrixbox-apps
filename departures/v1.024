@@ -37,5 +37,6 @@
 "system":"1.022",
 "icon":0,
 "emoji":"🚉",
-  "v1.023": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"]
+  "v1.023": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
+  "v1.024": ["Nothing looks different: the time, the destination on the top row and the WiFi screen's lines are now placed by pixel position instead of being pushed into place with invisible padding characters"]
 }
