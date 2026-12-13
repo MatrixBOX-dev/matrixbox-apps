@@ -1,0 +1,53 @@
+# After every change on main: the copy of the apps that boards download (branch "dist"), with the
+# comments taken out of the code. See slim.py. If a file fails slim.py's check, dist is not changed
+# and this job fails (GitHub sends a mail), so boards keep getting the last good copy.
+name: Slim copy for the boards (dist)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dist
+  cancel-in-progress: false
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Slim and check every app
+        run: python src/.github/slim.py src out
+
+      - name: Publish to the dist branch
+        run: |
+          cd src
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          MAIN_SHA=$(git rev-parse --short HEAD)
+          if git fetch --depth 1 origin dist; then
+            git worktree add -B dist ../dist FETCH_HEAD
+          else
+            git worktree add --orphan -b dist ../dist
+          fi
+          cd ../dist
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R ../out/. .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "dist is already up to date"
+            exit 0
+          fi
+          git commit -q -m "Slim copy of main $MAIN_SHA"
+          git push origin dist
