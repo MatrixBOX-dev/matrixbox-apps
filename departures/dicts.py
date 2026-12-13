@@ -362,6 +362,61 @@ settingstoml = {"password": "PASSWORD",
             "color":"COLOR",
             }
 
+# ── Settings that follow one pattern ─────────────────────────────────────────────────────────
+# One line per setting: (what the page sends, kind, kind's data, what has to happen on the board
+# after the change[, the key in settings when it is not the same]).
+#   "flip"   a switch. The page sends its state as on=1 or on=0; a request without it (a page from
+#            before 1.026) flips the setting. "flip_inv": the switch shows the opposite (Countdown
+#            on = clock time off). Data "state": the value itself may be 0 or 1 too.
+#   "int"    a whole number; data (lowest, highest, per station). Outside: nothing changes.
+#   "choice" one of data[0]; anything else sets data[1] (None: nothing changes).
+# After: "redraw" the screen again, "colours" colours and redraw, "ticker" traffic messages and
+# redraw, "msgcolour" message colour and redraw, "listcolours" colours and, in the list, redraw,
+# "listredraw" redraw in the list only, "" nothing.
+COLOURS = ("white", "gray", "orange", "amber")
+SETTINGS = (
+    ("show_msgs", "flip", None, "ticker"),
+    ("sleep", "flip", None, "redraw"),
+    ("show_station", "flip", None, "redraw", "show_my_station"),
+    ("multiple", "flip", None, "redraw"),
+    ("merged_list", "flip", None, "redraw"),
+    ("custom_scroll_show", "flip", None, "redraw"),
+    ("dsa_summer_time", "flip", None, "redraw"),
+    ("vbz_color", "flip", None, "redraw"),
+    ("ubahn_countdown_style", "flip", None, "redraw"),
+    ("platform", "flip", None, "redraw"),
+    ("crowd_icons", "flip", None, "redraw"),
+    ("list_icons", "flip", None, "redraw"),
+    ("clocktime", "flip_inv", None, "redraw"),
+    ("listcolor_time", "flip", None, "redraw"),
+    ("listcolor", "flip", None, "colours"),
+    ("show_line_id", "flip", None, "redraw"),
+    ("show_clock_row", "flip", None, "redraw"),
+    ("dest_scroll", "flip", "state", "redraw"),
+    ("invert", "flip", None, "colours"),
+    ("rt_indicator", "flip", None, "listredraw"),
+    ("maxdest", "int", (None, None, False), "redraw"),
+    ("direction", "int", (None, None, True), "redraw"),
+    ("brightness", "int", (None, None, False), "listcolours"),
+    ("color", "int", (None, None, False), "listcolours"),
+    ("scroll", "int", (None, None, False), ""),
+    ("line_length", "int", (0, 8, False), "redraw"),
+    ("dlr_scroll_delay", "int", (1, 300, False), "redraw"),
+    ("dsa_api_provider", "choice", ((1, 2, 3, 4), None), "redraw"),
+    ("dsa_layout", "choice", ((1, 2), None), "redraw"),
+    ("dest_color", "choice", (COLOURS, "orange"), "colours"),
+    ("icon_color", "choice", (COLOURS, "gray"), "redraw"),
+    ("crowd_color", "choice", (COLOURS, "orange"), "redraw"),
+    ("platform_color", "choice", (COLOURS, "orange"), "redraw"),
+    ("msgs_color", "choice", (COLOURS, "white"), "msgcolour"),
+    ("line_align", "choice", (("left", "right"), "left"), "redraw"),
+    ("time_align", "choice", (("left", "right"), "right"), "redraw"),
+    ("clock_row_align", "choice", (("left", "center", "right"), "center"), "redraw"),
+    ("clock_row_color", "choice", (COLOURS, "white"), "redraw"),
+)
+SETTINGS_BY_KEY = {}
+for _e in SETTINGS: SETTINGS_BY_KEY[_e[0]] = _e
+
 settingstxt = {"password": "none",
             "mystation": "",
             

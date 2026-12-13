@@ -1,7 +1,7 @@
 css = ""
 try: from css import _app_css as css   # this app's own rules; the rest is the system stylesheet
 except: pass
-from dicts import language
+from dicts import language, SETTINGS_BY_KEY, settingstxt
 from web_components import icon
 
 country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","au":"Australia","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","ro":"Romania","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
@@ -58,6 +58,39 @@ def _toggle2(name, val, url, label_left, label_right, caption=""):
             '<input type="checkbox" id="' + name + '" class="seg-toggle-cb" data-u="' + url + '"' + c + '>'
             '<label for="' + name + '" class="seg-toggle"><div>' + label_left + '</div><div>' + label_right + '</div></label>'
             '</div>')
+
+
+# Switches and lists for the settings in dicts.SETTINGS: the address, the choices and the
+# standard value come from the table, so the page and the board cannot disagree on them.
+_COLOUR_LABELS = {"white": "White", "gray": "Gray", "orange": "Orange", "amber": "Amber",
+                  "left": "Left", "center": "Center", "right": "Right"}
+
+def _val(key):
+    import varinit
+    e = SETTINGS_BY_KEY[key]
+    skey = e[4] if len(e) > 4 else key
+    return varinit.settings.get(skey, settingstxt.get(skey, 0))
+
+def _sw(key, label, nb=False, el_id=None):
+    # a switch; "flip_inv" settings show the opposite of what they store
+    v = int(_val(key))
+    if SETTINGS_BY_KEY[key][1] == "flip_inv": v = 1 - v
+    return _chk(el_id or key, v, "/?" + key + "=1", label, nb)
+
+def _sw2(key, label_left, label_right, caption=""):
+    return _toggle2(key, _val(key), "/?" + key + "=1", label_left, label_right, caption)
+
+def _selrow(label, sid, opts, disabled=False, nb=False):
+    return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
+            '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
+            + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
+
+def _choices(key, cur=None):
+    if cur is None: cur = _val(key)
+    return "".join(_opt(o, cur, _COLOUR_LABELS.get(o, str(o))) for o in SETTINGS_BY_KEY[key][2][0])
+
+def _sel(key, label, nb=False, cur=None):
+    return _selrow(label, key, _choices(key, cur), nb=nb)
 
 
 def _rssi(functions):
@@ -415,11 +448,8 @@ def html():
     gc = " checked" if int(stn["green"]) else ""
     bc = " checked" if int(stn["blue"]) else ""
     sl_disp = "" if op_code == "SL" else "display:none;"
-    _mc = s.get("msgs_color", "white")
-    devs_html = (_chk("show_msgs", s["show_msgs"], "/?show_msgs=1", T["t_info"] + "<br><small>Messages about the chosen station, from the traffic operators that publish them. A station without messages shows none.</small>", nb=True)
-                 + '<div class="toggle-row"><label for="msgs_color" class="toggle-label">Message color</label>'
-                 '<select id="msgs_color" class="form-control" style="width:130px" data-p="msgs_color" data-e="change">'
-                 + _opt("white", _mc, "White") + _opt("gray", _mc, "Gray") + _opt("orange", _mc, "Orange") + _opt("amber", _mc, "Amber") + '</select></div>')
+    devs_html = (_sw("show_msgs", T["t_info"] + "<br><small>Messages about the chosen station, from the traffic operators that publish them. A station without messages shows none.</small>", nb=True)
+                 + _sel("msgs_color", "Message color"))
     sl_section = ''.join(['<div id="slsection" style="', sl_disp, '">',
         '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
         '<div class="sep" style="margin-bottom:10px"></div>',
@@ -477,13 +507,13 @@ def html():
     # Multiple stations: side by side (list view, smallest font) or, with "Merged list", all
     # departures as one list sorted by time, which every view and skin can show. The XS is too
     # narrow for columns, so there the stations are always merged and the switch is left out.
-    mult_html = _chk("multiple", s["multiple"], "/?multiple=1", T["multiple"], nb=True)
+    mult_html = _sw("multiple", T["multiple"], nb=True)
     _small = '<small style="display:block;color:#888;margin-top:2px">'
     if if_long <= 64 or varinit.rotated:
         mult_html += _small + 'The departures of all stations are shown as one list, sorted by time.</small>'
     else:
         mult_html += ('<div id="merged_row" style="' + ("" if int(s["multiple"]) else "display:none;") + '">'
-                      + _chk("merged_list", s.get("merged_list", 0), "/?merged_list=1", "Merged list")
+                      + _sw("merged_list", "Merged list")
                       + _small + 'On: one list with the departures of all stations, sorted by time. Works in every mode. '
                       'Off: the stations side by side in the list mode (smallest font)'
                       + ('; in scroll mode station 2 is on rows 3-4.' if _scroll2 else '.') + '</small></div>')
@@ -535,7 +565,7 @@ def html():
         '<tbody id="dlr_settings_rows" style="' + ("" if _dlr_active else "display:none;") + '">'
         '<tr><td><b>DLR message dwell</b></td><td><input type="text" id="dlr_scroll_delay" class="form-control" style="width:80px;display:inline" placeholder="' + str(s.get("dlr_scroll_delay", 15)) + '" data-p="dlr_scroll_delay" data-e="blur">'
         '<br><small>Seconds each departure row shows before disruption/custom messages scroll through.</small></td></tr>'
-        '<tr><td><b>Custom message</b></td><td>' + _chk("custom_scroll_show", s.get("custom_scroll_show", 0), "/?custom_scroll_show=switch", "Show custom scrolling message") + '</td></tr>'
+        '<tr><td><b>Custom message</b></td><td>' + _sw("custom_scroll_show", "Show custom scrolling message") + '</td></tr>'
         '<tr><td><b>Custom message text</b></td><td><input type="text" id="custom_scroll_text" class="form-control" style="width:160px;display:inline" placeholder="' + str(s.get("custom_scroll_text", "")) + '" data-p="custom_scroll_text" data-e="blur" data-enc="1"></td></tr>'
         '</tbody>'
     )
@@ -551,7 +581,7 @@ def html():
     # existing real-per-line-colors mode) goes right.
     vbz_settings_html = (
         '<div id="vbz_settings_rows" style="' + ("" if _vbz_active else "display:none;") + '">'
-        + _toggle2("vbz_color", s.get("vbz_color", 1), "/?vbz_color=switch", "Classic", "Color", "Line colors")
+        + _sw2("vbz_color", "Classic", "Color", "Line colors")
         + '</div>'
     )
 
@@ -560,8 +590,7 @@ def html():
     _ubahn_active = functions.get_skin() == "ubahn"
     ubahn_settings_html = (
         '<div id="ubahn_settings_rows" style="' + ("" if _ubahn_active else "display:none;") + '">'
-        + _toggle2("ubahn_countdown_style", s.get("ubahn_countdown_style", 0), "/?ubahn_countdown_style=switch",
-                   "5'", "in 5 min", "Countdown style:")
+        + _sw2("ubahn_countdown_style", "5'", "in 5 min", "Countdown style:")
         + '</div>'
     )
 
@@ -570,10 +599,7 @@ def html():
     # Germany ("DB-trains (Deutsche Bahn)", "VVO (Dresden)").
     _dsa_active = functions.get_skin() == "dsa"
     operator_picker_disp = ""
-    _dsa_layout_opts = (
-        _opt(1, s.get("dsa_layout", 1), "Layout 1")
-        + _opt(2, s.get("dsa_layout", 1), "Layout 2")
-    )
+    _dsa_layout_opts = "".join(_opt(o, _val("dsa_layout"), "Layout " + str(o)) for o in SETTINGS_BY_KEY["dsa_layout"][2][0])
     dsa_provider_html = (
         # flex-basis:100% (not class="col") so this wraps onto its own full-width
         # line in the parent .form-row, instead of squeezing in as one flex:1
@@ -607,21 +633,21 @@ def html():
 
     # clocktime
     # On: minutes left ("3 min"); off: the clock time ("14:05"). The setting stores the opposite (clocktime).
-    clock_html = _chk("clocktime", 1 - int(s["clocktime"]), "/?clocktime=switch", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>", nb=True)
+    clock_html = _sw("clocktime", "Countdown<br><small>On: minutes left, as \u201c3 min\u201d. Off: the clock time, as \u201c14:05\u201d.</small>", nb=True)
 
     # vehicle icons in the list (train, metro, tram, bus, ferry); boards wider than 64 px only,
     # the XS has no small list font
-    list_icons_html = _chk("list_icons", s.get("list_icons", 0), "/?list_icons=switch", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry after the line ID. Shown in the list display style.</small>", nb=True)
+    list_icons_html = _sw("list_icons", "Vehicle icons<br><small>Shows a small train, metro, tram, bus or ferry after the line ID. Shown in the list display style.</small>", nb=True)
 
     # deviations (SL only)
     # (the option itself is built once, with the SL section above)
 
     # sleep
-    sleep_html = _chk("sleep", s["sleep"], "/?sleep=1", T["turn_off"] + "<br><small>The display switches on again by itself when there are departures to show. The board checks every 5 minutes.</small>")
+    sleep_html = _sw("sleep", T["turn_off"] + "<br><small>The display switches on again by itself when there are departures to show. The board checks every 5 minutes.</small>")
 
     # show station
     _stn_min = max(1, round(varinit.show_station_interval / 60))
-    show_stn_html = _chk("show_my_station", s["show_my_station"], "/?show_station=1", T["show_station"] + "<br><small>Shown for a few seconds about every " + str(_stn_min) + " minutes.</small>")
+    show_stn_html = _sw("show_station", T["show_station"] + "<br><small>Shown for a few seconds about every " + str(_stn_min) + " minutes.</small>", el_id="show_my_station")
 
     # LED tone swatches (128-wide boards also get a white option)
     _color_cur = s.get("color", 1)
@@ -642,52 +668,42 @@ def html():
         '<button type="button" onclick="setFont(\'large\',this)" class="' + ("on" if _fs == "large" else "") + '">large</button>'
         '</span>'
     )
-    show_line_id_chk = _chk("SHOW_LINE_ID", s.get("show_line_id", 1), "/?show_line_id=switch", "Show line ID", nb=True)
-    _cc = s.get("clock_row_color", "white")
+    show_line_id_chk = _sw("show_line_id", "Show line ID", nb=True, el_id="SHOW_LINE_ID")
+    _cc = _val("clock_row_color")
     if _cc == "yellow": _cc = "orange"      # older saved value
-    def _selrow(label, sid, opts, disabled=False, nb=False):
-        return ('<div class="toggle-row' + (" nb" if nb else "") + '"><label for="' + sid + '" class="toggle-label">' + label + '</label>'
-                '<select id="' + sid + '" class="form-control" style="width:130px" data-p="' + sid + '" data-e="change"'
-                + (" disabled" if disabled else "") + '>' + opts + '</select></div>')
     # under Mode; only the list mode uses it, so it is greyed out for every other mode
     font_size_row = _selrow(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
                             disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))))) if (if_long > 64 or varinit.rotated) else ""
-    _ca = s.get("clock_row_align", "center")
     clock_row_html = (
         # not for the TfL skin (no clock) or the U-Bahn skin (always has one)
         '<div id="clock_rows" style="' + ("display:none" if cur_skin in ("tfl_dlr", "ubahn") else "") + '">'
-        + _chk("SHOW_CLOCK_ROW", s.get("show_clock_row", 0), "/?show_clock_row=switch", "Show clock", nb=True)
-        + _selrow("Clock align", "clock_row_align", _opt("left", _ca, "Left") + _opt("center", _ca, "Center") + _opt("right", _ca, "Right"), nb=True)
-        + _selrow("Clock color", "clock_row_color", _opt("white", _cc, "White") + _opt("gray", _cc, "Gray") + _opt("orange", _cc, "Orange") + _opt("amber", _cc, "Amber"))
+        + _sw("show_clock_row", "Show clock", nb=True, el_id="SHOW_CLOCK_ROW")
+        + _sel("clock_row_align", "Clock align", nb=True)
+        + _sel("clock_row_color", "Clock color", cur=_cc)
         + '</div>'
     )
     # dest_scroll
-    dest_scroll_html = (_chk("DEST_SCROLL", s.get("dest_scroll", 1), "/?dest_scroll=switch", "Scroll long destination names", nb=True)
-                        + '<div class="toggle-row"><label for="dest_color" class="toggle-label">Destination name color</label>'
-                        '<select id="dest_color" class="form-control" style="width:130px" data-p="dest_color" data-e="change">'
-                        + _opt("white", s.get("dest_color", "orange"), "White") + _opt("gray", s.get("dest_color", "orange"), "Gray")
-                        + _opt("orange", s.get("dest_color", "orange"), "Orange") + _opt("amber", s.get("dest_color", "orange"), "Amber") + '</select></div>')
+    dest_scroll_html = (_sw("dest_scroll", "Scroll long destination names", nb=True, el_id="DEST_SCROLL")
+                        + _sel("dest_color", "Destination name color"))
 
     # rt_indicator
-    rt_indicator_html = _chk("RT_INDICATOR", s["rt_indicator"], "/?rt_indicator=switch", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>")
+    rt_indicator_html = _sw("rt_indicator", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>", el_id="RT_INDICATOR")
     def _color_opts(cur):
-        return _opt("white", cur, "White") + _opt("gray", cur, "Gray") + _opt("orange", cur, "Orange") + _opt("amber", cur, "Amber")
+        return _choices("dest_color", cur)
     _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
     _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
     listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
     listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
-    _la = s.get("line_align", "left")
-    _ta = s.get("time_align", "right")
-    line_align_html = _selrow("Line ID align", "line_align", _opt("left", _la, "Left") + _opt("right", _la, "Right"), nb=True)
-    time_align_html = _selrow("Time align", "time_align", _opt("left", _ta, "Left") + _opt("right", _ta, "Right"), nb=True)
+    line_align_html = _sel("line_align", "Line ID align", nb=True)
+    time_align_html = _sel("time_align", "Time align", nb=True)
     if list_icons_html:
-        list_icons_html += _selrow("Icon color", "icon_color", _color_opts(s.get("icon_color", "orange")))
+        list_icons_html += _sel("icon_color", "Icon color")
         # crowding icons: three figures before the time, with their own colour
-        list_icons_html += _chk("crowd_icons", s.get("crowd_icons", 0), "/?crowd_icons=switch", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Shows where the traffic operator sends crowding status, in the list display style.</small>", nb=True)
-        list_icons_html += _selrow("Crowding color", "crowd_color", _color_opts(s.get("crowd_color", "orange")))
+        list_icons_html += _sw("crowd_icons", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Shows where the traffic operator sends crowding status, in the list display style.</small>", nb=True)
+        list_icons_html += _sel("crowd_color", "Crowding color")
         # platform: a small sign before the time, with its own colour (Small font list only)
-        list_icons_html += _chk("platform", s.get("platform", 0), "/?platform=switch", "Platform<br><small>Shows the platform or stop position as a small sign before the time. Only for traffic operators that send it (SL, V&auml;sttrafik and, in Germany, VVO, DB trains and gtfs.de). Shown in the list display style with the Small font.</small>", nb=True)
-        list_icons_html += _selrow("Platform color", "platform_color", _color_opts(s.get("platform_color", "orange")))
+        list_icons_html += _sw("platform", "Platform<br><small>Shows the platform or stop position as a small sign before the time. Only for traffic operators that send it (SL, V&auml;sttrafik and, in Germany, VVO, DB trains and gtfs.de). Shown in the list display style with the Small font.</small>", nb=True)
+        list_icons_html += _sel("platform_color", "Platform color")
 
     # button mode: what a short press does. Turn off (0) is the standard.
     button_mode_html = ""
