@@ -201,6 +201,71 @@ Use the system's controls so every app works the same:
 - Every control is at least 34 px high, and the page works on a 360 px wide
   phone.
 
+### settings.json: the app's settings as data
+
+**Every new app has a `settings.json` in its folder.** It describes the
+app's settings, so they can be shown by more than one screen: the board's
+web page and the MatrixBOX phone app (iPhone and Android), which draws its
+own settings screens from it. Existing apps get one when they are next
+changed. (Rule from 2026-12-13. The board and the phone app start reading
+the file in coming releases; write it now so new apps are ready.)
+
+- One file, English only (no translations for now).
+- It describes, it does not store: the values stay where the app keeps them
+  (`"file"`), and the keys are the same keys the app uses there.
+- Settings come in sections, in the order they are shown, like the `.card`
+  blocks of the web page.
+- Labels and hints follow the rules for the web page: short, sentence case,
+  plain words.
+
+```json
+{
+  "file": "stocksettings.txt",
+  "sections": [
+    {
+      "title": "Display",
+      "settings": [
+        {"key": "mode", "type": "choice", "label": "View", "default": "list",
+         "options": [["list", "List"], ["ticker", "Ticker"]]},
+        {"key": "speed", "type": "range", "label": "Scroll speed",
+         "min": 1, "max": 5, "default": 3},
+        {"key": "show_pct", "type": "switch", "label": "Change in %",
+         "hint": "Next to the price", "default": true}
+      ]
+    },
+    {
+      "title": "Data",
+      "settings": [
+        {"key": "symbols", "type": "list", "label": "Tickers", "default": ["AAPL"]},
+        {"key": "api_key", "type": "password", "label": "API key"}
+      ]
+    }
+  ]
+}
+```
+
+| `type` | Shown as | Extra fields |
+|---|---|---|
+| `switch` | on/off switch | `"invert": true` when on means the value 0 |
+| `range` | slider | `min`, `max`, optional `step` |
+| `number` | number field | optional `min`, `max` |
+| `choice` | segmented buttons (up to 4) or a list | `options`: `[value, label]` pairs |
+| `text` | text field | optional `placeholder` |
+| `password` | field with show/hide, sent with a button | |
+| `colour` | colour choice | optional `options` (named colours) |
+| `list` | list of texts to add to and remove from | |
+| `custom` | the app's own control on its web page | `"screen"`: a name, e.g. `"stop-search"` |
+
+- Every setting has `key`, `type` and `label`; `hint` (one line) and
+  `default` are optional.
+- `"show_if": {"key": "mode", "equals": "ticker"}` shows a setting only
+  when another one has that value.
+- Use `custom` only for what the types above cannot do (searching for a
+  stop, a place, drawing). The phone app shows the app's web page for it
+  until it has its own screen.
+- Things that are not settings (buttons like Search, Test, Restore, live
+  data) stay on the web page only.
+
 ### Content
 
 - Language: English, plain words, no jargon. Say what a setting does, not
@@ -244,6 +309,8 @@ Use the system's controls so every app works the same:
       from the system.
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
+- [ ] `settings.json` lists every setting of the web page (new apps, and
+      apps changed since 2026-12-13), and is valid JSON.
 - [ ] Version: one step (0.001) higher than the last one released.
 - [ ] Version file: description, release notes, `"fonts"` and `"system"` if
       it uses shared fonts.
