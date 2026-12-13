@@ -2410,6 +2410,26 @@ def _recent(num, secs=90):
     except Exception: pass
     return False
 
+# Platform signs: one glyph of the small font per platform text on the screen, in the chosen
+# colour (dicts.make_plat_sign). They are made when first needed and thrown away together when
+# the colour changes or there are many of them.
+_plat = {"color": None, "chars": {}}
+PLAT_SIGNS_MAX = 40
+def _plat_char(text, color):
+    _chars = _plat["chars"]
+    if _plat["color"] != color or len(_chars) >= PLAT_SIGNS_MAX:
+        _used = list(_chars.values())
+        for _k in [_k for _k in _GLYPHS if _k[1] in _used]: del _GLYPHS[_k]
+        for _c in _used: dicts.font_small.pop(_c, None)
+        _chars = _plat["chars"] = {}
+        _plat["color"] = color
+    _c = _chars.get(text)
+    if _c is None:
+        _c = chr(0xE200 + len(_chars))       # (0xE0xx: icons, 0xE1xx: the colour marks)
+        dicts.font_small[_c] = dicts.make_plat_sign(text, color)
+        _chars[text] = _c
+    return _c
+
 def list_mode(mini=False, half=False):
     # The rows of a rotated list may use the Small font (see renderstring); nothing else may.
     try: return _list_mode(mini, half)
@@ -2455,6 +2475,10 @@ def _list_mode(mini=False, half=False):
                 varinit.crowd_made = _cc
             except Exception as e:
                 print("Crowding icons not made:", e); _crowd_on = False
+    # Platform signs: before the time (and the crowding icons), only in the Small font list with
+    # one station per row. The column is as wide as the widest sign on the screen (_plat_w).
+    _plat_on = bool(int(varinit.settings.get("platform", 0))) and not (mini or half or large_list or varinit.rotated)
+    _plat_cc = _SEG_CODE.get(varinit.settings.get("platform_color"), 1)
     xs_line_id = varinit.display.width <= 64 and _show_line
     multi_station_line_id = half and varinit.display.width > 64 and _show_line
     # Vehicle icons: in the list in every font (the XS and stations side by side too), not
@@ -2664,15 +2688,34 @@ def _list_mode(mini=False, half=False):
             # The icons stand in one column, right before the widest time on the screen: a time
             # with one digit starts with an empty place, and when every time on the screen has
             # one, the icons move in over it (no wide gap between icon and time).
+            # Platform signs: the widest one on the screen sets the width of their column.
+            _plat_w = 0
+            if _plat_on and isinstance(trainlist, list):
+                try:
+                    for _a in _vis:
+                        if isinstance(_a, list) and len(_a) > 8 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
+                            _p = dicts.plat_text(_a[8])
+                            if _p: _plat_w = max(_plat_w, dicts.plat_width(_p))
+                except Exception as e:
+                    print("Platform signs not made:", e); _plat_w = 0
             _crowd_shift = 0
-            if _crowd[0]:
-                _crowd_shift = -1
+            _plat_r = 0             # the last column of the signs
+            if _crowd[0] or _plat_w:
+                _lead = -1
+                _t_w = 0
                 for _a in _vis:
                     if isinstance(_a, list) and len(_a) > 3 and not (len(_a) > 4 and _a[4] in (CLOCK_ROW_MARK, MSG_ROW_MARK)):
-                        _m = _time_text(_a, False).replace(dicts.CROWD_PAD, "")
+                        _m = _time_text(_a, False)
+                        _t_w = max(_t_w, strlen(_m))
+                        _m = _m.replace(dicts.CROWD_PAD, "")
                         _w = strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))])
-                        if _crowd_shift < 0 or _w < _crowd_shift: _crowd_shift = _w
-                if _crowd_shift < 0: _crowd_shift = 0
+                        if _lead < 0 or _w < _lead: _lead = _w
+                if _lead < 0: _lead = 0
+                if _crowd[0]: _crowd_shift = _lead
+                # The signs end two dark columns before the first lit column of the widest time
+                # on the screen (or of the crowding icons): one column for every row.
+                _plat_r = varinit.if_long - _t_w + _lead - 2
+            _plat_l = _plat_r - _plat_w + 1
 
             # Time align Left: the widest time on the screen sets the column all times start in.
             _time_w = 0
@@ -2743,6 +2786,8 @@ def _list_mode(mini=False, half=False):
                 elif not half:
                     _line_col_w = 0 if (is_clock_row or is_msg_row or not line_len()) else _norm_max_lw + _small_gap
                     _max_px = varinit.if_long - strlen(all[3]) - _line_col_w - 1 - _iw
+                    # Platform signs: the name ends two dark columns before their column.
+                    if _plat_w and not (is_clock_row or is_msg_row): _max_px = _plat_l - _line_col_w - _iw - 2
                     _full_dest_w = strlen(all[2])
                     if not (_dest_scroll and _full_dest_w > max(0, _max_px)):
                         all[2] = abbreviate_dest(all[2], _max_px)
@@ -2799,6 +2844,16 @@ def _list_mode(mini=False, half=False):
                 _cg = ""
                 if _crowd[0] and not (is_clock_row or is_msg_row):
                     _cg = dicts.CROWD_ICONS.get(all[11] if len(all) > 11 else "", dicts.CROWD_NONE)
+                # The platform sign of this row (a row without a platform: an empty place).
+                _pg = ""
+                _pg_x = 0
+                if _plat_w and not (is_clock_row or is_msg_row) and len(all) > 8:
+                    _p = dicts.plat_text(all[8])
+                    if _p:
+                        try:
+                            _pg = _plat_char(_p, _plat_cc)
+                            _pg_x = _plat_r - dicts.plat_width(_p) + 1      # the signs end in the same column
+                        except Exception as e: print("Platform sign:", e); _pg = ""
                 # Destination name: white, grey or orange (the text colour); not for status texts.
                 dest_color = False if is_msg_row else {"white": "brightwhite", "gray": "white", "amber": "amber"}.get(varinit.settings.get("dest_color"), False)
                 clock_color = {"gray": "white", "orange": "yellow", "yellow": "yellow", "amber": "amber"}.get(varinit.settings.get("clock_row_color", "white"), "brightwhite")
@@ -2867,6 +2922,7 @@ def _list_mode(mini=False, half=False):
                     _mins_lit = mins_start_x + strlen(_m[:len(_m) - len(_m.lstrip(" " + BLANK))]) + 1
                     if large_list and _crowd[0]: _mins_lit = mins_start_x + _crowd_shift + 1    # the first figure
                     _clip_r = max(_tg_x + 1, _mins_lit - (3 if large_list else 2))
+                    if _plat_w: _clip_r = max(_tg_x + 1, _plat_l - 2)       # two dark columns before the signs
                     varinit.dest_bmps[x].fill(0)
                     _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
                                  target_bmp=varinit.dest_bmps[x], target_offs=0)
@@ -2884,6 +2940,9 @@ def _list_mode(mini=False, half=False):
                     if _cg:
                         renderstring(_cg, 100+x, 0, 0, inv, mini=mini,
                                      target_bmp=varinit.overlay_bmp, start_x=mins_start_x + _crowd_shift)
+                    if _pg:
+                        renderstring(_pg, 100+x, 0, 0, inv, mini=mini,
+                                     target_bmp=varinit.overlay_bmp, start_x=_pg_x)
                     if _show_line:
                         renderstring(line, 100+x, 0, 0, inv, mini=mini,
                                      sys_msg=lin_color, target_bmp=varinit.overlay_bmp, start_x=_line_x)
@@ -2927,6 +2986,7 @@ def _list_mode(mini=False, half=False):
                         renderstring(line, 100+x, 0, 0, inv, mini=mini, sys_msg=lin_color, start_x=_line_x)
                     if _icon:
                         renderstring(_icon, 100+x, 0, 0, inv, mini=mini, sys_msg=icon_color, start_x=_icon_x)
+                    if _pg: renderstring(_pg, 100+x, 0, 0, inv, mini=mini, start_x=_pg_x)
                 if x > varinit.if_tall // 8 - 1: continue
             if _centre_msgs:
                 draw_centered(_centre_msgs, top_min=_lr[1] + 2, _refresh=False)

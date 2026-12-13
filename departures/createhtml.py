@@ -481,6 +481,16 @@ def _page_get(request):
         varinit.settings["crowd_color"] = v
         functions.switch(_screen=False)
         return (200, {}, "")
+    elif "platform_color" in request.params:
+        v = request.params["platform_color"]
+        if v not in ("white", "gray", "orange", "amber"): v = "orange"
+        varinit.settings["platform_color"] = v
+        functions.switch(_screen=False)
+        return (200, {}, "")
+    elif "platform" in request.params:
+        varinit.settings["platform"] = 1 - int(varinit.settings.get("platform", 0))
+        functions.switch(_screen=False)
+        return (200, {}, "")
     elif "crowd_icons" in request.params:
         varinit.settings["crowd_icons"] = 1 - int(varinit.settings.get("crowd_icons", 0))
         functions.switch(_screen=False)

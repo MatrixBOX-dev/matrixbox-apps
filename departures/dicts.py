@@ -180,6 +180,40 @@ def make_crowd_icons(lit_color, dim_color):
                 g.append("0" + line.replace(".", "0") + "0")     # an empty column on each side
             font[CROWD_ICONS[str(lit)] if lit else CROWD_NONE] = g
         font[CROWD_PAD] = [w + 2] + ["0" * (w + 2)] * rows
+# Platform signs for the list (setting "platform", Small font only): a small lit box before the
+# time with the platform or stop position in dark mini-font letters, one lit pixel round them.
+# 7 pixels high, as high as a capital letter of the small font. The sign of one platform text
+# is a glyph of the small font that holds its colours itself (as the crowding icons do); the
+# list makes it when a platform first shows (functions._plat_char).
+PLAT_MAX = 4                # letters of a platform that fit on a sign
+def plat_text(value):
+    return str(value or "").strip()[:PLAT_MAX].strip()
+def plat_width(text):
+    # mini-font letters (each starts with an empty column) and one more lit column after them
+    w = 1
+    for ch in text.lower():
+        g = font_mini[ch] if ch in font_mini else font_mini["_"]
+        w += g[0] if isinstance(g[1], int) else len(g[1])
+    return w
+def make_plat_sign(text, color):
+    w = plat_width(text)
+    rows = font_small["fontheight"]
+    cells = [[1] * w for _ in range(7)]          # 1: lit, 0: dark (a letter)
+    x = 0
+    for ch in text.lower():
+        g = font_mini[ch] if ch in font_mini else font_mini["_"]
+        num = isinstance(g[1], int)
+        gw = g[0] if num else len(g[1])
+        for r in range(1, 7):                    # the letters start on the second row of the box
+            if r >= len(g): break
+            for c in range(gw):
+                if (((g[r] >> (gw - c)) & 1) if num else (g[r][c] != "0")): cells[r][x + c] = 0
+        x += gw
+    lit = str(color)
+    glyph = [w]
+    for r in range(rows):
+        glyph.append("".join((lit if v else "0") for v in cells[r]) if r < 7 else "0" * w)
+    return glyph
 station_names_dict = {
           'Hässelby strand': 'Hässelby str.', 
           'Skärmarbrink': 'Skärmarbr.',
@@ -330,6 +364,8 @@ settingstxt = {"password": "none",
             "icon_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
             "crowd_icons": 0,   # crowding icons before the time in the list (off as standard)
             "crowd_color": "orange",   # their colour: white, gray, orange or amber (orange as standard)
+            "platform": 0,      # platform sign before the time in the Small font list (off as standard)
+            "platform_color": "orange",   # its colour: white, gray, orange or amber (orange as standard)
 
             "user": "", 
             "data_host": "", 
