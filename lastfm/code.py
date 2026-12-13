@@ -18,8 +18,6 @@ from __main__ import (
 )
 from check_button import check_if_button_pressed
 from load_screen import font_large, pprint, refresh, strlen, window
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 SETTINGS_FILE = "lastfm_settings.json"
 POLL_INTERVAL = 5
@@ -267,7 +265,7 @@ def get_settings(request):
 
 @ampule.route("/", method="GET")
 def index(request):
-    return (200, {}, header("Last.fm", app=True) + (app_header("Last.fm") if app_header else "") + html_body + footer())
+    return (200, {}, header("Last.fm", app=True) + html_body + footer())
 
 
 @ampule.route("/", method="POST")

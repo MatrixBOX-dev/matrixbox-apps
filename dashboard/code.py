@@ -3,8 +3,6 @@ import sys, time, gc, math, random
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 try: import bitmaptools
 except: bitmaptools = None
 # Shared fonts (listed in the version file, installed into /fonts with the app on system 1.020+).
@@ -1028,7 +1026,7 @@ with open("dashboard.html") as f: html_body = f.read()
 
 @ampule.route("/", method="GET")
 def page(request):
-    return (200, {}, header("Dashboard", app=True) + (app_header("Dashboard") if app_header else "") + html_body + footer())
+    return (200, {}, header("Dashboard", app=True) + html_body + footer())
 
 @ampule.route("/exit", method="GET")
 def exit_app(request):

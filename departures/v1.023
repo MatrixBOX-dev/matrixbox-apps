@@ -36,4 +36,6 @@
 "v1.022" : ["New traffic operators to choose: Boston (MBTA), Minneapolis-St Paul (Metro Transit) and Denver (RTD) under United States, Brisbane / South East Queensland (Translink) and Adelaide Metro under the new country Australia, Bucharest under the new country Romania, Renfe Cercan\u00edas under Spain, Krakow buses and Krakow trams under Poland", "Letters the fonts have no glyph for (Romanian \u021b \u0219 \u0103 \u00ee, Spanish \u00f1, \u00e7) are drawn as their plain letter (t, s, a, i, n, c) instead of \"_\"", "Crowding icons: the explanation no longer names one operator; they show where the traffic operator sends crowding status"],
 "system":"1.022",
 "icon":0,
-"emoji":"🚉"}
+"emoji":"🚉",
+  "v1.023": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"]
+}

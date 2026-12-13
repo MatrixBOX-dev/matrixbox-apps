@@ -3,8 +3,6 @@ import sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
-try: from web_components import app_header
-except ImportError: app_header = None   # system before 1.022: no shared header row
 
 microcontroller.cpu.frequency = 160000000
 
@@ -683,7 +681,7 @@ def search_symbols(request):
 
 @ampule.route("/", method="GET")
 def stock_interface(request):
-    return (200, {}, header("Stocks", app=True) + (app_header("Stocks") if app_header else "") + html_body + footer())
+    return (200, {}, header("Stocks", app=True) + html_body + footer())
 
 @ampule.route("/exit", method="GET")
 def exit_interface(request):
