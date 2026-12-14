@@ -1071,7 +1071,10 @@ def _int(v, lo, hi, dflt):
 
 @ampule.route("/", method="POST")
 def post(request):
-    q = request.params
+    return (200, {}, _apply(request.params))
+
+def _apply(q):
+    # One or more changes, as the page sends them: {"mode": "feed", ..} (all values text).
     rebuild = refetch = pal = False
     if "mode" in q and q["mode"] in MODES:
         cfg["mode"] = q["mode"]; rebuild = True
@@ -1108,9 +1111,9 @@ def post(request):
         url = ampule.url_decoder(q["add_url"]).strip()
         name = ampule.url_decoder(q.get("add_name", "")).strip()[:24] or "Feed"
         if url[:7] != "http://" and url[:8] != "https://":
-            return (200, {}, "badurl")
+            return "badurl"
         if len(cfg["custom"]) >= MAX_CUSTOM:
-            return (200, {}, "full")
+            return "full"
         cfg["custom"].append({"name": name, "url": url, "tag": name[:4].upper()})
         pal = refetch = True
     if "del_custom" in q:
@@ -1126,7 +1129,24 @@ def post(request):
     if rebuild: build_mode()
     elif pal: display.refresh()
     save_cfg()
-    return (200, {}, "ok")
+    return "ok"
+
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json: each change goes the same way as one from the page.
+def _app_settings_set(key, value):
+    if key == "sources":
+        for sid in [x for x in cfg["sources"] if x not in value]: _apply({"off": sid})
+        for sid in [x for x in value if x not in cfg["sources"]]: _apply({"on": sid})
+        return None if sorted(cfg["sources"]) == sorted(value) else "Not accepted"
+    if key not in cfg: return "Not a setting of this app"
+    answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
+    if answer != "ok": return answer
+    return None if cfg[key] == value else "Not accepted"
+
+try:
+    import app_settings
+    app_settings.hook = {"get": lambda: cfg, "set": _app_settings_set}
+except ImportError: pass      # a system before 1.031
 
 # -- MAIN LOOP -----------------------------------------------------------------
 # Smooth movement needs every one-pixel step to come at exactly the same interval.
