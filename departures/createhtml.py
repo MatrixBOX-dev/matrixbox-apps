@@ -559,7 +559,79 @@ def huvudsidan(request):
 _BY_STORED = {}
 for _e in dicts.SETTINGS: _BY_STORED[_e[4] if len(_e) > 4 else _e[0]] = _e
 
+# "stations" (a custom setting: the phone app's stop screen) comes as {"1": {..}, "2": {..}}, with
+# only the stops and fields that change. The fields are those of settings.txt: country, operator,
+# siteid with mystation (the name), METRO BUS TRAIN TRAM SHIP, red green blue (SL), offset, direction.
+_STOP_SWITCHES = ("METRO", "BUS", "TRAIN", "TRAM", "SHIP", "red", "green", "blue")
+
+def _stop_slots():
+    # The stops the board can show with "Multiple stations": 3 on the XS (merged list), on the XL
+    # 2 or 3 ("Number of stations" on its page), 2 on the others.
+    if varinit.if_long <= 64 or (varinit.if_long > 128 and int(varinit.settings.get("long", 0)) == 1): return ("1", "2", "3")
+    return ("1", "2")
+
+def _phone_values():
+    # What the phone app sees: the settings, with only the stops this board can show.
+    s = varinit.settings
+    return dict(s, stations={n: s["stations"][n] for n in _stop_slots()})
+
+def _set_stations(value):
+    if not isinstance(value, dict) or not value: return "Send the stops as {\"1\": {..}}"
+    for n, ch in value.items():
+        if n not in _stop_slots(): return "No stop " + str(n) + " on this board"
+        if not isinstance(ch, dict): return "Stop " + n + ": send its fields as {..}"
+        stn = varinit.settings["stations"][n]
+        co = str(ch.get("country", stn["country"])).lower()
+        op = str(ch.get("operator", stn["operator"])).lower()
+        if co not in web.country_and_operators: return "Unknown country " + co
+        if ("country" in ch or "operator" in ch) and op not in [o[0] for o in web.country_and_operators[co]]:
+            return "Unknown traffic operator " + op + " in " + web.country_names.get(co, co)
+        if ("country" in ch or "operator" in ch) and "siteid" not in ch:
+            return "Choose a stop of the new traffic operator too"
+        for k in _STOP_SWITCHES:
+            if k in ch and ch[k] not in (0, 1, True, False): return k + " must be on or off"
+        if "offset" in ch and (not isinstance(ch["offset"], int) or not 0 <= ch["offset"] <= 30): return "offset must be 0 to 30 minutes"
+        if "direction" in ch and ch["direction"] not in (0, 1, 2): return "direction must be 0, 1 or 2"
+        if "siteid" in ch:
+            sid, name = ch.get("siteid"), ch.get("mystation")
+            if not isinstance(sid, str) or not 0 < len(sid) <= 64: return "siteid must be the stop's id"
+            if not isinstance(name, str) or not 0 < len(name) <= 80: return "Send the stop's name as mystation"
+    for n, ch in value.items():
+        stn = varinit.settings["stations"][n]
+        new_stop = False
+        if "country" in ch and ch["country"].lower() != stn["country"]:
+            stn["country"] = ch["country"].lower()
+            varinit.deviations_list = []; functions.ticker_reset()
+            if stn["country"] == "bg": varinit.dicts.load_cyrillic()
+            if stn["country"] == "jp": varinit.dicts.load_japanese()
+            new_stop = True
+        if "operator" in ch: new_stop = new_stop or ch["operator"].lower() != stn["operator"]; stn["operator"] = ch["operator"].lower()
+        if "siteid" in ch:
+            new_stop = new_stop or ch["siteid"] != stn["siteid"]
+            stn["siteid"] = ch["siteid"]
+            stn["mystation"] = ch["mystation"].split(",")[0].split("(")[0].strip()      # as the page does
+        for k in _STOP_SWITCHES:
+            if k in ch: stn[k] = int(bool(ch[k]))
+        if "direction" in ch: stn["direction"] = ch["direction"]
+        if "offset" in ch:
+            stn["offset"] = ch["offset"]
+            if functions.merged_list():       # one list: the same "Hide within" for every stop
+                for _n in varinit.settings["stations"]: varinit.settings["stations"][_n]["offset"] = ch["offset"]
+        if new_stop:
+            functions.screen_message(stn["mystation"], color1=True)
+            functions.reset_scroll(_delay=1)
+        else:
+            varinit.use_cached_data = True
+    functions.switch(_screen=False)
+    return None
+
 def _app_settings_set(key, value):
+    if key == "stations":
+        if functions._saved_text is None: functions._saved_text = functions.settings_text()
+        why = _set_stations(value)
+        if why: return why
+        if not functions.autosave(): return "Could not save"
+        return None
     e = _BY_STORED.get(key)
     if not e: return "Not a setting of this app"
     if functions._saved_text is None: functions._saved_text = functions.settings_text()
@@ -575,7 +647,7 @@ def _app_settings_set(key, value):
 
 try:
     import app_settings
-    app_settings.hook = {"get": lambda: varinit.settings, "set": _app_settings_set}
+    app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
 except ImportError: pass      # a system before 1.031
 
 @ampule.route("/checknet")

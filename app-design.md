@@ -263,6 +263,10 @@ the file in coming releases; write it now so new apps are ready.)
 - Use `custom` only for what the types above cannot do (searching for a
   stop, a place, drawing). The phone app shows the app's web page for it
   until it has its own screen.
+- A `custom` value is sent to the phone as the app keeps it, and changed
+  only while the app runs: the app's hook checks it (see Departures'
+  `stations`). `"data": "file.json"` names a JSON file in the app's folder
+  that the phone gets with it (lists the screen needs, like countries).
 - Things that are not settings (buttons like Search, Test, Restore, live
   data) stay on the web page only.
 

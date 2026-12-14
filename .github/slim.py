@@ -188,6 +188,13 @@ def main(src_dir, out_dir):
                 except Exception as e:
                     failures.append(rel + ": " + type(e).__name__ + ": " + str(e)); continue
                 plan.append((rel, new))
+            elif f.endswith(".json"):
+                # Other data files (such as departures/operators.json): checked, sent without whitespace
+                try:
+                    with open(p, encoding="utf-8") as fh: new = json.dumps(json.loads(fh.read()), separators=(",", ":"), ensure_ascii=False) + "\n"
+                except Exception as e:
+                    failures.append(rel + ": " + type(e).__name__ + ": " + str(e)); continue
+                plan.append((rel, new))
             else:
                 plan.append((rel, None))
     if failures:

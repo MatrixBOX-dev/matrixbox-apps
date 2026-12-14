@@ -7,9 +7,28 @@
     {
      "key": "stations",
      "type": "custom",
-     "screen": "stop-search",
      "label": "Stations",
-     "hint": "Choose stops on the board's own page"
+     "screen": "stop-search",
+     "data": "operators.json",
+     "hint": "Country, traffic operator and stop, and what to show from it"
+    },
+    {
+     "key": "multiple",
+     "type": "switch",
+     "label": "Multiple stations",
+     "default": 0,
+     "hint": "Two stops (three on the XS and XL) instead of one."
+    },
+    {
+     "key": "merged_list",
+     "type": "switch",
+     "label": "Merged list",
+     "default": 0,
+     "show_if": {
+      "key": "multiple",
+      "equals": 1
+     },
+     "hint": "On: one list with the departures of all stops, sorted by time. Off: the stops side by side in the list display style. The XS always shows one list."
     }
    ]
   },

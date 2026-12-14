@@ -1,39 +1,17 @@
+import json
 css = ""
 try: from css import _app_css as css   # this app's own rules; the rest is the system stylesheet
 except: pass
 from dicts import language, SETTINGS_BY_KEY, settingstxt
 from web_components import icon
 
-country_names = {"se":"Sweden","dk":"Denmark","lu":"Luxembourg","no":"Norway","fi":"Finland","cr":"Croatia","bg":"Bulgaria","jp":"Japan","nl":"Netherlands","ch":"Switzerland","fr":"France","lt":"Lithuania","be":"Belgium","uk":"United Kingdom","hu":"Hungary","us":"United States","au":"Australia","cz":"Czechia","it":"Italy","pt":"Portugal","pl":"Poland","ro":"Romania","at":"Austria","es":"Spain","ie":"Ireland","de":"Germany"}
-
-country_and_operators = {
-  "se":[["sweden","Sweden regional"],["sl","SL (Stockholm)"],["vt","VT (Västtrafik)"],["fe","Trafikverkets färjor"],["sj","SJ (Trafikverket)"]],
-  "dk":[["kb","Scheduled"],["dk_rt","Real-time (experimental)"]],
-  "lu":[["all","All of Luxembourg"]],
-  "no":[["no","Entur (entire Norway)"]],
-  "fi":[["all","All of Finland"], ["hsl","HSL"]],
-  "cr":[["za","ZET (Zagreb)"]],
-  "bg":[["so","Sofia"]],
-  "jp":[["tokyo","Tokyo"]],
-  "nl":[["all","Countrywide"], ["ns","Nederlandse Spoorwegen"]],
-  "ch":[["ch","Switzerland"],["sbb","SBB"]],
-  "fr":[["sncf","SNCF"], ["idfm","IDFM (Paris)"], ["ilevia","Ilévia"], ["met","Le MET"]],
-  "lt":[["vil","Vilnius"]],
-  "be":[["sncb","SNCB"], ["stib","STIB"], ["delijn","De Lijn"]],
-  "uk":[["lo","Tfl (London)"],["nr","National Rail"]],
-  "hu":[["bu","Budapest"]],
-  "us":[["nyc_subway","NYC Subway"],["nyc_lirr","Long Island Rail Road"],["nyc_mnr","Metro-North Railroad"],["nyc_bus_bx","MTA Bus - Bronx"],["nyc_bus_b","MTA Bus - Brooklyn"],["nyc_bus_m","MTA Bus - Manhattan"],["nyc_bus_q","MTA Bus - Queens"],["nyc_bus_si","MTA Bus - Staten Island"],["nyc_bus_co","MTA Bus Company"],["boston","Boston (MBTA)"],["minneapolis","Minneapolis-St Paul (Metro Transit)"],["denver","Denver (RTD)"]],
-"au":[["brisbane","Brisbane / South East Queensland (Translink)"],["adelaide","Adelaide Metro"]],
-  "cz":[["pr","Prague (PID)"]],
-  "it":[["ro","Rome"]],
-  "pt":[["carris","Carris"]],
-  "pl":[["wa","Warsaw"],["kr","Krakow"],["kr_bus","Krakow buses"],["kr_tram","Krakow trams"],["wa_tram","Warszawa Tram"],["plk","PLK"]],
-"ro":[["bu","Bucharest"]],
-  "at":[["wl","Vienna"]],
-  "es":[["barcelona","Barcelona (AMB)"],["renfe","Renfe Cercan\u00edas (commuter trains, all of Spain)"]],
-  "ie":[["all","All real-time operators"]],
-  "de":[["local","Germany (gtfs.de)"],["db_trains","DB-trains (Deutsche Bahn)"],["db","DB (all of Germany, trains and buses)"],["be","Berlin (Unofficial API)"],["vbb","VBB/BVG (Berlin-Brandenburg)"],["vrr","VRR (Rhein-Ruhr)"],["kvv","KVV (Karlsruhe)"],["rmv","RMV (Frankfurt)"],["hochbahn","HVV (Hamburg etc.)"],["vrn","VRN (Rhein-Neckar)"],["vbn","VBN (Bremen-Niedersachsen)"],["vvo","VVO (Dresden)"],["bsvg","BSVG (Braunschweig)"],["gvh","ÜSTRA-GVH (Hannover)"],["vag","VAG/VGN (Bayern)"]]
-}
+# Countries and their traffic operators: in operators.json, which the phone app reads too
+# (through the system's app-settings route, as the data of the "stations" setting).
+with open("operators.json") as _f:
+    _ops = json.loads(_f.read())
+country_names = _ops["countries"]
+country_and_operators = _ops["operators"]
+del _ops
 
 # Where users register for their own Rejseplanen API key.
 DK_REGISTER_URL = "https://labs.rejseplan.dk/hc/da"
