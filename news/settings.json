@@ -331,8 +331,10 @@
      "key": "custom",
      "type": "custom",
      "label": "Own feeds",
-     "screen": "page",
-     "hint": "Any RSS or Atom feed, up to 3: added on the board’s own page"
+     "screen": "feeds",
+     "live": true,
+     "max_items": 3,
+     "hint": "Any RSS or Atom feed, up to 3"
     }
    ]
   }

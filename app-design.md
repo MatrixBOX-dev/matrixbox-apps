@@ -270,7 +270,10 @@ the file in coming releases; write it now so new apps are ready.)
   that the phone gets with it (lists the screen needs, like countries).
 - Custom screens the phone app has: `stop-search` (Departures),
   `place-search` (a place's `{city, lat, lon, cc}`; with `"zoom": [min, max]`
-  also `zoom`), and `page` (opens the app's own page).
+  also `zoom`), and `feeds` (a list of `{name, url}`, at most `max_items`;
+  the whole list is sent and the hook adds and removes the differences, see
+  News' `custom`). The phone app does not open an app's own page: a setting
+  without one of these screens is not shown in the phone app.
 - Options only the running app knows (files, effects): the hook's values hold
   `"_options": {"key": [[value, label], ..]}`, and the setting is `live`.
 - A setting the phone shows differently from how the app stores it (a list
