@@ -7,8 +7,32 @@
 </div>
 
 <div class="card">
+<div class="section-title">Clock</div>
+<label>Show</label>
+<div class="seg" id="fn"></div>
+<div id="timerbox" style="display:none;margin-top:14px">
+ <div class="timer-read"><span id="tval">--:--</span> <span class="lbl-note" id="tstate"></span></div>
+ <div class="form-row" style="margin-top:8px"><button class="btn btn-sm" id="tgo" onclick="tact('toggle')">Start</button><button class="btn btn-sm" onclick="tact('reset')">Reset</button></div>
+ <div id="presetrow" style="display:none;margin-top:14px">
+  <label>Countdown from <span class="lbl-note">minutes:seconds, or h:mm:ss</span></label>
+  <div class="form-row"><div class="col"><input type="text" class="form-control" id="preset" autocomplete="off" placeholder="01:00"></div><button class="btn btn-sm" onclick="setPreset()">Set</button></div>
+ </div>
+</div>
+<label style="margin-top:14px">Options</label>
+<label class="opt"><input type="checkbox" id="o_h12"> 12-hour time</label>
+<label class="opt"><input type="checkbox" id="o_seconds"> Show seconds</label>
+<label class="opt"><input type="checkbox" id="o_blink"> Blinking colon</label>
+<label class="opt"><input type="checkbox" id="o_tenths"> Tenths of a second (stopwatch, countdown)</label>
+<label class="opt"><input type="checkbox" id="o_progress"> Countdown bar along the bottom</label>
+<label class="opt"><input type="checkbox" id="o_date"> Date, day and holidays</label>
+<label class="opt"><input type="checkbox" id="o_weather"> Weather</label>
+<label class="opt"><input type="checkbox" id="o_border"> Dial outline (analog faces)</label>
+<label class="opt"><input type="checkbox" id="o_dots"> Hour dots (analog faces)</label>
+</div>
+
+<div class="card">
 <div class="section-title">Look</div>
-<label>Clock</label>
+<label>Face</label>
 <div class="seg" id="face"></div>
 <label style="margin-top:14px">Colours</label>
 <div class="schemes" id="schemes"></div>
@@ -78,6 +102,9 @@ textarea.form-control{height:auto;padding:8px 12px;font:inherit;font-size:.85rem
 .btn{height:38px;padding:0 16px;font-size:.85rem}
 .btn-sm{height:30px;padding:0 12px;font-size:.78rem}
 .sugg div{font-size:.85rem}
+.opt{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:.85rem;color:var(--text);font-weight:500;margin:6px 0}
+.opt input{accent-color:var(--accent)}
+.timer-read #tval{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 
 <script>
@@ -90,7 +117,19 @@ function setOn(prefix,val){document.querySelectorAll("button[id^='"+prefix+"']")
 function segRow(id,vals,key,lab){var el=document.getElementById(id);el.innerHTML=vals.map(function(v){return '<button id="'+id+'_'+v+'">'+(lab?lab(v):v)+'</button>'}).join("");
  vals.forEach(function(v){document.getElementById(id+"_"+v).onclick=function(){p(key+"="+v);setOn(id+"_",v)}})}
 segRow("secs",[0,3,5,8,12],"secs",function(v){return v?v+" s":"Off"});
-segRow("face",["digital","analog"],"face",function(v){return v==="analog"?"Analog":"Digital"});
+segRow("face",["digital","analog","rect"],"face",function(v){return v==="analog"?"Analog":v==="rect"?"Rectangle":"Digital"});
+segRow("fn",["clock","stopwatch","countdown"],"fn",function(v){return v==="stopwatch"?"Stopwatch":v==="countdown"?"Countdown":"Clock"});
+var OPTS=[["h12","h12","o_h12"],["seconds","show_seconds","o_seconds"],["blink","blink","o_blink"],["tenths","tenths","o_tenths"],["progress","progress","o_progress"],["date","show_date","o_date"],["weather","show_weather","o_weather"],["border","show_border","o_border"],["dots","show_dots","o_dots"]];
+OPTS.forEach(function(o){var c=document.getElementById(o[2]);c.onchange=function(){p(o[0]+"="+(c.checked?1:0))}});
+function tact(a){p("action="+a).then(function(){loadSettings()})}
+function setPreset(){var v=document.getElementById("preset").value.trim();p("preset="+encodeURIComponent(v)).then(function(){loadSettings()})}
+function fmtPreset(ms){var s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,z=function(n){return (n<10?"0":"")+n};return h?h+":"+z(m)+":"+z(x):z(m)+":"+z(x)}
+function showTimer(d){document.getElementById("timerbox").style.display=d.clock_fn!=="clock"?"block":"none";document.getElementById("presetrow").style.display=d.clock_fn==="countdown"?"block":"none"}
+// The timer read-out is refreshed while the page is open.
+function tick(){fetch("/settings").then(function(r){return r.json()}).then(function(d){showTimer(d);
+ document.getElementById("tval").textContent=d.timer_text||"";document.getElementById("tstate").textContent=d.timer_state||"";
+ document.getElementById("tgo").textContent=d.timer_state==="Running"?"Pause":"Start"}).catch(function(){})}
+setInterval(tick,2000);
 var br=document.getElementById("bright");br.oninput=function(){document.getElementById("bval").textContent=br.value+" / 10"};br.onchange=function(){p("brightness="+br.value)};
 var SUG=[],sel=-1,tmr=0,cityIn=document.getElementById("city"),sg=document.getElementById("sugg");
 function showSug(){sg.innerHTML=SUG.map(function(r,i){return '<div data-i="'+i+'"'+(i===sel?' class="act"':'')+'>'+esc(r.name)+'<small>'+esc([r.admin1,r.country].filter(Boolean).join(", "))+'</small></div>'}).join("");sg.style.display=SUG.length?"block":"none";
@@ -118,7 +157,10 @@ evBox.onblur=function(){var t=evBox.value;if(t===evSaved)return;
  fetch("/events",{method:"POST",body:t}).then(function(r){if(!r.ok)throw 0;evSaved=t;document.getElementById("evinfo").textContent="Saved."}).catch(fail)};
 evBox.oninput=function(){document.getElementById("evinfo").textContent="Saved when you leave the box."};
 function loadSettings(){fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
- setOn("secs_",d.secs);setOn("face_",d.face);br.value=d.brightness;br.oninput();
+ setOn("secs_",d.secs);setOn("face_",d.face);setOn("fn_",d.clock_fn);br.value=d.brightness;br.oninput();
+ OPTS.forEach(function(o){document.getElementById(o[2]).checked=!!d[o[1]]});
+ if(document.activeElement.id!=="preset")document.getElementById("preset").value=fmtPreset(d.preset_ms);
+ showTimer(d);document.getElementById("tval").textContent=d.timer_text||"";document.getElementById("tstate").textContent=d.timer_state||"";
  document.getElementById("city").value=d.city;evBox.value=evSaved=d.events;
  document.getElementById("ical").value=d.ical||"";icalInfo({n:d.ical_n,err:d.ical_err,at:d.ical_at});
  document.getElementById("holinfo").textContent=d.hol_n?"Public holidays for "+d.cc+" are shown by name on their day: on the calendar page, and on the digital clock in turns with the date (Nager.Date).":(d.hol_err?"Public holidays: "+d.hol_err:"");
