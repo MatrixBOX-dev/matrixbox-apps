@@ -1,0 +1,91 @@
+{
+ "file": "flights_settings.json",
+ "sections": [
+  {
+   "title": "Live map",
+   "settings": [
+    {
+     "key": "map_view",
+     "type": "custom",
+     "label": "Map",
+     "screen": "place-search",
+     "zoom": [
+      2,
+      14
+     ],
+     "live": true,
+     "hint": "The board shows the map around this place, at this zoom"
+    },
+    {
+     "key": "map_grayscale",
+     "type": "switch",
+     "label": "Grayscale basemap",
+     "default": 0
+    },
+    {
+     "key": "map_radius_nm",
+     "type": "number",
+     "label": "Aircraft search radius (nm)",
+     "default": 150,
+     "min": 5,
+     "max": 250
+    },
+    {
+     "key": "refresh",
+     "type": "number",
+     "label": "Aircraft update interval (seconds)",
+     "default": 60,
+     "min": 10,
+     "max": 300,
+     "hint": "How often the aircraft positions are fetched from OpenSky. Between fetches the planes move on screen by estimate."
+    }
+   ]
+  },
+  {
+   "title": "Planes",
+   "settings": [
+    {
+     "key": "plane_size",
+     "type": "choice",
+     "label": "Plane size",
+     "default": "default",
+     "options": [
+      [
+       "default",
+       "Default"
+      ],
+      [
+       "small",
+       "Small"
+      ]
+     ]
+    },
+    {
+     "key": "plane_color",
+     "type": "colour",
+     "label": "Plane colour",
+     "default": "#501400",
+     "hint": "The display is dim, so bright colours look darker on the LED panel than they do here."
+    }
+   ]
+  },
+  {
+   "title": "OpenSky API key (optional)",
+   "settings": [
+    {
+     "key": "opensky_client_id",
+     "type": "text",
+     "label": "Client ID",
+     "max": 200,
+     "hint": "Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on opensky-network.org and enter its client ID and secret to raise it. Leave both blank to stay anonymous."
+    },
+    {
+     "key": "opensky_client_secret",
+     "type": "password",
+     "label": "Client secret",
+     "max": 200
+    }
+   ]
+  }
+ ]
+}
