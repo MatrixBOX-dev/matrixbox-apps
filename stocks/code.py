@@ -699,75 +699,109 @@ def get_quotes(request):
 
 @ampule.route("/", method="POST")
 def stock_post(request):
+    return (200, {}, _apply(request.params))
+
+def _apply(params):
+    # One or more changes, as the page sends them (all values text). Answers "ok" or what went wrong.
     global cfg
-    print("POST:", request.params)
     rebuild = False
-    if "symbols" in request.params:
-        cfg["symbols"] = ampule.url_decoder(request.params["symbols"]).upper()
+    if "symbols" in params:
+        cfg["symbols"] = ampule.url_decoder(params["symbols"]).upper()
         fetch_quotes()
         rebuild = True
-    if "scroll_speed" in request.params:
-        try: cfg["scroll_speed"] = min(5, max(1, int(request.params["scroll_speed"])))
+    if "scroll_speed" in params:
+        try: cfg["scroll_speed"] = min(5, max(1, int(params["scroll_speed"])))
         except: pass
-    if "list_speed" in request.params:
-        try: cfg["list_speed"] = min(5, max(1, int(request.params["list_speed"])))
+    if "list_speed" in params:
+        try: cfg["list_speed"] = min(5, max(1, int(params["list_speed"])))
         except: pass
-    if "border" in request.params:
-        cfg["border"] = 1 if request.params["border"] == "1" else 0
+    if "border" in params:
+        cfg["border"] = 1 if params["border"] == "1" else 0
         rebuild = True
-    if "background" in request.params:
-        cfg["background"] = 1 if request.params["background"] == "1" else 0
+    if "background" in params:
+        cfg["background"] = 1 if params["background"] == "1" else 0
         rebuild = True
-    if "border_color" in request.params:
+    if "border_color" in params:
         # sent without the "#": six hex digits
-        bc = request.params["border_color"].lower()
+        bc = params["border_color"].lower()
         if len(bc) == 6 and all(c in "0123456789abcdef" for c in bc):
             cfg["border_color"] = "#" + bc
             _setup_palette()
-    if "interval" in request.params:
-        try: cfg["interval"] = int(request.params["interval"])
+    if "interval" in params:
+        try: cfg["interval"] = int(params["interval"])
         except: pass
-    if "font" in request.params:
+    if "font" in params:
         global current_font
-        cfg["font"] = request.params["font"]
+        cfg["font"] = params["font"]
         current_font = _font_map.get(cfg["font"], font_small)
         rebuild = True
-    if "mode" in request.params and request.params["mode"] in ("scroll", "list", "graph"):
-        cfg["mode"] = request.params["mode"]
+    if "mode" in params and params["mode"] in ("scroll", "list", "graph"):
+        cfg["mode"] = params["mode"]
         rebuild = True
-    if "graph_range" in request.params and request.params["graph_range"] in ("1d","5d","1mo"):
-        cfg["graph_range"] = request.params["graph_range"]
+    if "graph_range" in params and params["graph_range"] in ("1d","5d","1mo"):
+        cfg["graph_range"] = params["graph_range"]
         if cfg["mode"] == "graph":
             global graph_sym
             graph_sym = ""  # force re-fetch on next build
             rebuild = True
-    if "remove" in request.params:
-        sym = ampule.url_decoder(request.params["remove"]).upper()
+    if "remove" in params:
+        sym = ampule.url_decoder(params["remove"]).upper()
         syms = [x for x in cfg["symbols"].replace(" ", "").split(",") if x and x != sym]
         cfg["symbols"] = ",".join(syms)
         quotes[:] = [q for q in quotes if q[0] != sym]
         rebuild = True
-    if "add" in request.params:
-        sym = ampule.url_decoder(request.params["add"]).strip().upper()
+    if "add" in params:
+        sym = ampule.url_decoder(params["add"]).strip().upper()
         syms = [x for x in cfg["symbols"].replace(" ", "").split(",") if x]
         ok_chars = all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-=^" for c in sym)
         if not sym or not ok_chars or len(sym) > 12:
-            return (200, {}, "invalid")
+            return "invalid"
         if sym in syms:
-            return (200, {}, "exists")
+            return "exists"
         if len(syms) >= MAX_SYMBOLS:
-            return (200, {}, "full")
+            return "full"
         syms.append(sym)
         cfg["symbols"] = ",".join(syms)
         fetch_quotes()
         if sym not in [q[0] for q in quotes]:
             cfg["symbols"] = ",".join([x for x in syms if x != sym])
-            return (200, {}, "notfound")
+            return "notfound"
         rebuild = True
     if rebuild:
         _rebuild_current_mode()
     _save_cfg()   # every change saves itself; nothing is written when nothing changed
-    return (200, {}, "ok")
+    return "ok"
+
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json. "stock_list" is the phone's view of "symbols" (a text with commas).
+_ADD_ERRORS = {"invalid": "Not a ticker symbol", "exists": "Already in the list", "full": "The list is full",
+               "notfound": "No quotes found for this symbol"}
+
+def _symbols():
+    return [x for x in cfg["symbols"].replace(" ", "").split(",") if x]
+
+def _phone_values():
+    return dict(cfg, stock_list=_symbols(), font=cfg.get("font", "small"))
+
+def _app_settings_set(key, value):
+    if key == "stock_list":
+        new = [str(x).strip().upper() for x in value]
+        for sym in [x for x in _symbols() if x not in new]: _apply({"remove": sym})
+        for sym in [x for x in new if x not in _symbols()]:
+            answer = _apply({"add": sym})
+            if answer != "ok": return sym + ": " + _ADD_ERRORS.get(answer, answer)
+        return None
+    if key == "border_color": answer = _apply({key: value[1:]})
+    elif key in ("mode", "graph_range", "font", "scroll_speed", "list_speed", "interval", "border", "background"):
+        answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
+    else: return "Not a setting of this app"
+    if answer != "ok": return answer
+    return None
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
+except ImportError: pass      # a system before 1.031
 
 # Main loop
 splash()
