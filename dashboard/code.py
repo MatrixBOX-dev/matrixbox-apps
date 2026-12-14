@@ -13,12 +13,43 @@ def _font_missing(name):
  _MISSING_FONTS.append(name)
  try: load_settings.notify("Dashboard: the font " + name + " is missing, so a system font stands in. Update the system (v1.020 or later), then reinstall Dashboard.", "error")
  except Exception as e: print("font missing:", name, e)
-try: from font_compact import font_compact
-except ImportError:
+
+
+FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
+def _load_font(name):
+ mod = "font_" + name
+ try:
+  __import__(mod)
+ except Exception:
+  try:
+   import os
+   from __main__ import requests
+   r = requests.get(FONTS_URL + mod + ".py", timeout=20)
+   try:
+    if r.status_code != 200: raise OSError("http " + str(r.status_code))
+    text = r.text
+   finally:
+    r.close()
+   try: os.stat("/fonts")
+   except OSError: os.mkdir("/fonts")
+   with open("/fonts/" + mod + ".py", "w") as f: f.write(text)
+   del text
+   gc.collect()
+   __import__(mod)
+  except Exception as e:
+   print("font", name, "not loaded:", e)
+   return None
+ return getattr(sys.modules[mod], mod)
+
+font_compact = _load_font("compact")
+if font_compact is None:
  font_compact = font_small
  _font_missing("compact")
 
-from font_dashboard_icons8 import font_icons8, ICONS8
+font_icons8 = _load_font("icons8")
+if font_icons8 is None: _font_missing("icons8")
+
+ICONS8 = {'sun': [('', 'y')], 'moon': [('', '#')], 'partly': [('', '#'), ('', 'y')], 'cloud': [('', '#')], 'fog': [('', '#')], 'rain': [('', '#'), ('', 'b')], 'sleet': [('', '#'), ('', 'b')], 'snow': [('', '#')], 'thunder': [('', '#'), ('', 'y')], 'calendar': [('', '#')]}
 try: from supervisor import ticks_ms
 except: ticks_ms = lambda: int(time.monotonic() * 1000) & 0x1FFFFFFF
 
@@ -78,6 +109,20 @@ cfg.pop("ghost", None)
 cfg.pop("font", None)
 cfg.setdefault("secs", 5)
 if cfg["secs"] > 12: cfg["secs"] = 12
+if cfg["face"] not in ("digital", "analog", "rect"): cfg["face"] = "digital"
+
+cfg.setdefault("clock_fn", "clock")
+if cfg["clock_fn"] not in ("clock", "stopwatch", "countdown"): cfg["clock_fn"] = "clock"
+cfg.setdefault("h12", 0)
+cfg.setdefault("show_seconds", 0)
+cfg.setdefault("blink", 1)
+cfg.setdefault("tenths", 1)
+cfg.setdefault("preset_ms", 60000)
+cfg.setdefault("progress", 0)
+cfg.setdefault("show_date", 1)
+cfg.setdefault("show_weather", 1)
+cfg.setdefault("show_border", 1)
+cfg.setdefault("show_dots", 1)
 cfg.setdefault("pages", [1, 1, 1, 1])
 cfg.setdefault("city", "Stockholm")
 cfg.setdefault("lat", 59.3294)
@@ -143,8 +188,8 @@ def font(name):
 
  if name in _FONTS: return _FONTS[name]
  if name == "seg":
-  try: from font_seg24 import font_seg24 as f
-  except ImportError: f = font_large; _font_missing("seg24")
+  f = _load_font("seg24")
+  if f is None: f = font_large; _font_missing("seg24")
  elif name == "compact": f = font_compact
  elif name == "small": f = font_small
  elif name == "mini": f = font_mini
@@ -229,6 +274,7 @@ def text_c(bmp, s, xc, y, c, f):
  return text(bmp, s, xc - (text_w(s, f) - lb) // 2 - lb, y, c, f)
 
 def icon(bmp, name, x, y):
+ if font_icons8 is None: return x
  w = 0
  for ch, layer in ICONS8.get(name, ()):
   g = glyph(font_icons8, ch, LAYER_C.get(layer, C_MAIN))
@@ -500,40 +546,113 @@ def _blank(f, ch):
   _BL[k] = (ink[0], w - 1 - ink[-1]) if ink else (0, 0)
  return _BL[k]
 
+def draw_digits(s, color, blink=True):
+
+ f = font("seg")
+ fh = f["fontheight"]
+ y = max(0, min((DISP_H - fh) // 2, DISP_H - 8 - fh))
+
+ pos, x = [], 0
+ for i in range(len(s)):
+  ch = s[i]
+  if ch == ":" and i: x += GAP - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
+  if i and s[i - 1] == ":": x += GAP - (_blank(f, ":")[1] + _blank(f, ch)[0])
+  pos.append(x)
+  x += f[ch][0]
+
+
+ a = pos[0] + _blank(f, s[0])[0]
+ b = x - _blank(f, s[-1])[1]
+ x0 = (DISP_W - (b - a)) // 2 - a
+ for i in range(len(s)):
+  ch = s[i]
+  g = glyph(f, ch, color)
+  if g is not None and (ch != ":" or blink): _blit(bmp, g, x0 + pos[i], y)
+ return y
+
+def two(n): return ("0" + str(n))[-2:]
+
 def draw_clock(t):
- if cfg["face"] == "analog": return draw_analog(t)
- s = hm(t["h"], t["min"])
- blink = t["s"] % 2 == 0
- if True:
-  f = font("seg")
-  fh = f["fontheight"]
-  y = max(0, min((DISP_H - fh) // 2, DISP_H - 8 - fh))
-
-  pos, x = [], 0
-  for i in range(len(s)):
-   ch = s[i]
-   if ch == ":" and i: x += GAP - (_blank(f, ":")[0] + _blank(f, s[i - 1])[1])
-   if i and s[i - 1] == ":": x += GAP - (_blank(f, ":")[1] + _blank(f, ch)[0])
-   pos.append(x)
-   x += f[ch][0]
-
-
-  a = pos[0] + _blank(f, s[0])[0]
-  b = x - _blank(f, s[-1])[1]
-  x0 = (DISP_W - (b - a)) // 2 - a
-  for i in range(len(s)):
-   ch = s[i]
-   g = glyph(f, ch, C_ACC)
-   if g is not None and (ch != ":" or blink): _blit(bmp, g, x0 + pos[i], y)
+ if cfg["clock_fn"] != "clock": return draw_timer()
+ if cfg["face"] in ("analog", "rect"): return draw_face(t, cfg["face"])
+ h = t["h"]
+ if cfg["h12"]: s = str(h % 12 or 12) + ":" + two(t["min"])
+ else: s = two(h) + ":" + two(t["min"])
+ if cfg["show_seconds"]: s += ":" + two(t["s"])
+ draw_digits(s, C_ACC, (not cfg["blink"]) or t["s"] % 2 == 0)
+ if not (cfg["show_date"] or cfg["show_weather"]): return
  y = DISP_H - 7
  f = tfont()
- h = holiday(t)
- if h and turn(t) and text_w(h, f) <= DISP_W:
-  text_c(bmp, h, DISP_W // 2, y, C_HI, f); return
- if weather["ok"]:
+ hday = holiday(t) if cfg["show_date"] else ""
+ if hday and turn(t) and text_w(hday, f) <= DISP_W:
+  text_c(bmp, hday, DISP_W // 2, y, C_HI, f); return
+ if cfg["show_weather"] and weather["ok"]:
   x = icon(bmp, ICON8_OF[wmo(weather["code"], weather["day"])[1]], 0, y)
   text(bmp, deg(weather["temp"]) + "°", x + 1, y, C_SEC, f)
- text_r(bmp, date_str(t), DISP_W, y, C_MAIN, f)
+ if cfg["show_date"]:
+  d = date_str(t)
+  if cfg["h12"]: d += " " + ("am" if h < 12 else "pm")
+  text_r(bmp, d, DISP_W, y, C_MAIN, f)
+
+
+
+
+SW_STOPPED, SW_RUNNING, SW_PAUSED, SW_FINISHED = 0, 1, 2, 3
+SW_LABELS = ("Ready", "Running", "Paused", "Done")
+sw = {"state": SW_STOPPED, "elapsed": 0, "start": 0.0}
+
+def sw_ms():
+ if sw["state"] == SW_RUNNING: return int((time.monotonic() - sw["start"]) * 1000) + sw["elapsed"]
+ return sw["elapsed"]
+
+def sw_start():
+ if cfg["clock_fn"] == "countdown" and sw["elapsed"] >= int(cfg["preset_ms"]): sw["elapsed"] = 0
+ sw["state"], sw["start"] = SW_RUNNING, time.monotonic()
+
+def sw_pause():
+ if sw["state"] == SW_RUNNING:
+  sw["elapsed"] = sw_ms()
+  sw["state"] = SW_PAUSED
+
+def sw_reset(): sw.update({"state": SW_STOPPED, "elapsed": 0, "start": 0.0})
+
+def sw_toggle():
+ if sw["state"] == SW_RUNNING: sw_pause()
+ elif sw["state"] == SW_FINISHED: sw_reset()
+ else: sw_start()
+
+def sw_check():
+
+ if cfg["clock_fn"] == "countdown" and sw["state"] == SW_RUNNING and sw_ms() >= int(cfg["preset_ms"]):
+  sw["elapsed"], sw["state"] = int(cfg["preset_ms"]), SW_FINISHED
+
+def timer_shown():
+
+ ms = sw_ms()
+ return max(0, int(cfg["preset_ms"]) - ms) if cfg["clock_fn"] == "countdown" else ms
+
+def timer_text(ms):
+ total = ms // 1000
+ hh, mm, ss = total // 3600, (total % 3600) // 60, total % 60
+ if hh: return str(hh) + ":" + two(mm) + ":" + two(ss)
+ if cfg["tenths"]: return two(mm) + ":" + two(ss) + "." + str((ms % 1000) // 100)
+ return two(mm) + ":" + two(ss)
+
+def draw_timer():
+ shown = timer_shown()
+ st = sw["state"]
+ flash = st == SW_FINISHED and int(time.monotonic() * 2) % 2 == 1
+ if cfg["face"] in ("analog", "rect"):
+  total = shown // 1000
+  hands = {"h": total // 3600, "min": (total % 3600) // 60, "s": total % 60}
+  draw_face(hands, cfg["face"], (SW_LABELS[st], ""))
+ else:
+  draw_digits(timer_text(shown), C_HI if flash else C_ACC)
+  text_c(bmp, SW_LABELS[st], DISP_W // 2, DISP_H - 7, C_SEC, tfont())
+ preset = int(cfg["preset_ms"])
+ if cfg["clock_fn"] == "countdown" and cfg["progress"] and preset > 0:
+  rect_fill(0, DISP_H - 1, DISP_W, DISP_H, C_BG)
+  rect_fill(0, DISP_H - 1, DISP_W * shown // preset, DISP_H, C_ACC)
 
 
 
@@ -575,14 +694,28 @@ def circle(cx, cy, r, c):
    y -= 1
   x += 1
 
-def draw_analog(t):
+def draw_face(t, kind, info=None):
+
+
  R = min(DISP_W, DISP_H) // 2 - 2
  wide = DISP_W >= 100
  cx, cy = (DISP_W // 2 if wide else R + 2), DISP_H // 2
- circle(cx, cy, R, C_SEC)
- for i in range(12):
-  a = _angle(i, 12)
-  bmp[int(cx + math.cos(a) * R + 0.5), int(cy + math.sin(a) * R + 0.5)] = C_MAIN
+ if cfg["show_border"]:
+  if kind == "rect":
+   line(cx - R, cy - R, cx + R, cy - R, C_SEC)
+   line(cx - R, cy + R, cx + R, cy + R, C_SEC)
+   line(cx - R, cy - R, cx - R, cy + R, C_SEC)
+   line(cx + R, cy - R, cx + R, cy + R, C_SEC)
+  else:
+   circle(cx, cy, R, C_SEC)
+ if cfg["show_dots"]:
+  for i in range(12):
+   a = _angle(i, 12)
+   ca, sa = math.cos(a), math.sin(a)
+   k = R
+   if kind == "rect":
+    k = min(R / abs(ca) if abs(ca) > 0.001 else 9999, R / abs(sa) if abs(sa) > 0.001 else 9999)
+   bmp[int(cx + ca * k + 0.5), int(cy + sa * k + 0.5)] = C_MAIN
  hand(cx, cy, _angle(t["min"], 60), int(R * 0.8), C_ACC, True)
  hand(cx, cy, _angle(t["h"] % 12 + t["min"] / 60, 12), int(R * 0.5), C_MAIN, True)
  hand(cx, cy, _angle(t["s"], 60), int(R * 0.85), C_HI, False)
@@ -590,12 +723,15 @@ def draw_analog(t):
 
 
  f = tfont()
- day, date = tx()["days"][t["wd"]], str(t["d"]) + " " + tx()["months"][t["m"] - 1]
- dc = C_ACC
- h = holiday(t)
- hc = C_HI if h else C_ACC
- if h and turn(t) and text_w(h, f) <= DISP_W - (cx + R + 5 if wide else cx + R + 2): day, dc = h, C_HI
- temp = deg(weather["temp"]) + "°" if weather["ok"] else ""
+ if info is not None:
+  day, date, dc, hc, temp = info[0], info[1], C_ACC, C_HI, ""
+ else:
+  day, date = (tx()["days"][t["wd"]], str(t["d"]) + " " + tx()["months"][t["m"] - 1]) if cfg["show_date"] else ("", "")
+  dc = C_ACC
+  hday = holiday(t) if cfg["show_date"] else ""
+  hc = C_HI if hday else C_ACC
+  if hday and turn(t) and text_w(hday, f) <= DISP_W - (cx + R + 5 if wide else cx + R + 2): day, dc = hday, C_HI
+  temp = deg(weather["temp"]) + "°" if weather["ok"] and cfg["show_weather"] else ""
  y = (DISP_H - 28) // 2
  if wide:
   need = max(text_w(day, f), text_w(date, f), 9 + text_w(temp, f))
@@ -1002,6 +1138,8 @@ def draw_calendar(t, first):
 def redraw(first=False):
  loc = local_now()
  bmp.fill(C_BG)
+ if PAGES[state["page"]] == "clock" and cfg["clock_fn"] != "clock":
+  draw_timer(); return
  if not loc:
   text(bmp, "Dashboard", 0, 0, C_MAIN, tfont())
   text(bmp, state["msg"] or "...", 0, 10, C_SEC, tfont())
@@ -1039,6 +1177,8 @@ def get_settings(request):
  out = dict(cfg)
  out["schemes"] = [[k, SCHEMES[k][0]] + ["#%06x" % c for c in SCHEMES[k][1:]] for k in SCHEME_ORDER]
  out["page_now"] = state["page"]
+ out["timer_state"] = SW_LABELS[sw["state"]]
+ out["timer_text"] = timer_text(timer_shown())
  out["weather_err"] = weather["err"]
  out["clock_src"] = clock["src"]
  out["clock_off"], out["clock_off_src"] = clock["off"] // 60, clock["off_src"]
@@ -1059,7 +1199,28 @@ def _apply(q):
  pal = refetch = False
  if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
  if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
- if q.get("face") in ("digital", "analog"): cfg["face"] = q["face"]
+ if q.get("face") in ("digital", "analog", "rect"): cfg["face"] = q["face"]
+ if "fn" in q and q["fn"] in ("clock", "stopwatch", "countdown"):
+  cfg["clock_fn"] = q["fn"]; sw_reset()
+ if "action" in q:
+  a = q["action"]
+  if a == "start": sw_start()
+  elif a == "pause": sw_pause()
+  elif a == "toggle": sw_toggle()
+  elif a == "reset": sw_reset()
+ if "preset" in q:
+  raw = q["preset"].replace("%3A", ":").replace("+", " ").strip()
+  try:
+   if ":" in raw:
+    pts = [int(x) for x in raw.split(":")]
+    if len(pts) == 2: cfg["preset_ms"] = (pts[0] * 60 + pts[1]) * 1000
+    elif len(pts) == 3: cfg["preset_ms"] = (pts[0] * 3600 + pts[1] * 60 + pts[2]) * 1000
+   elif raw: cfg["preset_ms"] = int(float(raw) * 1000)
+   cfg["preset_ms"] = max(1000, min(int(cfg["preset_ms"]), 99 * 3600 * 1000))
+  except: pass
+ for key, name in (("h12", "h12"), ("show_seconds", "seconds"), ("blink", "blink"), ("tenths", "tenths"), ("progress", "progress"),
+("show_date", "date"), ("show_weather", "weather"), ("show_border", "border"), ("show_dots", "dots")):
+  if name in q: cfg[key] = _int(q[name], 0, 1, cfg[key])
  if "secs" in q: cfg["secs"] = _int(q["secs"], 0, 12, 5)
  if "pages" in q:
   pg = [1 if c == "1" else 0 for c in q["pages"][:4]]
@@ -1165,6 +1326,7 @@ SCROLL_MS = 45
 SCENE_MS = 50
 last_sec = -1
 last_listen = last_scroll = last_btn = last_scene = ticks_ms()
+last_tmr = 0
 while load_settings.app_running:
  t = ticks_ms()
  if ticks_diff(t, last_listen) >= 120:
@@ -1173,8 +1335,16 @@ while load_settings.app_running:
  if ticks_diff(t, last_btn) >= 30:
   last_btn = t
   b = check_if_button_pressed()
-  if b == 1: next_page()
+  if b == 1:
+
+   if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock":
+    sw_toggle(); redraw(); display.refresh()
+   else: next_page()
   elif b == 2: load_settings.app_running = False; break
+ sw_check()
+ if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock" and sw["state"] in (SW_RUNNING, SW_FINISHED) and ticks_diff(t, last_tmr) >= (100 if cfg["tenths"] else 250):
+  last_tmr = t
+  redraw(); display.refresh()
  if PAGES[state["page"]] == "calendar" and ticks_diff(t, last_scroll) >= SCROLL_MS:
   last_scroll = t
   if local_now() and cal_step(): display.refresh()
