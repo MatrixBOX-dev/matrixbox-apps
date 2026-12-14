@@ -6,5 +6,6 @@
   "v1.001": ["First release: news headlines with the start of each story, from 28 sources in Sweden, Europe and the world, or your own RSS feeds", "Two views: Feed (each story scrolls up and stops for a moment) and Ticker (headlines run sideways)", "Each story has a header with the source and how old it is", "Choose fonts for headlines and for the text under them, up to 3 paragraphs of text, stop time, speed and brightness", "Every setting saves itself when you change it"],
   "v1.003": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
   "v1.004": ["No start-up screen: the board goes straight to the news, and the first headlines show as soon as the first source has loaded while the others load in the background", "With no sources chosen the board says \"Select sources >\" in orange", "2 paragraphs of text under each headline is the new default"],
-  "v1.005": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"]
+  "v1.005": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
+  "v1.006": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app, own feeds too (needs system 1.032)"]
 }

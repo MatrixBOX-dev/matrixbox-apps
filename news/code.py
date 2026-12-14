@@ -1071,7 +1071,10 @@ def _int(v, lo, hi, dflt):
 
 @ampule.route("/", method="POST")
 def post(request):
- q = request.params
+ return (200, {}, _apply(request.params))
+
+def _apply(q):
+
  rebuild = refetch = pal = False
  if "mode" in q and q["mode"] in MODES:
   cfg["mode"] = q["mode"]; rebuild = True
@@ -1108,9 +1111,9 @@ def post(request):
   url = ampule.url_decoder(q["add_url"]).strip()
   name = ampule.url_decoder(q.get("add_name", "")).strip()[:24] or "Feed"
   if url[:7] != "http://" and url[:8] != "https://":
-   return (200, {}, "badurl")
+   return "badurl"
   if len(cfg["custom"]) >= MAX_CUSTOM:
-   return (200, {}, "full")
+   return "full"
   cfg["custom"].append({"name": name, "url": url, "tag": name[:4].upper()})
   pal = refetch = True
  if "del_custom" in q:
@@ -1126,7 +1129,46 @@ def post(request):
  if rebuild: build_mode()
  elif pal: display.refresh()
  save_cfg()
- return (200, {}, "ok")
+ return "ok"
+
+def _enc(t):
+
+ out = ""
+ for b in t.encode():
+  out += chr(b) if 48 <= b <= 57 or 65 <= b <= 90 or 97 <= b <= 122 or b in (45, 46, 95, 126) else "%%%02X" % b
+ return out
+
+
+
+def _app_settings_set(key, value):
+ if key == "sources":
+  for sid in [x for x in cfg["sources"] if x not in value]: _apply({"off": sid})
+  for sid in [x for x in value if x not in cfg["sources"]]: _apply({"on": sid})
+  return None if sorted(cfg["sources"]) == sorted(value) else "Not accepted"
+ if key == "custom":
+
+  if not isinstance(value, list) or not all(isinstance(f, dict) for f in value): return "Not a list of feeds"
+  urls = [str(f.get("url", "")).strip() for f in value]
+  for i in range(len(cfg["custom"]) - 1, -1, -1):
+   if cfg["custom"][i]["url"] not in urls: _apply({"del_custom": str(i)})
+  have = [c["url"] for c in cfg["custom"]]
+  for f, url in zip(value, urls):
+   if url in have: continue
+
+   answer = _apply({"add_url": _enc(url), "add_name": _enc(str(f.get("name", "")))})
+   if answer == "badurl": return "A feed address starts with http:// or https://"
+   if answer == "full": return "At most " + str(MAX_CUSTOM) + " own feeds"
+   have.append(url)
+  return None
+ if key not in cfg: return "Not a setting of this app"
+ answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
+ if answer != "ok": return answer
+ return None if cfg[key] == value else "Not accepted"
+
+try:
+ import app_settings
+ app_settings.hook = {"get": lambda: cfg, "set": _app_settings_set}
+except ImportError: pass
 
 
 
