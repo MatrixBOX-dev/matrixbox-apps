@@ -1600,8 +1600,11 @@ _pending_redraw = False   # set by index(): settings changed, redraw + refetch
 
 @ampule.route("/", method="GET")
 def index(request):
+    return _apply(request.params)
+
+def _apply(p):
+    # The page's changes (values as the page sends them, URL-encoded), or the page itself.
     global _pending_planes, _pending_redraw, _basemap_next_try, _plane_style_dirty
-    p = request.params
     changed = False
     # The page has no Save button: it sends each change as it is made, only
     # the setting that changed (the map position as lat + lon + zoom).
@@ -1712,6 +1715,36 @@ def do_exit(request):
     load_settings.app_running = False
 #    return (200, {}, """<meta http-equiv="refresh" content="0; url=../" />""")
     return (302, {"Location": "/"}, "")
+
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json, each the same way as a change from the page. "map_view" is the
+# phone's view of map_lat, map_lon and map_zoom.
+_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "map_grayscale": "map_grayscale",
+          "plane_size": "plane_size", "plane_color": "plane_color",
+          "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
+
+def _enc(text):
+    # As a browser sends a value: the page's handler decodes free text with ampule.url_decoder.
+    return "".join(c if c.isalpha() and ord(c) < 128 or c.isdigit() or c in "-_." else "".join("%%%02X" % b for b in c.encode()) for c in str(text))
+
+def _phone_values():
+    return dict(settings_pv, map_view={"lat": settings_pv["map_lat"], "lon": settings_pv["map_lon"],
+                                      "zoom": settings_pv["map_zoom"]})
+
+def _app_settings_set(key, value):
+    if key == "map_view":
+        try: q = {"map_lat": str(float(value["lat"])), "map_lon": str(float(value["lon"])), "map_zoom": str(int(value.get("zoom", settings_pv["map_zoom"])))}
+        except Exception: return "Send the map as {lat, lon, zoom}"
+    elif key in _PARAM: q = {_PARAM[key]: _enc(int(value) if isinstance(value, bool) else value)}
+    else: return "Not a setting of this app"
+    answer = _apply(q)
+    if answer[0] != 200 or str(answer[2]).startswith("ERR"): return str(answer[2])
+    return None
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
+except ImportError: pass      # a system before 1.031
 
 # ── Main loop ─────────────────────────────────────────────────────────────────
 def _leaving():

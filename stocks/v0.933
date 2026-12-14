@@ -6,5 +6,6 @@
     "The top of the page has the same row as the other apps: logo, the app's name and an × that leaves the app",
     "A long press on the button now also leaves the app during the start animation and while prices are downloaded"
   ],
-  "v0.932": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"]
+  "v0.932": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
+  "v0.933": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.032)"]
 }

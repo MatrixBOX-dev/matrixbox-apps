@@ -1052,7 +1052,10 @@ def _int(v, lo, hi, d):
 
 @ampule.route("/", method="POST")
 def post(request):
-    q = request.params
+    return (200, {}, json.dumps(_apply(request.params)))
+
+def _apply(q):
+    # One or more changes, as the page sends them (all values text). Answers {"ok": ..} or {"error": ..}.
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
     if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
@@ -1069,13 +1072,13 @@ def post(request):
             cfg["city"] = ampule.url_decoder(q.get("city", "")).strip()[:40] or "?"
             cfg["cc"] = "".join(c for c in q.get("cc", "").upper() if "A" <= c <= "Z")[:2]
             refetch = True
-        except: return (200, {}, json.dumps({"error": "bad place"}))
+        except: return {"error": "bad place"}
     if pal: setup_palette()
     _GL.clear()
     if refetch: fetch_weather()
     save_cfg()
     redraw(True); display.refresh()
-    return (200, {}, json.dumps({"ok": True, "city": cfg["city"]}))
+    return {"ok": True, "city": cfg["city"]}
 
 @ampule.route("/ical", method="POST")
 def post_ical(request):
@@ -1094,6 +1097,55 @@ def post_events(request):
     save_cfg()
     redraw(True); display.refresh()
     return (200, {}, json.dumps({"ok": True}))
+
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json. "show_pages" and "place" are the phone's view of "pages" and of
+# city/lat/lon/cc; the rest are the keys of the settings file.
+PAGE_KEYS = ("clock", "weather", "forecast", "calendar")
+
+def _phone_values():
+    return dict(cfg, show_pages=[PAGE_KEYS[i] for i in range(4) if cfg["pages"][i]],
+                place={"city": cfg["city"], "lat": cfg["lat"], "lon": cfg["lon"], "cc": cfg["cc"]})
+
+def _app_settings_set(key, value):
+    if key == "show_pages":
+        if not value: return "Choose at least one page"
+        _apply({"pages": "".join("1" if k in value else "0" for k in PAGE_KEYS)})
+    elif key == "place":
+        try:
+            lat, lon = float(value["lat"]), float(value["lon"])
+            city = str(value.get("city", "")).strip()[:40] or "?"
+            cc = "".join(c for c in str(value.get("cc", "")).upper() if "A" <= c <= "Z")[:2]
+        except Exception: return "Send the place as {city, lat, lon, cc}"
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180): return "Not a place on Earth"
+        cfg["lat"], cfg["lon"], cfg["city"], cfg["cc"] = round(lat, 4), round(lon, 4), city, cc
+        _GL.clear()
+        fetch_weather()
+        save_cfg()
+        redraw(True); display.refresh()
+    elif key == "ical":
+        u = value.strip()[:600]
+        if u and not (u.startswith("https://") or u.startswith("http://") or u.startswith("webcal://")):
+            return "Not a calendar link (it starts with https://)"
+        cfg["ical"] = u
+        save_cfg()
+        fetch_calendar()
+        redraw(True); display.refresh()
+    elif key == "events":
+        cfg["events"] = value[:1500]
+        save_cfg()
+        redraw(True); display.refresh()
+    elif key in ("scheme", "brightness", "face", "secs"):
+        answer = _apply({key: str(value)})
+        if "error" in answer: return answer["error"]
+        if cfg[key] != value: return "Not accepted"
+    else: return "Not a setting of this app"
+    return None
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
+except ImportError: pass      # a system before 1.031
 
 # -- MAIN LOOP -----------------------------------------------------------------
 setup_palette()
