@@ -14,5 +14,6 @@
     "Twelve colour palettes and a brightness setting; choose which pages show and for how long"
   ],
   "v1.002": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
-  "v1.003": ["Time per page: 3 seconds added, 20 and 30 seconds removed (a board set to one of them now uses 12)"]
+  "v1.003": ["Time per page: 3 seconds added, 20 and 30 seconds removed (a board set to one of them now uses 12)"],
+  "v1.004": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.032)"]
 }
