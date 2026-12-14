@@ -36,6 +36,24 @@
    "title": "Departures",
    "settings": [
     {
+     "key": "skin",
+     "type": "choice",
+     "label": "Display style",
+     "live": true,
+     "default": "list",
+     "options": [
+      [
+       "list",
+       "List"
+      ],
+      [
+       "scroll",
+       "SL Scroll (Stockholm)"
+      ]
+     ],
+     "hint": "The other display styles are chosen on the board’s own page."
+    },
+    {
      "key": "clocktime",
      "type": "switch",
      "label": "Countdown",

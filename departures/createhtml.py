@@ -570,10 +570,33 @@ def _stop_slots():
     if varinit.if_long <= 64 or (varinit.if_long > 128 and int(varinit.settings.get("long", 0)) == 1): return ("1", "2", "3")
     return ("1", "2")
 
+def _style_offered():
+    # As on the page: the display style can be chosen on boards up to 64 pixels high that are
+    # wider than the XS, and not while turned 90 or 270 degrees (then it is always the list).
+    return functions.skins_allowed() and varinit.display.height <= 64 and not varinit.rotated
+
 def _phone_values():
-    # What the phone app sees: the settings, with only the stops this board can show.
+    # What the phone app sees: the settings, with only the stops this board can show, the display
+    # style in use, and which settings do not apply on this board.
     s = varinit.settings
-    return dict(s, stations={n: s["stations"][n] for n in _stop_slots()})
+    return dict(s, stations={n: s["stations"][n] for n in _stop_slots()}, skin=functions.get_skin(),
+                _hidden=[] if _style_offered() else ["skin"])
+
+def _set_style(value):
+    # "skin": the list or the scroll view, the same steps as the page's Display style (the
+    # downloadable styles stay on the page).
+    if not _style_offered(): return "This board has no display style to choose"
+    if value not in ("list", "scroll"): return "Choose list or scroll"
+    if value == functions.get_skin(): return None
+    varinit.on_off_counter = 0
+    functions.nightcheck()
+    functions.refresh()
+    functions.set_skin(value)
+    functions.switch(_screen=False)
+    varinit.on_off_counter = 1
+    functions.nightcheck()
+    functions.refresh()
+    return None if functions.get_skin() == value else "Not accepted"
 
 def _set_stations(value):
     if not isinstance(value, dict) or not value: return "Send the stops as {\"1\": {..}}"
@@ -626,9 +649,9 @@ def _set_stations(value):
     return None
 
 def _app_settings_set(key, value):
-    if key == "stations":
+    if key in ("stations", "skin"):
         if functions._saved_text is None: functions._saved_text = functions.settings_text()
-        why = _set_stations(value)
+        why = _set_stations(value) if key == "stations" else _set_style(value)
         if why: return why
         if not functions.autosave(): return "Could not save"
         return None

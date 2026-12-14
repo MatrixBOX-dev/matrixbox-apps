@@ -267,6 +267,11 @@ the file in coming releases; write it now so new apps are ready.)
   only while the app runs: the app's hook checks it (see Departures'
   `stations`). `"data": "file.json"` names a JSON file in the app's folder
   that the phone gets with it (lists the screen needs, like countries).
+- `"live": true`: the setting is changed only while the app runs, through
+  its hook (for settings where the app has to do more than store a value,
+  like Departures' display style).
+- Settings that do not apply on every board: the hook's values hold
+  `"_hidden": ["key", ..]` for this board, and the phone leaves them out.
 - Things that are not settings (buttons like Search, Test, Restore, live
   data) stay on the web page only.
 
