@@ -250,10 +250,11 @@ the file in coming releases; write it now so new apps are ready.)
 | `range` | slider | `min`, `max`, optional `step` |
 | `number` | number field | optional `min`, `max` |
 | `choice` | segmented buttons (up to 4) or a list | `options`: `[value, label]` pairs |
-| `text` | text field | optional `placeholder` |
-| `password` | field with show/hide, sent with a button | |
-| `colour` | colour choice | optional `options` (named colours) |
-| `list` | list of texts to add to and remove from | |
+| `multi` | several of a list (the value is a list of the chosen values) | `options`: `[value, label]` pairs |
+| `text` | text field | optional `placeholder`, `max` (letters, standard 200, at most 4000), `"multiline": true` |
+| `password` | field with show/hide, sent with a button | optional `max` |
+| `colour` | colour choice | `options` (named colours); without them any colour, stored as `"#rrggbb"` |
+| `list` | list of texts to add to and remove from | optional `max` (letters per item), `max_items` |
 | `custom` | the app's own control on its web page | `"screen"`: a name, e.g. `"stop-search"` |
 
 - Every setting has `key`, `type` and `label`; `hint` (one line) and
@@ -267,6 +268,14 @@ the file in coming releases; write it now so new apps are ready.)
   only while the app runs: the app's hook checks it (see Departures'
   `stations`). `"data": "file.json"` names a JSON file in the app's folder
   that the phone gets with it (lists the screen needs, like countries).
+- Custom screens the phone app has: `stop-search` (Departures),
+  `place-search` (a place's `{city, lat, lon, cc}`; with `"zoom": [min, max]`
+  also `zoom`), and `page` (opens the app's own page).
+- Options only the running app knows (files, effects): the hook's values hold
+  `"_options": {"key": [[value, label], ..]}`, and the setting is `live`.
+- A setting the phone shows differently from how the app stores it (a list
+  kept as a text with commas): give it its own key, `live`, and let the hook
+  translate (see Stocks' `stock_list`).
 - `"live": true`: the setting is changed only while the app runs, through
   its hook (for settings where the app has to do more than store a value,
   like Departures' display style).

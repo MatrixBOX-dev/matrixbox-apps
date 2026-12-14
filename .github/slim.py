@@ -137,7 +137,7 @@ def check(src, new):
     return ""
 
 
-SETTING_TYPES = ("switch", "range", "number", "choice", "text", "password", "colour", "list", "custom")
+SETTING_TYPES = ("switch", "range", "number", "choice", "multi", "text", "password", "colour", "list", "custom")
 
 
 def compact_settings(text):
