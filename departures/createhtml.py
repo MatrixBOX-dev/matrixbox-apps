@@ -579,8 +579,33 @@ def _phone_values():
     # What the phone app sees: the settings, with only the stops this board can show, the display
     # style in use, and which settings do not apply on this board.
     s = varinit.settings
+    hidden = [] if _style_offered() else ["skin"]
+    if not _font_offered(): hidden.append("font_size")
     return dict(s, stations={n: s["stations"][n] for n in _stop_slots()}, skin=functions.get_skin(),
-                _hidden=[] if _style_offered() else ["skin"])
+                font_size=_font_size(), _hidden=hidden)
+
+def _font_size():
+    s = varinit.settings
+    return "mini" if int(s.get("mini", 0)) else ("large" if int(s.get("large_list", 0)) else "small")
+
+def _font_offered():
+    # As on the page: not on the XS, and only where the list is drawn with it (the list display
+    # style, and not stops side by side, which always use the smallest font). Turned 90 or 270
+    # degrees it is always the list.
+    s = varinit.settings
+    if varinit.rotated: return True
+    if varinit.if_long <= 64 or functions.get_skin() != "list": return False
+    return not (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))
+
+def _set_font(value):
+    # "font_size": the list's font, as the page's List font does.
+    if not _font_offered(): return "The list font is not used on this board now"
+    if value not in ("mini", "small", "large"): return "Choose mini, small or large"
+    varinit.settings["mini"] = 1 if value == "mini" else 0
+    varinit.settings["large_list"] = 1 if value == "large" else 0
+    functions.colors()
+    functions.switch(_screen=False)
+    return None
 
 def _set_style(value):
     # "skin": the list or the scroll view, the same steps as the page's Display style (the
@@ -649,9 +674,9 @@ def _set_stations(value):
     return None
 
 def _app_settings_set(key, value):
-    if key in ("stations", "skin"):
+    if key in ("stations", "skin", "font_size"):
         if functions._saved_text is None: functions._saved_text = functions.settings_text()
-        why = _set_stations(value) if key == "stations" else _set_style(value)
+        why = {"stations": _set_stations, "skin": _set_style, "font_size": _set_font}[key](value)
         if why: return why
         if not functions.autosave(): return "Could not save"
         return None

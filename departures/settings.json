@@ -54,6 +54,28 @@
      "hint": "The other display styles are chosen on the board’s own page."
     },
     {
+     "key": "font_size",
+     "type": "choice",
+     "label": "List font",
+     "live": true,
+     "default": "small",
+     "options": [
+      [
+       "mini",
+       "Mini"
+      ],
+      [
+       "small",
+       "Small"
+      ],
+      [
+       "large",
+       "Large"
+      ]
+     ],
+     "hint": "The font of the list display style. Stops side by side always use the smallest."
+    },
+    {
      "key": "clocktime",
      "type": "switch",
      "label": "Countdown",
