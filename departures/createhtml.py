@@ -553,6 +553,151 @@ def huvudsidan_post(request):
 def huvudsidan(request):
  return _saving(_page_get, request)
 
+
+
+
+_BY_STORED = {}
+for _e in dicts.SETTINGS: _BY_STORED[_e[4] if len(_e) > 4 else _e[0]] = _e
+
+
+
+
+_STOP_SWITCHES = ("METRO", "BUS", "TRAIN", "TRAM", "SHIP", "red", "green", "blue")
+
+def _stop_slots():
+
+
+ if varinit.if_long <= 64 or (varinit.if_long > 128 and int(varinit.settings.get("long", 0)) == 1): return ("1", "2", "3")
+ return ("1", "2")
+
+def _style_offered():
+
+
+ return functions.skins_allowed() and varinit.display.height <= 64 and not varinit.rotated
+
+def _phone_values():
+
+
+ s = varinit.settings
+ hidden = [] if _style_offered() else ["skin"]
+ if not _font_offered(): hidden.append("font_size")
+ return dict(s, stations={n: s["stations"][n] for n in _stop_slots()}, skin=functions.get_skin(),
+font_size=_font_size(), _hidden=hidden)
+
+def _font_size():
+ s = varinit.settings
+ return "mini" if int(s.get("mini", 0)) else ("large" if int(s.get("large_list", 0)) else "small")
+
+def _font_offered():
+
+
+
+ s = varinit.settings
+ if varinit.rotated: return True
+ if varinit.if_long <= 64 or functions.get_skin() != "list": return False
+ return not (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))
+
+def _set_font(value):
+
+ if not _font_offered(): return "The list font is not used on this board now"
+ if value not in ("mini", "small", "large"): return "Choose mini, small or large"
+ varinit.settings["mini"] = 1 if value == "mini" else 0
+ varinit.settings["large_list"] = 1 if value == "large" else 0
+ functions.colors()
+ functions.switch(_screen=False)
+ return None
+
+def _set_style(value):
+
+
+ if not _style_offered(): return "This board has no display style to choose"
+ if value not in ("list", "scroll"): return "Choose list or scroll"
+ if value == functions.get_skin(): return None
+ varinit.on_off_counter = 0
+ functions.nightcheck()
+ functions.refresh()
+ functions.set_skin(value)
+ functions.switch(_screen=False)
+ varinit.on_off_counter = 1
+ functions.nightcheck()
+ functions.refresh()
+ return None if functions.get_skin() == value else "Not accepted"
+
+def _set_stations(value):
+ if not isinstance(value, dict) or not value: return "Send the stops as {\"1\": {..}}"
+ for n, ch in value.items():
+  if n not in _stop_slots(): return "No stop " + str(n) + " on this board"
+  if not isinstance(ch, dict): return "Stop " + n + ": send its fields as {..}"
+  stn = varinit.settings["stations"][n]
+  co = str(ch.get("country", stn["country"])).lower()
+  op = str(ch.get("operator", stn["operator"])).lower()
+  if co not in web.country_and_operators: return "Unknown country " + co
+  if ("country" in ch or "operator" in ch) and op not in [o[0] for o in web.country_and_operators[co]]:
+   return "Unknown traffic operator " + op + " in " + web.country_names.get(co, co)
+  if ("country" in ch or "operator" in ch) and "siteid" not in ch:
+   return "Choose a stop of the new traffic operator too"
+  for k in _STOP_SWITCHES:
+   if k in ch and ch[k] not in (0, 1, True, False): return k + " must be on or off"
+  if "offset" in ch and (not isinstance(ch["offset"], int) or not 0 <= ch["offset"] <= 30): return "offset must be 0 to 30 minutes"
+  if "direction" in ch and ch["direction"] not in (0, 1, 2): return "direction must be 0, 1 or 2"
+  if "siteid" in ch:
+   sid, name = ch.get("siteid"), ch.get("mystation")
+   if not isinstance(sid, str) or not 0 < len(sid) <= 64: return "siteid must be the stop's id"
+   if not isinstance(name, str) or not 0 < len(name) <= 80: return "Send the stop's name as mystation"
+ for n, ch in value.items():
+  stn = varinit.settings["stations"][n]
+  new_stop = False
+  if "country" in ch and ch["country"].lower() != stn["country"]:
+   stn["country"] = ch["country"].lower()
+   varinit.deviations_list = []; functions.ticker_reset()
+   if stn["country"] == "bg": varinit.dicts.load_cyrillic()
+   if stn["country"] == "jp": varinit.dicts.load_japanese()
+   new_stop = True
+  if "operator" in ch: new_stop = new_stop or ch["operator"].lower() != stn["operator"]; stn["operator"] = ch["operator"].lower()
+  if "siteid" in ch:
+   new_stop = new_stop or ch["siteid"] != stn["siteid"]
+   stn["siteid"] = ch["siteid"]
+   stn["mystation"] = ch["mystation"].split(",")[0].split("(")[0].strip()
+  for k in _STOP_SWITCHES:
+   if k in ch: stn[k] = int(bool(ch[k]))
+  if "direction" in ch: stn["direction"] = ch["direction"]
+  if "offset" in ch:
+   stn["offset"] = ch["offset"]
+   if functions.merged_list():
+    for _n in varinit.settings["stations"]: varinit.settings["stations"][_n]["offset"] = ch["offset"]
+  if new_stop:
+   functions.screen_message(stn["mystation"], color1=True)
+   functions.reset_scroll(_delay=1)
+  else:
+   varinit.use_cached_data = True
+ functions.switch(_screen=False)
+ return None
+
+def _app_settings_set(key, value):
+ if key in ("stations", "skin", "font_size"):
+  if functions._saved_text is None: functions._saved_text = functions.settings_text()
+  why = {"stations": _set_stations, "skin": _set_style, "font_size": _set_font}[key](value)
+  if why: return why
+  if not functions.autosave(): return "Could not save"
+  return None
+ e = _BY_STORED.get(key)
+ if not e: return "Not a setting of this app"
+ if functions._saved_text is None: functions._saved_text = functions.settings_text()
+ if e[1] in ("flip", "flip_inv"):
+  on = int(bool(value))
+  params = {e[0]: "1", "on": str(1 - on if e[1] == "flip_inv" else on)}
+ else:
+  params = {e[0]: str(value)}
+ _simple_setting(params, varinit.screen_selector)
+ if varinit.settings.get(key) != value: return "Not accepted"
+ if not functions.autosave(): return "Could not save"
+ return None
+
+try:
+ import app_settings
+ app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
+except ImportError: pass
+
 @ampule.route("/checknet")
 def checknet_route(request):
  varinit.checknet = 1

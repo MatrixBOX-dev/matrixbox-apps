@@ -42,5 +42,6 @@
   "v1.025": ["Station names and texts typed on the settings page with letters such as \u0142, \u0219, \u0159 or Cyrillic come through right (they stayed as %-codes before)", "A little smaller on the board: an old character table and two unused functions are gone"],
   "v1.026": ["Switches on the settings page send whether they are on or off, so the board always ends up as the page shows (before, each click flipped the setting, and a lost or doubled click could leave them different)", "A number typed wrongly in a setting is ignored instead of giving an error"],
   "v1.027": ["The settings page takes its switches and colour lists from the same list of settings as the board, so the two cannot disagree", "The settings page no longer fails to open when an older settings file lacks one of five settings"],
-  "v1.028": ["Inside the app: the list display is drawn in smaller steps that are easier to change. The screen looks exactly as before"]
+  "v1.028": ["Inside the app: the list display is drawn in smaller steps that are easier to change. The screen looks exactly as before"],
+  "v1.029": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.031)"]
 }
