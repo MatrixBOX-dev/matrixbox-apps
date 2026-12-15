@@ -1,5 +1,7 @@
 from __main__ import *
-init_display(bit_depth=5)
+
+
+
 ampule.routes.clear()
 
 _sp = []
@@ -12,4 +14,3 @@ import code
 for i in range(16):
  try: palette[i] = _sp[i]
  except: pass
-init_display(bit_depth=4)
