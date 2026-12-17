@@ -194,6 +194,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {COLOR_CARD}
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
@@ -201,9 +202,6 @@ PAGE_TPL = """<!DOCTYPE html>
 <table id="skinlist" class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
-<div class="card">
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
-</div>
 <div class="card"><details>
 <summary>{T_DEVELOPER}</summary>
 <div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
