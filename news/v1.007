@@ -7,5 +7,6 @@
   "v1.003": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
   "v1.004": ["No start-up screen: the board goes straight to the news, and the first headlines show as soon as the first source has loaded while the others load in the background", "With no sources chosen the board says \"Select sources >\" in orange", "2 paragraphs of text under each headline is the new default"],
   "v1.005": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
-  "v1.006": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app, own feeds too (needs system 1.032)"]
+  "v1.006": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app, own feeds too (needs system 1.032)"],
+  "v1.007": ["Works on a turned board (90 or 270 degrees): headlines and text wrap to the narrow screen, the source and age fit in the header, and the ticker fills the tall screen with rows", "A word too long for a row is split with a hyphen"]
 }
