@@ -208,39 +208,69 @@ def webinterface_delete_image(request):
 
 @ampule.route("/gifs/select", method="POST")
 def webinterface_select_image(request):
-    global _index, files
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (200, {}, json.dumps({"ok": False, "error": "Invalid name"}))
+    err = select_image(name)
+    if err:
+        return (200, {}, json.dumps({"ok": False, "error": err}))
+    return warning_resp({"ok": True})
+
+def select_image(name):
+    # Shows images/<name>; returns an error text or None (web page and phone app).
+    global _index, files
     try:
         files = list_images()
         load_img("images/" + name)
         if name in files:
             _index = files.index(name)
-        return warning_resp({"ok": True})
     except Exception as e:
-        return (200, {}, json.dumps({"ok": False, "error": str(e)}))
+        return str(e)
 
 @ampule.route('/', method="POST")
 def webinterface_post(request):
-    global _index, brightness, brightness_changed, reload_pending
+    global _index, reload_pending
     if "next" in request.params:
         _index += 1
         reload_pending = True
         return warning_resp({"ok": True})
 
     if "brightness" in request.params:
-        try:
-            brightness = float(request.params["brightness"])
-            if brightness < 0.0: brightness = 0.0
-            if brightness > 1.0: brightness = 1.0
-            brightness_changed = True
-        except:
-            pass
-        save_settings()
+        set_brightness(request.params["brightness"])
         return warning_resp({"ok": True})
 
     return (200, {}, """<meta http-equiv="refresh" content="0; url=./" />""")
+
+def set_brightness(value):
+    global brightness, brightness_changed
+    try:
+        brightness = min(1.0, max(0.0, float(value)))
+        brightness_changed = True
+    except:
+        pass
+    save_settings()
+
+# The phone app shows and changes the settings through the system (lib/app_settings.py,
+# system 1.031 and later), by the keys in settings.json.
+def _phone_values():
+    names = list_images()
+    return {"brightness": brightness, "selected_gif": selected_gif,
+            "_options": {"selected_gif": [[n, n] for n in names]}}
+
+def _phone_set(key, value):
+    if key == "brightness":
+        set_brightness(value)
+        return settings_error
+    if key == "selected_gif":
+        if value not in list_images():
+            return "No such image"
+        return select_image(value) or settings_error
+    return "Not a setting of this app"
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _phone_set}
+except ImportError: pass      # a system before 1.031
 
 
 def brightness_factor():
