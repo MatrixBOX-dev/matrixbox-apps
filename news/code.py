@@ -53,8 +53,10 @@ def ticks_diff(a, b):
 
 microcontroller.cpu.frequency = 160000000
 
-DISP_W = settings["width"]
-DISP_H = settings["height"]
+# The screen as it is turned: settings width/height are the panels, display.width/height swap
+# for a 90 or 270 degree rotation (the system starts the app again when it turns between the two)
+DISP_W = display.width
+DISP_H = display.height
 CFG_FILE = "newssettings.txt"
 MODES = ("feed", "ticker")
 
@@ -371,6 +373,8 @@ def rect(bmp, x0, y0, x1, y1, c):
         for yy in range(y0, y1):
             for xx in range(x0, x1): bmp[xx, yy] = c
 
+_NO_HY = " -/.,:;!?\"'()[]0123456789"
+
 def wrap_steps(s, f, width, lines):
     """Word-wraps s into lines (no wider than width), a few words per step (a generator).
     Each word is measured once; a line's width is the sum of its words and spaces."""
@@ -386,10 +390,14 @@ def wrap_steps(s, f, width, lines):
             continue
         if cur: lines.append(cur)
         cur, cw = word, ww
-        while cw > width and len(cur) > 1:        # a word longer than the row
+        while cw > width and len(cur) > 1:        # a word longer than the row: cut, with a hyphen
+            hy = text_w("-", f)
             cut = len(cur) - 1
-            while cut > 1 and text_w(cur[:cut], f) > width: cut -= 1
-            lines.append(cur[:cut])
+            while cut > 1 and text_w(cur[:cut], f) + hy > width: cut -= 1
+            if cut > 1 and cur[cut - 1] not in _NO_HY and cur[cut] not in _NO_HY:   # (isalpha() knows no å ä ö on the board)
+                lines.append(cur[:cut] + "-")
+            else:
+                lines.append(cur[:cut])
             cur = cur[cut:]
             cw = text_w(cur, f)
             yield
@@ -853,7 +861,9 @@ def ticker_build(root):
     p, off = line_fonts(int(cfg.get("summary", 0)) > 0)
     TK["p"], TK["off"] = p, off
     top = 0
-    n = max(1, min(3, (DISP_H - top) // p))
+    # up to 3 rows; a turned (tall) screen gets a row for every 16 pixels of height
+    most = 3 if DISP_H <= DISP_W else max(3, DISP_H // 16)
+    n = max(1, min(most, (DISP_H - top) // p))
     space = (DISP_H - top) // n
     TK["lanes"], TK["f"], TK["empty"] = [], f, not headlines
     for i in range(n):
@@ -917,9 +927,12 @@ def _feed_job(job, h, f):
     # the header: a bar the width of the screen in Mini, the source on the left, the age on the
     # right, 2 px from the ends and 1 px above and below the letters
     rect(bmp, 0, 0, DISP_W, HDR_H, C_BAR)
-    for x in _draw_steps(bmp, _src(h[0])[0], 1, 1, C_SRC, font_mini): yield    # (Mini letters start with a blank column)
+    sx = 1
+    for sx in _draw_steps(bmp, _src(h[0])[0], 1, 1, C_SRC, font_mini): yield    # (Mini letters start with a blank column)
+    # the age: "26 min", or "26m" when that does not fit beside the source (a turned, narrow screen)
     age = age_text(h[2])
-    if age:
+    if age and DISP_W - 2 - text_w(age, font_mini) < sx + 3: age = age_text(h[2], True)
+    if age and DISP_W - 2 - text_w(age, font_mini) >= sx + 3:
         for x in _draw_steps(bmp, age, DISP_W - 2 - text_w(age, font_mini), 1, C_SRC, font_mini): yield
     job["st"] = "hl"
     y = HDR_H + 2
