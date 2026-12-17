@@ -268,24 +268,19 @@ def index(request):
     return (200, {}, header("Last.fm", app=True) + html_body + footer())
 
 
-@ampule.route("/", method="POST")
-def update_settings(request):
+def _apply(p: dict) -> str:
+    """Applies changed settings (plain values, colours with or without "#") and
+    saves them: the same for the web page and the phone app."""
     global needs_rebuild
-    p = request.params
 
-    if "username" in p:
-        config["username"] = ampule.url_decoder(p["username"])
-
-    if "api_key" in p:
-        config["api_key"] = ampule.url_decoder(p["api_key"])
+    for key in ("username", "api_key", "align"):
+        if key in p:
+            config[key] = str(p[key]).strip()
 
     for color_type in ["artist", "song", "dash", "shadow"]:
         color = f"{color_type}_color"
         if color in p:
-            config[color] = f"#{p[color]}"
-
-    if "align" in p:
-        config["align"] = p["align"]
+            config[color] = "#" + str(p[color]).lstrip("#")
 
     if "layout" in p:
         config["layout"] = p["layout"]
@@ -304,9 +299,45 @@ def update_settings(request):
 
     # Every change saves itself; nothing is written when nothing changed.
     if not save_config(config):
-        return (500, {}, "Could not save")
+        return "Could not save"
 
-    return (200, {}, "ok")
+    return "ok"
+
+
+@ampule.route("/", method="POST")
+def update_settings(request):
+    p = dict(request.params)
+    for key in ("username", "api_key"):
+        if key in p:
+            p[key] = ampule.url_decoder(p[key])
+
+    answer = _apply(p)
+    return (200 if answer == "ok" else 500, {}, answer)
+
+
+# The phone app shows and changes settings through the system (lib/app_settings.py,
+# system 1.031 and later), by the keys in settings.json, the same way as the page.
+_CHOICES = {"layout": (LAYOUT_SINGLE, LAYOUT_DOUBLE), "align": ("left", "center")}
+
+
+def _phone_values() -> dict:
+    return dict(config, api_key="")  # the key itself never leaves the board
+
+
+def _app_settings_set(key, value):
+    if key not in DEFAULTS:
+        return "Not a setting of this app"
+    if key in _CHOICES and value not in _CHOICES[key]:
+        return "Not one of the choices"
+    answer = _apply({key: value})
+    return None if answer == "ok" else answer
+
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
+except ImportError:
+    pass  # a system before 1.031
 
 
 def poll() -> bool:
