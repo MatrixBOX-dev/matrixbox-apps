@@ -55,6 +55,15 @@ def _sw(key, label, nb=False, el_id=None):
  if SETTINGS_BY_KEY[key][1] == "flip_inv": v = 1 - v
  return _chk(el_id or key, v, "/?" + key + "=1", label, nb)
 
+def _swcol(key, label, el_id=None):
+
+ v = int(_val(key))
+ if SETTINGS_BY_KEY[key][1] == "flip_inv": v = 1 - v
+ name = el_id or key
+ return ('<div class="col"><label for="' + name + '">' + label + '</label>'
+'<label class="switch"><input type="checkbox" id="' + name + '" data-u="/?' + key + '=1"'
++ (" checked" if v else "") + '><span class="slider"></span></label></div>')
+
 def _sw2(key, label_left, label_right, caption=""):
  return _toggle2(key, _val(key), "/?" + key + "=1", label_left, label_right, caption)
 
@@ -69,6 +78,22 @@ def _choices(key, cur=None):
 
 def _sel(key, label, nb=False, cur=None):
  return _selrow(label, key, _choices(key, cur), nb=nb)
+
+def _selcol(label, sid, opts, disabled=False, hidden=False):
+
+
+ return ('<div class="col" id="' + sid + '_col"' + (' style="display:none"' if hidden else '') + '>'
+'<label for="' + sid + '">' + label + '</label>'
+'<select id="' + sid + '" class="form-control" data-p="' + sid + '" data-e="change"'
++ (" disabled" if disabled else "") + '>' + opts + '</select></div>')
+
+def _selc(key, label, cur=None, hidden=False):
+ return _selcol(label, key, _choices(key, cur), hidden=hidden)
+
+def _pair(*cols):
+
+ cols = [c for c in cols if c]
+ return ('<div class="form-row" style="margin-top:12px">' + "".join(cols) + '</div>') if cols else ""
 
 
 def _rssi(functions):
@@ -135,9 +160,7 @@ PAGE_TPL = """<!DOCTYPE html>
 </div>
 <div class="card">
 <div class="section-title">{T_APPEARANCE}</div>
-<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
 {SKIN_SECTION}
-{FONT_SIZE_ROW}
 {VBZ_SETTINGS_SECTION}
 {UBAHN_SETTINGS_SECTION}
 {CLOCK_ROW_HTML}
@@ -157,13 +180,10 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="sep" style="margin-top:14px"></div>
 {LIST_ICONS_CHK}
 {SHOW_LINE_ID_CHK}
-{LINE_ALIGN_ROW}
-{LISTCOLOR_CHK}
 {DEST_SCROLL_CHK}
 {CLOCKTIME_CHK}
 <div class="toggle-row nb"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows. At most 5 characters.</small></span><input type="text" id="mins" maxlength="5" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
-{TIME_ALIGN_ROW}
-{LISTCOLOR_TIME_CHK}
+{ALIGN_ROW}
 {RT_INDICATOR_CHK}
 
 {BUTTON_MODE_CHK}
@@ -171,6 +191,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {DISRUPTIONS}
 {SHOW_STATION_CHK}
 </div>
+{COLOR_CARD}
 <div class="card"><details>
 <summary>{T_ADVANCED}</summary>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
@@ -180,6 +201,9 @@ PAGE_TPL = """<!DOCTYPE html>
 <table id="skinlist" class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
+<div class="card">
+<div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
+</div>
 <div class="card"><details>
 <summary>{T_DEVELOPER}</summary>
 <div class="toggle-row"><span class="toggle-label">Data server<br><small>host or host:port. Type "default" to restore data.t-skylt.se:90.</small></span><input type="text" id="data_server" class="form-control" style="width:160px" placeholder="{DATA_SERVER_VAL}" data-p="data_server" data-e="blur" data-enc="1"></div>
@@ -214,7 +238,7 @@ signupEmail.addEventListener('keydown',function(e){if(e.key==='Enter'){e.prevent
 
 var currentSkin='{CURRENT_SKIN}',SKIN0=currentSkin;
 var mc=document.getElementById('multiple');
-function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
+function updateMultipleControls(){var enabled=!!(mc&&mc.checked);var sb=document.getElementById('screenbtns');if(sb)sb.style.visibility=enabled?'visible':'hidden';var sc=document.getElementById('stationcount');if(sc)sc.style.display=enabled?'':'none';var mr=document.getElementById('merged_row');if(mr)mr.style.display=enabled?'':'none';var ck=document.getElementById('clock_rows');if(ck)ck.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';var ckc=document.getElementById('clock_row_color_col');if(ckc)ckc.style.display=(currentSkin==='tfl_dlr'||currentSkin==='ubahn')?'none':'';}
 if(mc)mc.addEventListener('change',updateMultipleControls);
 // List font: only for the list, and not with stations side by side (they always use the mini font)
 var ml=document.getElementById('merged_list');
@@ -427,7 +451,7 @@ def html():
  bc = " checked" if int(stn["blue"]) else ""
  sl_disp = "" if op_code == "SL" else "display:none;"
  devs_html = (_sw("show_msgs", T["t_info"] + "<br><small>Messages about the chosen station, from the traffic operators that publish them. A station without messages shows none.</small>", nb=True)
-+ _sel("msgs_color", "Message color"))
+)
  sl_section = ''.join(['<div id="slsection" style="', sl_disp, '">',
 '<div id="metrofilter" style="', ("" if int(stn["METRO"]) else "display:none"), '">',
 '<div class="sep" style="margin-bottom:10px"></div>',
@@ -516,7 +540,8 @@ def html():
 
 
 
- skin_html = ""
+ skin_col = ""
+ skin_note = ""
  _rot = bool(varinit.rotated)
  try: _rot_now = int(varinit.display.rotation) % 360
  except Exception: _rot_now = 0
@@ -528,11 +553,11 @@ def html():
 
 
   skin_select_opts = "".join(_opt(_sid, (s.get("skin", cur_skin) if _rot else cur_skin), _label) for _sid, _label in skin_opts)
-  skin_html = ('<div class="toggle-row' + (" nb" if (if_long > 64 or _rot) else "") + '"><label for="skin_select" class="toggle-label">' + T["mode_label"].rstrip(":") + '</label>'
-'<select id="skin_select" class="form-control" style="width:130px;display:inline" data-p="skin" data-e="change"' + (" disabled" if _rot else "") + ' data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
+  skin_col = ('<div class="col"><label for="skin_select">' + T["mode_label"].rstrip(":") + '</label>'
+'<select id="skin_select" class="form-control" data-p="skin" data-e="change"' + (" disabled" if _rot else "") + ' data-dl="' + ",".join(_s for _s in skinloader.PLUGIN_SKINS if skinloader.is_downloaded(_s)) + '">'
 + skin_select_opts + '</select></div>')
   if _rot:
-   skin_html += ('<small style="display:block;color:#888;margin:-4px 0 8px">Rotated 90&deg; or 270&deg;: always the list, '
+   skin_note = ('<small style="display:block;color:#888;margin:-4px 0 8px">Rotated 90&deg; or 270&deg;: always the list, '
 'in the Small or Mini font. The display style comes back at 0&deg; and 180&deg;.</small>')
 
 
@@ -650,19 +675,17 @@ def html():
  _cc = _val("clock_row_color")
  if _cc == "yellow": _cc = "orange"
 
- font_size_row = _selrow(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
+ font_col = _selcol(T["font_mini"], "font_size", _opt("mini", _fs, "Mini") + _opt("small", _fs, "Small") + _opt("large", _fs, "Large"),
 disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 0)) and not int(s.get("merged_list", 0)))))) if (if_long > 64 or varinit.rotated) else ""
  clock_row_html = (
 
 '<div id="clock_rows" style="' + ("display:none" if cur_skin in ("tfl_dlr", "ubahn") else "") + '">'
-+ _sw("show_clock_row", "Show clock", nb=True, el_id="SHOW_CLOCK_ROW")
-+ _sel("clock_row_align", "Clock align", nb=True)
-+ _sel("clock_row_color", "Clock color", cur=_cc)
++ _pair(_swcol("show_clock_row", "Show clock", el_id="SHOW_CLOCK_ROW"), _selc("clock_row_align", "Clock align"))
 + '</div>'
 )
 
- dest_scroll_html = (_sw("dest_scroll", "Scroll long destination names", nb=True, el_id="DEST_SCROLL")
-+ _sel("dest_color", "Destination name color"))
+ dest_scroll_html = _sw("dest_scroll", "Scroll long destination names", nb=True, el_id="DEST_SCROLL")
+ dest_color_col = _selc("dest_color", "Destination name color")
 
 
  rt_indicator_html = _sw("rt_indicator", T["rt_indicator"] + "<br><small>Adds a red dot before the departure time when the time comes from the timetable only, with no live data. Only some traffic operators send this.</small>", el_id="RT_INDICATOR")
@@ -670,18 +693,29 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
   return _choices("dest_color", cur)
  _lc = s.get("line_color") or ("gray" if int(s["listcolor"]) else "orange")
  _tc = s.get("mins_color") or ("gray" if int(s.get("listcolor_time", 0)) else "orange")
- listcolor_html = _selrow("Line color", "line_color", _color_opts(_lc))
- listcolor_time_html = _selrow("Minutes color", "mins_color", _color_opts(_tc), nb=True)
- line_align_html = _sel("line_align", "Line ID align", nb=True)
- time_align_html = _sel("time_align", "Time align", nb=True)
+ listcolor_col = _selcol("Line color", "line_color", _color_opts(_lc))
+ listcolor_time_col = _selcol("Minutes color", "mins_color", _color_opts(_tc))
+ line_align_html = _selc("line_align", "Line ID align")
+ time_align_html = _selc("time_align", "Time align")
  if list_icons_html:
-  list_icons_html += _sel("icon_color", "Icon color")
 
   list_icons_html += _sw("crowd_icons", "Crowding icons<br><small>Shows how full a departure is before its time: one, two or three figures for few, some or many people. Shows where the traffic operator sends crowding status, in the list display style.</small>", nb=True)
-  list_icons_html += _sel("crowd_color", "Crowding color")
 
   list_icons_html += _sw("platform", "Platform<br><small>Shows the platform or stop position as a small sign before the time. Only for traffic operators that send it (SL, V&auml;sttrafik and, in Germany, VVO, DB trains and gtfs.de). Shown in the list display style with the Small font.</small>", nb=True)
-  list_icons_html += _sel("platform_color", "Platform color")
+
+
+
+ msgs_col = _selc("msgs_color", "Message color")
+ clock_col = _selc("clock_row_color", "Clock color", cur=_cc, hidden=(cur_skin in ("tfl_dlr", "ubahn")))
+ icon_col = _selc("icon_color", "Icon color")
+ crowd_col = _selc("crowd_color", "Crowding color")
+ platform_col = _selc("platform_color", "Platform color")
+ color_card = ('<div class="card"><details><summary>' + T["color"] + '</summary>'
++ _pair(listcolor_col, listcolor_time_col)
++ _pair(dest_color_col, clock_col)
++ _pair(icon_col, crowd_col)
++ _pair(platform_col, msgs_col)
++ '</details></div>')
 
 
  button_mode_html = ""
@@ -731,7 +765,7 @@ _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
 "DIRECTION_SECTION": dir_html,
 "SCROLL_SECTION": scroll_html,
 "T_TRAFFIC_TYPES": T["traffic_types"],
-"SKIN_SECTION": skin_html, "CLOCKTIME_CHK": clock_html, "LIST_ICONS_CHK": list_icons_html,
+"SKIN_SECTION": _pair(skin_col, font_col) + skin_note, "CLOCKTIME_CHK": clock_html, "LIST_ICONS_CHK": list_icons_html,
 "DLR_SETTINGS_SECTION": dlr_settings_html,
 "VBZ_SETTINGS_SECTION": vbz_settings_html,
 "UBAHN_SETTINGS_SECTION": ubahn_settings_html,
@@ -744,14 +778,11 @@ _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
 "T_ADVANCED": T["advanced"],
 "T_DEVELOPER": T["developer"],
 "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
-"FONT_SIZE_ROW": font_size_row,
 "SHOW_LINE_ID_CHK": show_line_id_chk,
-"LINE_ALIGN_ROW": line_align_html,
-"TIME_ALIGN_ROW": time_align_html,
+"ALIGN_ROW": _pair(line_align_html, time_align_html),
 "DEST_SCROLL_CHK": dest_scroll_html,
 "RT_INDICATOR_CHK": rt_indicator_html,
-"LISTCOLOR_CHK": listcolor_html,
-"LISTCOLOR_TIME_CHK": listcolor_time_html,
+"COLOR_CARD": color_card,
 "CLOCK_ROW_HTML": clock_row_html,
 "T_LINE_LENGTH": T["line_length"],
 "T_LINE_LENGTH_HELP": "Most line numbers are 1-2 characters, so this often looks the same until a line uses a longer code.",
