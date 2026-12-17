@@ -790,6 +790,25 @@ splash()
 text_display.load()
 text_display.rebuild()
 
+# The MatrixBOX phone app (system 1.032+) reads and changes these settings (see
+# settings.json); a change takes the same path as one from the web page.
+_PHONE_KEYS = ("text", "mode", "font", "scale", "align", "valign", "offset_x",
+               "offset_y", "speed", "reverse", "color", "shadow")
+
+def _phone_values():
+    return dict((key, text_display.state[key]) for key in _PHONE_KEYS)
+
+def _phone_set(key, value):
+    if key not in _PHONE_KEYS:
+        return "Not a setting of this app"
+    text_display.apply({key: value})
+    return text_display.save()
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _phone_set}
+except ImportError: pass      # a system before 1.031
+
 # ---------------------------------------------------------
 #  MAIN LOOP
 # ---------------------------------------------------------
