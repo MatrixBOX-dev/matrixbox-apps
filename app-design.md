@@ -203,12 +203,18 @@ Use the system's controls so every app works the same:
 
 ### settings.json: the app's settings as data
 
-**Every new app has a `settings.json` in its folder.** It describes the
-app's settings, so they can be shown by more than one screen: the board's
-web page and the MatrixBOX phone app (iPhone and Android), which draws its
-own settings screens from it. Existing apps get one when they are next
-changed. (Rule from 2026-12-13. The board and the phone app start reading
-the file in coming releases; write it now so new apps are ready.)
+**Every app has a `settings.json` in its folder**, existing apps too. It
+describes the app's settings, so they can be shown by more than one screen:
+the board's web page and the MatrixBOX phone app (iPhone and Android), which
+draws its own settings screens from it. (Rule from 2026-12-13 for new apps,
+for every app since 2026-12-18. The board and the phone app start reading
+the file in coming releases; write it now so every app is ready.)
+
+- An app without settings has one too, with no sections:
+  `{"sections": []}`. Then the phone app knows there is nothing to set,
+  instead of guessing.
+- When a setting is added, removed or changed on the web page, the same
+  change goes into `settings.json`, in the same version.
 
 - One file, English only (no translations for now).
 - It describes, it does not store: the values stay where the app keeps them
@@ -301,7 +307,9 @@ the file in coming releases; write it now so new apps are ready.)
 
 - `description` in the version file: one sentence that says what the app
   shows ("News headlines from around the world, scrolling on the board like
-  a news feed").
+  a news feed"). Every app has one: the phone app and the Apps page show it
+  under the app's name. Not empty, not a technical name ("Text output tool"),
+  but what the customer sees on the board.
 - Version numbers of official MatrixBOX apps: a new app starts at `1.001`,
   and every update adds the smallest step, `0.001` (1.001, 1.002, ...
   1.009, 1.010). Always three decimals, and never a number lower than one
@@ -330,8 +338,8 @@ the file in coming releases; write it now so new apps are ready.)
       from the system.
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
-- [ ] `settings.json` lists every setting of the web page (new apps, and
-      apps changed since 2026-12-13), and is valid JSON.
+- [ ] `settings.json` lists every setting of the web page (`{"sections": []}`
+      if there are none), and is valid JSON.
 - [ ] Version: one step (0.001) higher than the last one released.
-- [ ] Version file: description, release notes, `"fonts"` and `"system"` if
+- [ ] Version file: a description of what the app shows, release notes, `"fonts"` and `"system"` if
       it uses shared fonts.
