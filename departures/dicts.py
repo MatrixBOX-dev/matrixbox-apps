@@ -598,6 +598,7 @@ language = {
                               "save":"Save",
                               "return":"Return",
                               "advanced":"Advanced",
+                              "color":"Color",
                               "developer":"Developer",
                               "rotation":"Rotate display 90&deg;",
                               "width":"Display width",
