@@ -9,9 +9,7 @@ import os, time, json, functions, ampule, ipaddress, binascii, dicts
 def wd(): pass
 
 
-
-
-BLANK = "\x00" if "\x00" in dicts.font_mini and "\x00" in dicts.font_small and "\x00" in dicts.font_large else "("
+BLANK = "\x00"
 
 deviations_list = []
 deviations_timer = time.monotonic()
