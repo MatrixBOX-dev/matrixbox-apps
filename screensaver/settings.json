@@ -1,0 +1,273 @@
+{
+ "file": "sv_settings.json",
+ "sections": [
+  {
+   "title": "Effect",
+   "settings": [
+    {
+     "key": "effect",
+     "type": "choice",
+     "label": "Effect",
+     "default": "starcloud",
+     "options": [
+      [
+       "aquarium",
+       "Aquarium"
+      ],
+      [
+       "fireworks",
+       "Fireworks"
+      ],
+      [
+       "rain",
+       "Rain"
+      ],
+      [
+       "space",
+       "Space"
+      ],
+      [
+       "starcloud",
+       "Starcloud"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fish",
+   "settings": [
+    {
+     "key": "max_fish",
+     "type": "range",
+     "label": "Number of fish",
+     "min": 0,
+     "max": 10,
+     "default": 5,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    },
+    {
+     "key": "fish_list",
+     "type": "multi",
+     "label": "Kinds of fish",
+     "default": [
+      "clown",
+      "tang",
+      "blue",
+      "pink"
+     ],
+     "options": [
+      [
+       "clown",
+       "Clownfish"
+      ],
+      [
+       "tang",
+       "Yellow tang"
+      ],
+      [
+       "blue",
+       "Blue fish"
+      ],
+      [
+       "pink",
+       "Pink fish"
+      ]
+     ],
+     "hint": "At least one",
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    },
+    {
+     "key": "fish_rate",
+     "type": "choice",
+     "label": "New fish",
+     "default": 2,
+     "options": [
+      [
+       1,
+       "Slow"
+      ],
+      [
+       2,
+       "Medium"
+      ],
+      [
+       3,
+       "Fast"
+      ]
+     ],
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Bubbles",
+   "settings": [
+    {
+     "key": "bubbles",
+     "type": "switch",
+     "label": "Bubbles",
+     "default": true,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    },
+    {
+     "key": "max_bubbles",
+     "type": "range",
+     "label": "Most bubbles at once",
+     "min": 0,
+     "max": 12,
+     "default": 6,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    },
+    {
+     "key": "bubble_rate",
+     "type": "choice",
+     "label": "New bubbles",
+     "default": 2,
+     "options": [
+      [
+       1,
+       "Slow"
+      ],
+      [
+       2,
+       "Medium"
+      ],
+      [
+       3,
+       "Fast"
+      ]
+     ],
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Lighting",
+   "settings": [
+    {
+     "key": "caustics",
+     "type": "switch",
+     "label": "Light on the water",
+     "hint": "Moving light patterns",
+     "default": true,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "aquarium"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Fireworks",
+   "settings": [
+    {
+     "key": "particles",
+     "type": "range",
+     "label": "Sparks per firework",
+     "min": 20,
+     "max": 150,
+     "default": 75,
+     "step": 5,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    },
+    {
+     "key": "max_active",
+     "type": "range",
+     "label": "Fireworks at once",
+     "min": 1,
+     "max": 8,
+     "default": 3,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    },
+    {
+     "key": "gravity",
+     "type": "range",
+     "label": "Gravity",
+     "min": 0,
+     "max": 30,
+     "default": 10,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    },
+    {
+     "key": "speed",
+     "type": "range",
+     "label": "Speed",
+     "min": 5,
+     "max": 50,
+     "default": 20,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    },
+    {
+     "key": "lifetime",
+     "type": "range",
+     "label": "How long sparks glow",
+     "min": 10,
+     "max": 80,
+     "default": 30,
+     "step": 5,
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    },
+    {
+     "key": "delay",
+     "type": "range",
+     "label": "Time between fireworks",
+     "min": 1,
+     "max": 30,
+     "default": 10,
+     "hint": "In tenths of a second",
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fireworks"
+     }
+    }
+   ]
+  }
+ ]
+}
