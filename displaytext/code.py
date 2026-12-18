@@ -24,8 +24,10 @@ tile_groupgroup = load_screen.tile_groupgroup
 microcontroller.cpu.frequency = 240000000
 exit = False
 
-DISPLAY_WIDTH = settings["width"]
-DISPLAY_HEIGHT = settings["height"]
+# the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
+DISPLAY_WIDTH = load_screen.display.width
+DISPLAY_HEIGHT = load_screen.display.height
+TALL = DISPLAY_HEIGHT > DISPLAY_WIDTH      # a board turned 90 or 270 degrees
 
 # Writing to a file that already ships with the app (not a new file created
 # at runtime) is deliberate, not cosmetic: on
@@ -42,6 +44,7 @@ DISPLAY_HEIGHT = settings["height"]
 SETTINGS_FILE = "displaytext.txt"
 
 FONTS = {"mini": font_mini, "small": font_small, "large": font_large}
+_NO_HYPHEN = " -/.,:;!?\"'()[]0123456789"   # no hyphen beside these when a word is cut
 MODES = ("s", "h", "v")  # static, horizontal scroll, vertical scroll
 ALIGNS = ("left", "center", "right")
 VALIGNS = ("top", "middle", "bottom")
@@ -206,12 +209,14 @@ class TextLayout:
 
     @staticmethod
     def wrap(line, font, max_width, shadow):
-        """Splits one line into (start, end) slices no wider than max_width, at spaces
-        where it can. Slices rather than strings, so per-character colors follow along."""
+        """Splits one line into (start, end, hyphen) slices no wider than max_width, at spaces
+        where it can. Slices rather than strings, so per-character colors follow along.
+        A word too long for a line is cut, with a hyphen (hyphen True) when the cut is
+        between two letters."""
         extra = 1 if shadow else 0
 
-        def fits(start, end):
-            return TextLayout.text_width(line[start:end], font) + extra <= max_width
+        def fits(start, end, add=""):
+            return TextLayout.text_width(line[start:end] + add, font) + extra <= max_width
 
         slices = []
         start = end = 0
@@ -225,20 +230,26 @@ class TextLayout:
                 continue
 
             if start != end:
-                slices.append((start, end))
+                slices.append((start, end, False))
 
             start, end = word_start, word_end
             while end - start > 1 and not fits(start, end):
                 cut = end - 1
-                while cut > start + 1 and not fits(start, cut):
+                while cut > start + 1 and not fits(start, cut, "-"):
                     cut -= 1
 
-                slices.append((start, cut))
+                hyphen = cut > start + 1 and line[cut - 1] not in _NO_HYPHEN and line[cut] not in _NO_HYPHEN
+                if not hyphen:
+                    cut = end - 1
+                    while cut > start + 1 and not fits(start, cut):
+                        cut -= 1
+
+                slices.append((start, cut, hyphen))
                 start = cut
 
             word_start = word_end + 1
 
-        slices.append((start, end))
+        slices.append((start, end, False))
 
         return slices
 
@@ -541,11 +552,16 @@ class TextDisplay:
             wrapped = []
             for line_start, line_end in lines:
                 slices = TextLayout.wrap(text[line_start:line_end], font, DISPLAY_WIDTH // scale, shadow)
-                for start, end in slices:
-                    wrapped.append((text[line_start + start:line_start + end], colors[line_start + start:line_start + end]))
+                for start, end, hyphen in slices:
+                    part = text[line_start + start:line_start + end]
+                    part_colors = colors[line_start + start:line_start + end]
+                    if hyphen:   # the hyphen takes the color of the letter before it
+                        part, part_colors = part + "-", part_colors + part_colors[-1:]
+                    wrapped.append((part, part_colors))
 
-            # Scrolling up or down shows one line per screen, like a ticker.
-            pitch = line_height if state["mode"] == "s" else max(DISPLAY_HEIGHT // scale, line_height)
+            # Scrolling up or down shows one line per screen, like a ticker; on a turned
+            # (tall, narrow) board the wrapped lines follow each other instead.
+            pitch = line_height if state["mode"] == "s" or TALL else max(DISPLAY_HEIGHT // scale, line_height)
             placed = TextLayout.place_block(wrapped, font, shadow, state["align"], pitch)
 
         box = TextLayout.bounds(placed, font, shadow) or (0, 0, 1, 1)
