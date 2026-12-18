@@ -25,6 +25,8 @@ def _save_sv():
 
 # Global switch flag (True = switch effect, False = exit app)
 _sv_switch = False
+# The app's name as the system set it (the phone app checks it to see that this app runs)
+_sv_app = load_settings.app_running or True
 
 _SELECT_STYLE = ("width:100%;background:var(--surface2);border:1.5px solid var(--border);"
                  "border-radius:var(--r);padding:10px 12px;color:var(--text);"
@@ -71,10 +73,57 @@ def sv_exit(request):
 # import so a previous effect's stale routes can't shadow the live handlers.
 _base_routes = ampule.routes[:]
 
+# The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
+# by the keys in settings.json, through the same handlers as this page. An effect's own settings
+# change only while it runs. "fish_list" is the phone's view of "fish_types" (a text with commas).
+class _Req:
+    params = {}
+
+_AQ_KEYS = ("max_fish", "fish_types", "bubbles", "max_bubbles", "caustics", "bubble_rate", "fish_rate")
+
+def _phone_values():
+    v = dict(_sv_cfg)
+    e = _sv_cfg.get("effect", "starcloud")
+    m = sys.modules.get(e)
+    if m and e == "aquarium":
+        v.update(m.cfg)
+        v["fish_list"] = [x for x in m.cfg.get("fish_types", "").split(",") if x]
+    elif m and e == "fireworks":
+        v.update(m.fw_settings)
+    return v
+
+def _phone_set(key, value):
+    r = _Req()
+    if key == "effect":
+        if value != _sv_cfg.get("effect"):
+            r.params = {"effect": value}
+            sv_post(r)
+        return None
+    if key == "fish_list":
+        if not value: return "Choose at least one kind of fish"
+        key, value = "fish_types", ",".join(value)
+    e = _sv_cfg.get("effect")
+    m = sys.modules.get(e)
+    if m and e == "aquarium" and key in _AQ_KEYS:
+        r.params = {key: str(value).lower(), "save": "1"}
+        m.aqua_post(r)
+    elif m and e == "fireworks" and key in m.fw_settings:
+        r.params = {"k": key, "v": str(value)}
+        m.set_param(r)
+        m.save_settings(r)
+    else:
+        return "Choose this effect first"
+    return None
+
+try:
+    import app_settings
+    app_settings.hook = {"get": _phone_values, "set": _phone_set}
+except ImportError: pass      # a system before 1.031
+
 # Run the selected effect; loop to support live switching
 while True:
     _sv_switch = False
-    load_settings.app_running = True
+    load_settings.app_running = _sv_app
 
     effect = _sv_cfg.get("effect", "starcloud")
     if effect not in EFFECTS:
