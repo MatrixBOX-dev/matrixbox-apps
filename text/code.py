@@ -39,7 +39,7 @@ DISPLAY_HEIGHT = settings["height"]
 
 
 
-SETTINGS_FILE = "displaytext.txt"
+SETTINGS_FILE = "text.txt"
 
 FONTS = {"mini": font_mini, "small": font_small, "large": font_large}
 MODES = ("s", "h", "v")
@@ -64,7 +64,7 @@ _FOREGROUND = 1
 _SHADOW = 2
 _FIRST_CUSTOM = 3
 
-with open("displaytext.html") as f: html_body = f.read()
+with open("text.html") as f: html_body = f.read()
 
 
 def parse_hex_color(raw):
@@ -366,7 +366,7 @@ class TextDisplay:
    try:
     self._apply_one(state, key, value)
    except (ValueError, TypeError):
-    print("displaytext: ignored", key, "=", value)
+    print("text: ignored", key, "=", value)
 
   redraw_keys = ("text", "colors", "mode", "font", "scale", "align")
   if any(state[key] != before[key] for key in redraw_keys) or self._has_shadow(state) != self._has_shadow(before):
@@ -441,7 +441,7 @@ class TextDisplay:
    with open(SETTINGS_FILE, "w") as f:
     f.write(json.dumps(saved))
   except Exception as e:
-   print("displaytext: save failed:", e)
+   print("text: save failed:", e)
    try:
     if storage.getmount("/").readonly:
      return "the storage is read-only (USB connected?)"
@@ -457,7 +457,7 @@ class TextDisplay:
    with open(SETTINGS_FILE) as f:
     saved = json.load(f)
   except Exception as e:
-   print("displaytext: load failed (using defaults):", e)
+   print("text: load failed (using defaults):", e)
    return
 
   if saved.get("version") != 2:
@@ -750,7 +750,7 @@ def btc_text():
 
 
 
-SPLASH_TEXT = "Displaytext"
+SPLASH_TEXT = "text"
 SPLASH_SCALE = 1
 _SPLASH_GREY = 14
 
