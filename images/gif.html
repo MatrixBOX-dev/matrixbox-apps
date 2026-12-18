@@ -303,7 +303,7 @@
     b(0x3B);
     return new Uint8Array(out);
   }
-  // "Whole picture" shows all of it with black edges, "Fill the panel" cuts off what sticks out.
+  // "Whole picture" shows all of it with black edges, "Fill the panel" stretches it to the panel's shape.
   var fitMode = localStorage.getItem("images_fit") || "fit";
   function markFit(){
     document.querySelectorAll("#fit-seg button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-v") === fitMode); });
@@ -315,8 +315,11 @@
 
   // Scales one picture (an image or a canvas of sw x sh) onto a black panel of W x H; returns its RGBA pixels.
   function toPanel(src, sw, sh, W, H){
-    var k = fitMode === "fill" ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
-    var dw = Math.max(1, Math.round(sw * k)), dh = Math.max(1, Math.round(sh * k));
+    // "Fill the panel" stretches the picture edge to edge; "Whole picture" keeps its shape
+    var k = Math.min(W / sw, H / sh);
+    var dw = fitMode === "fill" ? W : Math.max(1, Math.round(sw * k));
+    var dh = fitMode === "fill" ? H : Math.max(1, Math.round(sh * k));
+    var smaller = dw < sw || dh < sh;
     // Halve in steps first: one big step down loses detail in some browsers
     while(sw / 2 >= dw && sh / 2 >= dh){
       var half = document.createElement("canvas");
@@ -327,7 +330,7 @@
     var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     var c = cv.getContext("2d");
     c.fillStyle = "#000"; c.fillRect(0, 0, W, H);    // see-through parts stay dark on the LEDs
-    c.imageSmoothingEnabled = k < 1;                  // made bigger: keep the pixels sharp
+    c.imageSmoothingEnabled = smaller;                // made bigger: keep the pixels sharp
     c.imageSmoothingQuality = "high";
     c.drawImage(src, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
     return c.getImageData(0, 0, W, H).data;
