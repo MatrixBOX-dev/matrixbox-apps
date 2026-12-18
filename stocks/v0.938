@@ -12,5 +12,6 @@
   "v0.934": ["The app now has a description, shown under its name in the phone app and on the Apps page"],
   "v0.935": ["New Scale setting, 1\u00d7 to 6\u00d7, like in the Text app: makes the ticker, the list and the graph bigger. If the scale is too big for your board or font, the biggest size that fits is used"],
   "v0.936": ["New Brightness setting, 1 to 5, like in the News app: dims the whole display. The default is full brightness, so nothing changes until you turn it down"],
-  "v0.937": ["Fixed: the Scale setting did nothing on boards that are 32 pixels high. It now works there too, up to 2\u00d7, and higher on the taller board"]
+  "v0.937": ["Fixed: the Scale setting did nothing on boards that are 32 pixels high. It now works there too, up to 2\u00d7, and higher on the taller board"],
+  "v0.938": ["The Scale setting now goes from 1\u00d7 to 3\u00d7 and is not used in the graph: the graph always has normal size, the ticker and the list use the scale"]
 }
