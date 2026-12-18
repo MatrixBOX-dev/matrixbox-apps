@@ -17,7 +17,8 @@ from __main__ import (
     socket,
 )
 from check_button import check_if_button_pressed
-from load_screen import font_large, pprint, refresh, strlen, window
+import load_screen
+from load_screen import font_large, font_small, pprint, refresh, strlen, window
 
 SETTINGS_FILE = "lastfm_settings.json"
 POLL_INTERVAL = 5
@@ -56,8 +57,10 @@ SONG_SLOT = 7
 DASH_SLOT = 8
 SHADOW_SLOT = 9
 
-DISP_W = settings["width"]
-DISP_H = settings["height"]
+# the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
+DISP_W = load_screen.display.width
+DISP_H = load_screen.display.height
+TALL = DISP_H > DISP_W  # a board turned 90 or 270 degrees: artist and song are word-wrapped
 FONT_H = font_large["fontheight"]
 LINE_H = FONT_H + 1  # one extra row for the 1px drop shadow
 
@@ -138,14 +141,14 @@ def fetch_now_playing() -> tuple:
     return (track["artist"]["#text"], track["name"], True)
 
 
-def _text_bitmap(text: str, color: int):
-    w = max(strlen(text, font_large), 1) + 2
-    bmp = displayio.Bitmap(w, LINE_H, 16)
+def _text_bitmap(text: str, color: int, font=font_large):
+    w = max(strlen(text, font), 1) + 2
+    bmp = displayio.Bitmap(w, font["fontheight"] + 1, 16)
     pprint(
         text,
         line=0,
         color=color,
-        font=font_large,
+        font=font,
         top_offset=-1,
         clear=False,
         _refresh=False,
@@ -198,8 +201,75 @@ def _make_line(bmp, w: int, y: int) -> dict:
     }
 
 
+_NO_HYPHEN = " -/.,:;!?\"'()[]0123456789&"
+
+
+def _wrap(text: str, font, width: int) -> list:
+    """Words in lines no wider than width (the bitmaps add 2 px); a word too long is cut, with a
+    hyphen between two letters."""
+    fits = lambda t: strlen(t, font) + 1 <= width     # (+1: the drop shadow)
+    out, cur = [], ""
+    for word in text.split():
+        t = cur + " " + word if cur else word
+        if fits(t):
+            cur = t
+            continue
+        if cur:
+            out.append(cur)
+        cur = word
+        while not fits(cur) and len(cur) > 1:
+            h = cur.rfind("-", 0, len(cur) - 1)          # a word with a hyphen of its own breaks there
+            while h > 0 and not fits(cur[:h + 1]):
+                h = cur.rfind("-", 0, h)
+            if h > 0:
+                out.append(cur[:h + 1])
+                cur = cur[h + 1:]
+                continue
+            n = len(cur) - 1
+            while n > 1 and not fits(cur[:n] + "-"):
+                n -= 1
+            if n > 1 and cur[n - 1] not in _NO_HYPHEN and cur[n] not in _NO_HYPHEN:
+                out.append(cur[:n] + "-")
+            else:
+                while n < len(cur) - 1 and fits(cur[:n + 1]):
+                    n += 1
+                out.append(cur[:n])
+            cur = cur[n:]
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _build_tall(artist: str, song: str) -> bool:
+    """A turned (narrow) board: artist and song word-wrapped, one under the other, in Large or
+    else Small. False when even Small is too tall: then the lines scroll sideways as usual."""
+    global lines
+    width = DISP_W - (SCROLL_MARGIN if config["align"] == "left" else 0)
+    for font in (font_large, font_small):
+        lh = font["fontheight"] + 1
+        parts = [(ln, ARTIST_SLOT) for ln in _wrap(artist, font, width)]
+        gap = 3 if parts else 0
+        parts += [(ln, SONG_SLOT) for ln in _wrap(song, font, width)]
+        h = len(parts) * lh + gap
+        if h > DISP_H:
+            continue
+        y = (DISP_H - h) // 2
+        lines = []
+        for i, (ln, slot) in enumerate(parts):
+            if slot == SONG_SLOT and i and parts[i - 1][1] == ARTIST_SLOT:
+                y += gap
+            bmp, w = _text_bitmap(ln, slot, font)
+            lines.append({"bmp": bmp, "w": w, "y": y, "scroll": False, "off": 0, "max_off": 0})
+            y += lh
+        return True
+    return False
+
+
 def build_lines(artist: str, song: str) -> None:
     global lines
+    if TALL and _build_tall(artist, song):
+        gc.collect()
+        return
     if config["layout"] == LAYOUT_DOUBLE:
         block_h = 2 * LINE_H + LINE_GAP
         top = min(TOP_MARGIN, max(DISP_H - block_h, 0))
