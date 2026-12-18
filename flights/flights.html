@@ -46,15 +46,15 @@ body{font-size:14px;line-height:1.5}
   <label for="max_planes">Most aircraft on the map</label>
   <select id="max_planes">{MAX_PLANES_OPTIONS}</select>
   <div class="hint">The ones nearest the middle of the map are shown.</div>
-  <details style="margin-top:8px">
-    <summary><span class="caret">&#9656;</span> Advanced</summary>
-    <div class="section-title" style="margin-top:16px">OpenSky API key (optional)</div>
-    <div class="hint">Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on <a href="https://opensky-network.org/my-opensky/account" target="_blank" rel="noopener">opensky-network.org</a> and paste its client ID/secret below to raise it. Leave both blank to stay anonymous.</div>
-    <label for="opensky_client_id">Client ID</label>
-    <input type="text" id="opensky_client_id" value="{OPENSKY_CLIENT_ID}" placeholder="e.g. you@example.com-api-client">
-    <label for="opensky_client_secret">Client secret</label>
-    <input type="text" id="opensky_client_secret" value="{OPENSKY_CLIENT_SECRET}" placeholder="your client secret">
-  </details>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <div class="section-title">OpenSky API key (optional)</div>
+  <div class="hint">Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on <a href="https://opensky-network.org/my-opensky/account" target="_blank" rel="noopener">opensky-network.org</a> and paste its client ID/secret below to raise it. Leave both blank to stay anonymous.</div>
+  <label for="opensky_client_id">Client ID</label>
+  <input type="text" id="opensky_client_id" value="{OPENSKY_CLIENT_ID}" placeholder="e.g. you@example.com-api-client">
+  <label for="opensky_client_secret">Client secret</label>
+  <input type="text" id="opensky_client_secret" value="{OPENSKY_CLIENT_SECRET}" placeholder="your client secret">
 </div>
 
 <div class="card" style="margin-top:12px">

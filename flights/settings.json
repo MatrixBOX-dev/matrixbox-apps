@@ -14,7 +14,12 @@
       14
      ],
      "live": true,
-     "hint": "The board shows exactly the area in the frame"
+     "hint": "The board shows exactly the area in the frame",
+     "default": {
+      "lat": 59.0406,
+      "lon": 15.0293,
+      "zoom": 5
+     }
     },
     {
      "key": "map_grayscale",
@@ -56,7 +61,7 @@
      "key": "max_planes",
      "type": "choice",
      "label": "Most aircraft on the map",
-     "default": 10,
+     "default": 0,
      "options": [
       [
        5,
