@@ -27,10 +27,15 @@ splash = displayio.Group(scale=1)
 splash.append(clock_window)
 display.root_group = splash
 clearscreen()
-try:
-    os.stat("images")
-except OSError:
-    os.mkdir("images")
+for _d in ("images", "images/.src"):
+    # images/.src keeps a copy of each picture in its own shape (a bit bigger than the panel),
+    # so the page can make the shown image again when "Whole picture"/"Fill the panel" changes.
+    try:
+        os.stat(_d)
+    except OSError:
+        os.mkdir(_d)
+SRC = "images/.src/"
+fits = {}            # name -> "fit" or "fill": how the shown image was made from its copy
 
 
 def list_images():
@@ -63,14 +68,14 @@ def save_settings():
     global settings_error
     try:
         with open("gif_settings.json", "w") as f:
-            f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif}))
+            f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif, "fits": fits}))
         settings_error = None
     except Exception as e:
         print("Could not save gif settings:", e)
         settings_error = "Settings not saved: " + str(e)
 
 def load_settings():
-    global brightness, selected_gif
+    global brightness, selected_gif, fits
     try:
         with open("gif_settings.json") as f:
             s = json.loads(f.read())
@@ -78,6 +83,7 @@ def load_settings():
         if brightness == 0.125:
             brightness = 0.25
         selected_gif = s.get("selected_gif")
+        fits = s.get("fits") or {}
     except:
         pass
 
@@ -86,6 +92,13 @@ load_settings()
 if selected_gif and selected_gif in files:
     _index = files.index(selected_gif)
 
+
+def has_src(name):
+    try:
+        os.stat(SRC + name)
+        return True
+    except OSError:
+        return False
 
 def warning_resp(resp):
     if settings_error:
@@ -111,18 +124,20 @@ def gif_webinterface(request):
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
     return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif,
+                                 "fit": fits.get(selected_gif, "fit"), "src": bool(selected_gif) and has_src(selected_gif),
                                  "width": display.width, "height": display.height,
                                  # how bright the panel is compared with Full, for the page's preview
                                  "level": brightness_factor() / MAX_GIF_BRIGHTNESS}))
 
 @ampule.route("/gifs/file", method="GET")
 def webinterface_image_file(request):
-    # The page's preview of the image on the panel. The whole file is read at once: the board has the RAM for it.
+    # The page's preview of the image on the panel (or, with src=1, the copy the page makes it from).
+    # The whole file is read at once: the board has the RAM for it.
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (404, {}, "")
     try:
-        with open("images/" + name, "rb") as f:
+        with open((SRC if request.params.get("src") else "images/") + name, "rb") as f:
             data = f.read()
     except OSError:
         return (404, {}, "")
@@ -137,7 +152,7 @@ def webinterface_list_images(request):
             size = os.stat("images/" + name)[6]
         except Exception:
             size = 0
-        items.append({"n": name, "s": size})
+        items.append({"n": name, "s": size, "f": fits.get(name, "fit")})
     return (200, {}, json.dumps(items))
 
 @ampule.route("/gifs/stage", method="POST")
@@ -148,7 +163,7 @@ def webinterface_stage(request):
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (200, {}, json.dumps({"error": "Only .gif files"}))
-    part = app_dir() + "/images/" + name + ".part"
+    part = app_dir() + ("/" + SRC if request.params.get("src") else "/images/") + name + ".part"
     try:
         os.remove(part)
     except OSError:
@@ -161,14 +176,17 @@ def webinterface_commit(request):
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (200, {}, json.dumps({"ok": False, "error": "Only .gif files"}))
-    part = "images/" + name + ".part"
-    final = "images/" + name
+    src = request.params.get("src")
+    folder = SRC if src else "images/"
+    part = folder + name + ".part"
+    final = folder + name
     try:
         os.stat(part)
     except OSError:
         return (200, {}, json.dumps({"ok": False, "error": "Upload not found"}))
     try:
-        validate_image(part)
+        if not src:          # the copy is never shown; the page checks it when it reads it
+            validate_image(part)
     except Exception as e:
         print("Upload check failed:", e)
         try:
@@ -182,6 +200,19 @@ def webinterface_commit(request):
     except OSError:
         pass
     os.rename(part, final)
+    if src:
+        return (200, {}, json.dumps({"ok": True}))
+    fit = request.params.get("fit")
+    if fit in ("fit", "fill"):
+        fits[name] = fit
+    else:
+        # Sent as it is (it already had the panel's size): no copy, nothing to switch
+        fits.pop(name, None)
+        try:
+            os.remove(SRC + name)
+        except OSError:
+            pass
+    save_settings()
     try:
         load_img(final)
     except Exception as e:
@@ -202,6 +233,12 @@ def webinterface_delete_image(request):
         os.remove("images/" + name)
     except Exception as e:
         return (200, {}, json.dumps({"ok": False, "error": str(e)}))
+    try:
+        os.remove(SRC + name)
+    except OSError:
+        pass
+    if fits.pop(name, None):
+        save_settings()
     if name == selected_gif:
         # The loop switches to another image: the open file is gone.
         reload_pending = True

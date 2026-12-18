@@ -143,13 +143,14 @@
     p = 6;
     var W = r16(), H = r16(), f = u8[p]; p += 3;
     var gct = f & 0x80 ? table(2 << (f & 7)) : null;
-    var canvas = new Uint8ClampedArray(W * H * 4), count = 0, gce = {};
+    var canvas = new Uint8ClampedArray(W * H * 4), count = 0, gce = {}, comment = "";
     while(p < u8.length){
       var b = u8[p++];
       if(b === 0x3B) break;
       if(b === 0x21){
         var label = u8[p++];
         if(label === 0xF9){ var d = blocks()[0]; gce = {disp: d[0] >> 2 & 7, tr: d[0] & 1 ? d[3] : -1, delay: d[1] | d[2] << 8}; }
+        else if(label === 0xFE) blocks().forEach(function(q){ comment += String.fromCharCode.apply(null, q); });
         else blocks();
         continue;
       }
@@ -182,7 +183,7 @@
       gce = {};
     }
     if(!count) throw new Error("no pictures in this GIF");
-    return {w: W, h: H};
+    return {w: W, h: H, comment: comment};
   }
   function lzwDecode(data, minSize, n){
     var out = new Uint8Array(n), op = 0, clear = 1 << minSize, size = minSize + 1, next = clear + 2;
@@ -258,13 +259,14 @@
     return idx;
   }
   // GIF89a, looping. After the first frame only the box that changed is stored, unchanged pixels see-through.
-  function encodeGif(W, H, pal, frames){
+  function encodeGif(W, H, pal, frames, comment){
     var out = [];
     function b(v){ out.push(v & 255); }
     function w16(v){ b(v); b(v >> 8); }
     function bytes(a){ for(var i = 0; i < a.length; i++) out.push(a[i]); }
     bytes([71, 73, 70, 56, 57, 97]); w16(W); w16(H); b(0xF7); b(0); b(0);
     for(var i = 0; i < 256; i++){ var c = pal[i] || [0, 0, 0]; b(c[0]); b(c[1]); b(c[2]); }
+    if(comment){ b(0x21); b(0xFE); b(comment.length); bytes(comment.split("").map(function(s){ return s.charCodeAt(0); })); b(0); }
     if(frames.length > 1){ b(0x21); b(0xFF); b(11); bytes("NETSCAPE2.0".split("").map(function(s){ return s.charCodeAt(0); })); b(3); b(1); w16(0); b(0); }
     var prev = null;
     frames.forEach(function(fr){
@@ -304,21 +306,27 @@
     return new Uint8Array(out);
   }
   // "Whole picture" shows all of it with black edges, "Fill the panel" stretches it to the panel's shape.
+  // Each upload also leaves a copy on the board (images/.src): the picture squeezed to at most the panel's
+  // size, its own width x height written in it. Switching makes the shown image again from that copy.
   var fitMode = localStorage.getItem("images_fit") || "fit";
+  var current = {name: null, src: false};
+  var busy = false;
   function markFit(){
     document.querySelectorAll("#fit-seg button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-v") === fitMode); });
   }
   document.querySelectorAll("#fit-seg button").forEach(function(b){
-    b.addEventListener("click", function(){ fitMode = b.getAttribute("data-v"); localStorage.setItem("images_fit", fitMode); markFit(); });
+    b.addEventListener("click", function(){
+      var mode = b.getAttribute("data-v");
+      if(mode === fitMode || busy) return;
+      fitMode = mode; localStorage.setItem("images_fit", fitMode); markFit();
+      if(current.name && current.src) reshape(current.name);
+      else setStatus("The image on the panel keeps its shape; the next picture you upload gets this one.");
+    });
   });
   markFit();
 
-  // Scales one picture (an image or a canvas of sw x sh) onto a black panel of W x H; returns its RGBA pixels.
-  function toPanel(src, sw, sh, W, H){
-    // "Fill the panel" stretches the picture edge to edge; "Whole picture" keeps its shape
-    var k = Math.min(W / sw, H / sh);
-    var dw = fitMode === "fill" ? W : Math.max(1, Math.round(sw * k));
-    var dh = fitMode === "fill" ? H : Math.max(1, Math.round(sh * k));
+  // Draws a picture (image or canvas, sw x sh) at dw x dh in the middle of a black cw x ch; returns RGBA pixels.
+  function draw(src, sw, sh, cw, ch, dw, dh){
     var smaller = dw < sw || dh < sh;
     // Halve in steps first: one big step down loses detail in some browsers
     while(sw / 2 >= dw && sh / 2 >= dh){
@@ -327,13 +335,13 @@
       var hc = half.getContext("2d"); hc.imageSmoothingQuality = "high";
       hc.drawImage(src, 0, 0, sw, sh); src = half;
     }
-    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
     var c = cv.getContext("2d");
-    c.fillStyle = "#000"; c.fillRect(0, 0, W, H);    // see-through parts stay dark on the LEDs
+    c.fillStyle = "#000"; c.fillRect(0, 0, cw, ch);  // see-through parts stay dark on the LEDs
     c.imageSmoothingEnabled = smaller;                // made bigger: keep the pixels sharp
     c.imageSmoothingQuality = "high";
-    c.drawImage(src, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
-    return c.getImageData(0, 0, W, H).data;
+    c.drawImage(src, Math.round((cw - dw) / 2), Math.round((ch - dh) / 2), dw, dh);
+    return c.getImageData(0, 0, cw, ch).data;
   }
   function openImage(f){
     return new Promise(function(ok, no){
@@ -343,30 +351,87 @@
       img.src = url;
     });
   }
-  // Resolves to the file to upload: a GIF of the panel's size. A GIF that already fits goes up unchanged.
-  function toGif(f, isGif){
-    return fetch("/state").then(json).then(function(st){
-      var W = st.width || 64, H = st.height || 32, frames = [];
-      var made = isGif ? f.arrayBuffer().then(function(buf){
-        var u8 = new Uint8Array(buf);
-        if(u8[6] + (u8[7] << 8) === W && u8[8] + (u8[9] << 8) === H) return null;
-        var fc = document.createElement("canvas"), fx = null;
-        decodeGif(u8, function(px, w, h, delay){
-          if(!fx){ fc.width = w; fc.height = h; fx = fc.getContext("2d"); }
-          fx.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
-          frames.push({px: toPanel(fc, w, h, W, H), delay: delay});
-        });
-        return frames;
-      }) : openImage(f).then(function(img){
-        return [{px: toPanel(img, img.naturalWidth, img.naturalHeight, W, H), delay: 500}];   // one picture: look again after 5 s
-      });
-      return made.then(function(fr){
-        if(!fr) return f;
-        var pal = makePalette(fr.map(function(x){ return x.px; })), cache = new Map();
-        var out = fr.map(function(x){ return {idx: mapPixels(x.px, pal, cache), delay: x.delay}; });
-        return new Blob([encodeGif(W, H, pal, out)], {type: "image/gif"});
-      });
+  function encode(w, h, frames, comment){
+    var pal = makePalette(frames.map(function(x){ return x.px; })), cache = new Map();
+    var out = frames.map(function(x){ return {idx: mapPixels(x.px, pal, cache), delay: x.delay}; });
+    return new Blob([encodeGif(w, h, pal, out, comment)], {type: "image/gif"});
+  }
+  // The copy: every frame squeezed to at most W x H (never made bigger), with the picture's own size.
+  // Resolves to null for a GIF that already has the panel's size (nothing to switch).
+  function makeCopy(f, isGif, W, H){
+    function frame(src, w, h){ return draw(src, w, h, Math.min(w, W), Math.min(h, H), Math.min(w, W), Math.min(h, H)); }
+    if(!isGif) return openImage(f).then(function(img){
+      var w = img.naturalWidth, h = img.naturalHeight;
+      return {w: Math.min(w, W), h: Math.min(h, H), ow: w, oh: h, frames: [{px: frame(img, w, h), delay: 500}]};   // one picture: look again after 5 s
     });
+    return f.arrayBuffer().then(function(buf){
+      var u8 = new Uint8Array(buf), frames = [], fc = document.createElement("canvas"), fx = null;
+      if(u8[6] + (u8[7] << 8) === W && u8[8] + (u8[9] << 8) === H) return null;
+      var g = decodeGif(u8, function(px, w, h, delay){
+        if(!fx){ fc.width = w; fc.height = h; fx = fc.getContext("2d"); }
+        fx.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+        frames.push({px: frame(fc, w, h), delay: delay});
+      });
+      return {w: Math.min(g.w, W), h: Math.min(g.h, H), ow: g.w, oh: g.h, frames: frames};
+    });
+  }
+  // The shown image, made from the copy in the chosen shape.
+  function fromCopy(copy, W, H, mode){
+    var k = Math.min(W / copy.ow, H / copy.oh);
+    var dw = mode === "fill" ? W : Math.max(1, Math.round(copy.ow * k));
+    var dh = mode === "fill" ? H : Math.max(1, Math.round(copy.oh * k));
+    var fc = document.createElement("canvas"); fc.width = copy.w; fc.height = copy.h;
+    var fx = fc.getContext("2d");
+    return encode(W, H, copy.frames.map(function(fr){
+      fx.putImageData(new ImageData(new Uint8ClampedArray(fr.px), copy.w, copy.h), 0, 0);
+      return {px: draw(fc, copy.w, copy.h, W, H, dw, dh), delay: fr.delay};
+    }));
+  }
+  function readCopy(name){
+    return fetch("/gifs/file?src=1&name=" + encodeURIComponent(name)).then(function(r){
+      if(!r.ok) throw new Error("the copy of this image is missing");
+      return r.arrayBuffer();
+    }).then(function(buf){
+      var frames = [], g = decodeGif(new Uint8Array(buf), function(px, w, h, delay){ frames.push({px: new Uint8ClampedArray(px), delay: delay}); });
+      var m = /(\d+)x(\d+)/.exec(g.comment) || [0, g.w, g.h];
+      return {w: g.w, h: g.h, ow: +m[1], oh: +m[2], frames: frames};
+    });
+  }
+  // Sends one file and stores it: src=true for the copy, otherwise the shown image (with its shape, if it has a copy)
+  function send(blob, name, src, fit){
+    var q = "?name=" + encodeURIComponent(name) + (src ? "&src=1" : "");
+    return fetch("/gifs/stage" + q, {method: "POST"}).then(json)
+      .then(function(d){ if(d.error) return fail(d.error); return uploadChunks(blob, d.path); })
+      .then(function(){ return fetch("/gifs/commit" + q + (fit ? "&fit=" + fit : ""), {method: "POST"}).then(json); })
+      .then(function(d){ if(!d.ok) return fail(d.error || "Upload failed"); return d; });
+  }
+  function done(text, d){
+    setStatus(text, "ok");
+    showWarning(d && d.warning);
+    loadImages();
+  }
+  function reshape(name){
+    busy = true;
+    setStatus(fitMode === "fill" ? "Filling the panel…" : "Showing the whole picture…");
+    fill.style.width = "0%"; bar.style.display = "block";
+    Promise.all([fetch("/state").then(json), readCopy(name)])
+      .then(function(r){ return send(fromCopy(r[1], r[0].width || 64, r[0].height || 32, fitMode), name, false, fitMode); })
+      .then(function(d){ done("Shown now: " + name, d); })
+      .catch(function(e){ setStatus("Could not change the shape: " + e.message, "error"); })
+      .then(function(){ busy = false; bar.style.display = "none"; });
+  }
+
+  // The name travels in a request header, which only takes plain characters (the board reads it as UTF-8,
+  // browsers refuse anything outside ISO-8859-1): å -> a, ø -> o, odd spaces -> space, the rest -> _
+  function safeFileName(n){
+    n = n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[æÆ]/g, function(c){ return c === "æ" ? "ae" : "AE"; })
+      .replace(/ø/g, "o").replace(/Ø/g, "O").replace(/ß/g, "ss")
+      .replace(/[\s\u00a0\u202f]+/g, " ")
+      .replace(/[^A-Za-z0-9 ._()+-]/g, "_")
+      .replace(/_+/g, "_").trim();
+    var stem = n.replace(/\.[^.]*$/, "").replace(/^[ ._]+|[ _]+$/g, "");
+    return (stem || "image").slice(0, 60) + ".gif";
   }
 
   function handle(f){
@@ -374,33 +439,28 @@
     if(!isGif && !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic)$/i.test(f.name)){
       setStatus("Please choose a picture: GIF, JPEG or PNG.", "error"); return;
     }
-    var shown = isGif ? f.name : f.name.replace(/\.[^.]*$/, "") + ".gif";
-    var name = encodeURIComponent(shown);
+    if(busy){ setStatus("One moment: the board is still busy with the last picture. Try again when it is shown.", "error"); return; }
+    busy = true;
+    var shown = safeFileName(f.name), mode = fitMode;
     fill.style.width = "0%"; bar.style.display = "block";
     setStatus("Scaling " + f.name + " to the panel…");
-    toGif(f, isGif)
-      .catch(function(e){
-        if(isGif) return f;     // a GIF this page cannot read goes up as it is; the board checks it
+    fetch("/state").then(json).then(function(st){
+      var W = st.width || 64, H = st.height || 32;
+      return makeCopy(f, isGif, W, H).catch(function(e){
+        if(isGif) return null;     // a GIF this page cannot read goes up as it is; the board checks it
         throw e;
-      })
-      .then(function(blob){
-        f = blob;
+      }).then(function(copy){
         setStatus("Uploading " + shown + "…");
-        return fetch("/gifs/stage?name=" + name, {method: "POST"}).then(json);
-      })
-      .then(function(d){ if(d.error) return fail(d.error); return uploadChunks(f, d.path); })
-      .then(function(){
-        setStatus("Checking the image…");
-        return fetch("/gifs/commit?name=" + name, {method: "POST"}).then(json);
-      })
-      .then(function(d){
-        if(!d.ok) return fail(d.error || "Upload failed");
-        setStatus("Shown now: " + shown, "ok");
-        showWarning(d.warning);
-        loadImages();
-      })
+        var after = function(d){ current = {name: shown, src: !!copy}; return d; };
+        if(!copy) return send(f, shown, false, null).then(after);
+        var image = fromCopy(copy, W, H, mode);
+        return send(encode(copy.w, copy.h, copy.frames, copy.ow + "x" + copy.oh), shown, true, null)
+          .then(function(){ fill.style.width = "0%"; return send(image, shown, false, mode); }).then(after);
+      });
+    })
+      .then(function(d){ done("Shown now: " + shown, d); })
       .catch(function(e){ setStatus("Upload failed: " + e.message, "error"); })
-      .then(function(){ bar.style.display = "none"; });
+      .then(function(){ busy = false; bar.style.display = "none"; });
   }
 
   // ---- brightness and playback -------------------------------------------
@@ -441,6 +501,7 @@
       fetch("/state").then(json)
     ]).then(function(res){
       var items = res[0], current = res[1].current;
+      setCurrent(res[1]);
       showPreview(current, res[1].width || 64, res[1].height || 32, res[1].level);
       var list = document.getElementById("img-list");
       list.textContent = "";
@@ -469,6 +530,11 @@
       list.textContent = "";
       list.appendChild(el("p", "img-empty", "Could not load the list."));
     });
+  }
+  // The switch shows the shape of the image on the panel (the next upload gets the same shape)
+  function setCurrent(st){
+    current = {name: st.current, src: !!st.src};
+    if(st.current && st.src && st.fit && !busy){ fitMode = st.fit; markFit(); }
   }
   // The image as it sits on the panel: a black box with the panel's shape, the GIF from its top left corner at the same scale
   var MAX_PREVIEW_HEIGHT = 240;

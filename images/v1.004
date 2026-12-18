@@ -5,5 +5,5 @@
   "v1.001": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
   "v1.002": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v1.003": ["Ready for the MatrixBOX phone app: the image shown and the brightness can be seen and changed from the app (needs system 1.032)"],
-  "v1.004": ["The page is called Images (it said GIF Player)", "Drop JPEG and PNG pictures too", "Every picture and animated GIF is scaled to the size of your board, so a GIF made for another size shows whole. Choose whether the whole picture is shown with its own shape, or stretched to fill the panel edge to edge"]
+  "v1.004": ["The page is called Images (it said GIF Player)", "Drop JPEG and PNG pictures too", "Every picture and animated GIF is scaled to the size of your board, so a GIF made for another size shows whole", "Choose whether the whole picture is shown with its own shape, or stretched to fill the panel edge to edge. Each image remembers its choice, and switching changes the image on the panel at once", "File names with letters such as \u00e5, \u00f6, emoji or the special space in screenshot names no longer stop the upload"]
 }
