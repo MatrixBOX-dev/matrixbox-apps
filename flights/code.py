@@ -134,15 +134,15 @@ DEFAULT_SETTINGS = {
 "country": "se",
 "airport": "ARN",
 "refresh": 60,
-"max_planes": 10,
+"max_planes": 0,
 "api_key": "",
 "font": "small",
 "show_title": 1,
 "tz_offset": 1,
 
-"map_lat": 59.6519,
-"map_lon": 17.9186,
-"map_zoom": 8,
+"map_lat": 59.0406,
+"map_lon": 15.0293,
+"map_zoom": 5,
 "map_radius_nm": 150,
 "map_grayscale": 1,
 
@@ -236,7 +236,7 @@ def load_pv_settings():
 
  settings_pv["mode"] = "map"
  settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
- settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 10)
+ settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
 
  for k in ("api_key", "airport"):
   settings_pv[k] = ampule.url_decoder(str(settings_pv.get(k, "")))
@@ -1216,7 +1216,7 @@ def _update_plane_sprites():
 
  _init_plane_sprites()
  stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
- most = settings_pv.get("max_planes", 10) or _PLANE_MAX
+ most = settings_pv.get("max_planes", 0) or _PLANE_MAX
  n = 0 if stale else min(len(planes), most, _PLANE_MAX)
  if n > len(_plane_tilegrids):
   _add_plane_slots(n)
@@ -1600,7 +1600,7 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{BOTH_ON}",   "on" if mode == "both" else "")
 .replace("{AIRPORT}",   settings_pv["airport"])
 .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
-.replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), lambda v: str(v) if v else "All"))
+.replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 0), lambda v: str(v) if v else "All"))
 .replace("{SEL_MINI}",  sel_mini)
 .replace("{SEL_SMALL}", sel_small)
 .replace("{SEL_LARGE}", sel_large)
