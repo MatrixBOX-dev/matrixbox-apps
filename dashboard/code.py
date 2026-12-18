@@ -62,8 +62,10 @@ def ticks_diff(a, b):
 # The button: a quick press = next page, a long press (0.8 s) = leave the app.
 
 microcontroller.cpu.frequency = 160000000
-DISP_W = settings["width"]
-DISP_H = settings["height"]
+# the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
+DISP_W = load_screen.display.width
+DISP_H = load_screen.display.height
+TALLSCR = DISP_H > DISP_W   # a board turned 90 or 270 degrees: the pages stack their parts instead
 CFG_FILE = "dashboardsettings.txt"
 PAGES = ("clock", "weather", "forecast", "calendar")
 
@@ -546,11 +548,11 @@ def _blank(f, ch):
         _BL[k] = (ink[0], w - 1 - ink[-1]) if ink else (0, 0)
     return _BL[k]
 
-def draw_digits(s, color, blink=True):
+def draw_digits(s, color, blink=True, y=None):
     """The big digits (Segment 24), centred on what is lit. Returns the top row they use."""
     f = font("seg")
     fh = f["fontheight"]
-    y = max(0, min((DISP_H - fh) // 2, DISP_H - 8 - fh))    # in the middle of the screen, but clear of the bottom line
+    if y is None: y = max(0, min((DISP_H - fh) // 2, DISP_H - 8 - fh))    # in the middle of the screen, but clear of the bottom line
     # the colon gets the same 2 px of space on each side as the digits have between them
     pos, x = [], 0
     for i in range(len(s)):
@@ -572,6 +574,65 @@ def draw_digits(s, color, blink=True):
 
 def two(n): return ("0" + str(n))[-2:]
 
+def digit_rows(s):
+    """A turned (narrow) board: the digits in rows that fit its width, "12:34" as "12" over "34".
+    A row still too wide loses its tenths ("23.4" -> "23")."""
+    f = font("seg")
+    if text_w(s, f) <= DISP_W: return [s]
+    rows = []
+    for part in s.split(":"):
+        if text_w(part, f) > DISP_W and "." in part: part = part.split(".")[0]
+        rows.append(part)
+    return rows
+
+TL = 9                # a text line under the digits or the dial on a turned board
+def tall_block(rows, lines, top_h, t, draw_top):
+    """A turned board: draw_top(y) draws the top part (top_h rows high), the text lines go under it,
+    all centred up and down. Lines that do not fit take turns, a screenful every 3 s.
+    A line is (text, colour) or ("wx", None) for the weather icon and temperature."""
+    f = tfont()
+    room = max(0, (DISP_H - top_h - 2) // TL)
+    shown = lines
+    if len(lines) > room:
+        shown = lines[:room] if room else []
+        if room:
+            pages = (len(lines) + room - 1) // room
+            k = (t["s"] // 3) % pages if t else 0
+            shown = lines[k * room:(k + 1) * room]
+    h = top_h + (2 + room * TL if shown else 0)
+    if len(lines) <= room: h = top_h + (2 + len(lines) * TL if lines else 0)
+    y = max(0, (DISP_H - h) // 2)
+    draw_top(y)
+    y += top_h + 2
+    for s, c in shown:
+        if c is None:
+            temp = deg(weather["temp"]) + "°"
+            x = (DISP_W - 9 - text_w(temp, f)) // 2
+            icon(bmp, ICON8_OF[wmo(weather["code"], weather["day"])[1]], x, y)
+            text(bmp, temp, x + 9, y, C_SEC, f)
+        else: text_c(bmp, s, DISP_W // 2, y, c, f)
+        y += TL
+
+def date_lines(t, dc=None, hc=None, extra=""):
+    """Weekday and date for a turned board: one line if it fits, else two; a public holiday takes
+    turns with the weekday."""
+    f = tfont()
+    dc = dc or C_MAIN
+    day, date = tx()["days"][t["wd"]], str(t["d"]) + " " + tx()["months"][t["m"] - 1]
+    hday = holiday(t)
+    if hday and turn(t) and text_w(hday, f) <= DISP_W: day, dc = hday, C_HI
+    if extra: date += " " + extra
+    one = day + " " + date
+    if text_w(one, f) <= DISP_W: return [(one, dc)]
+    return [(day, dc), (date, hc or (C_HI if hday else dc))]
+
+def draw_digits_tall(s, color, blink, lines, t):
+    rows = digit_rows(s)
+    fh = font("seg")["fontheight"]
+    def top(y):
+        for i, r in enumerate(rows): draw_digits(r, color, blink, y + i * (fh + 2))
+    tall_block(rows, lines, len(rows) * (fh + 2) - 2, t, top)
+
 def draw_clock(t):
     if cfg["clock_fn"] != "clock": return draw_timer()
     if cfg["face"] in ("analog", "rect"): return draw_face(t, cfg["face"])
@@ -579,6 +640,11 @@ def draw_clock(t):
     if cfg["h12"]: s = str(h % 12 or 12) + ":" + two(t["min"])
     else: s = two(h) + ":" + two(t["min"])
     if cfg["show_seconds"]: s += ":" + two(t["s"])
+    if TALLSCR:
+        lines = []
+        if cfg["show_weather"] and weather["ok"]: lines.append(("wx", None))
+        if cfg["show_date"]: lines += date_lines(t, extra=("am" if h < 12 else "pm") if cfg["h12"] else "")
+        return draw_digits_tall(s, C_ACC, (not cfg["blink"]) or t["s"] % 2 == 0, lines, t)
     draw_digits(s, C_ACC, (not cfg["blink"]) or t["s"] % 2 == 0)
     if not (cfg["show_date"] or cfg["show_weather"]): return     # the time alone
     y = DISP_H - 7                            # bottom line in Compact: weather and date
@@ -646,6 +712,8 @@ def draw_timer():
         total = shown // 1000
         hands = {"h": total // 3600, "min": (total % 3600) // 60, "s": total % 60}
         draw_face(hands, cfg["face"], (SW_LABELS[st], ""))
+    elif TALLSCR:
+        draw_digits_tall(timer_text(shown), C_HI if flash else C_ACC, True, [(SW_LABELS[st], C_SEC)], None)
     else:
         draw_digits(timer_text(shown), C_HI if flash else C_ACC)
         text_c(bmp, SW_LABELS[st], DISP_W // 2, DISP_H - 7, C_SEC, tfont())
@@ -700,6 +768,14 @@ def draw_face(t, kind, info=None):
     R = min(DISP_W, DISP_H) // 2 - 2
     wide = DISP_W >= 100                      # the XS has no room for a dial in the middle and text beside it
     cx, cy = (DISP_W // 2 if wide else R + 2), DISP_H // 2
+    if TALLSCR:                               # a turned board: the dial on top, the lines under it
+        if info is not None: lines = [(info[0], C_ACC)] + ([(info[1], C_HI)] if info[1] else [])
+        else:
+            lines = date_lines(t, C_ACC, C_ACC) if cfg["show_date"] and "wd" in t else []
+            if weather["ok"] and cfg["show_weather"]: lines.append(("wx", None))
+        pos = []
+        tall_block(None, lines, 2 * R + 1, t if "wd" in t else None, lambda y: pos.append(y))
+        cx, cy = DISP_W // 2, pos[0] + R
     if cfg["show_border"]:
         if kind == "rect":
             line(cx - R, cy - R, cx + R, cy - R, C_SEC)
@@ -720,6 +796,7 @@ def draw_face(t, kind, info=None):
     hand(cx, cy, _angle(t["h"] % 12 + t["min"] / 60, 12), int(R * 0.5), C_MAIN, True)
     hand(cx, cy, _angle(t["s"], 60), int(R * 0.85), C_HI, False)
     bmp[cx, cy] = C_MAIN
+    if TALLSCR: return
     # weekday, date and weather to the right of the dial. The dial is in the middle of the screen and
     # the lines start just after it; on the XS the dial is on the left and they are centred in the rest.
     f = tfont()
@@ -983,11 +1060,17 @@ def draw_weather(t):
         text(bmp, "...", 2, 2, C_MAIN, f); return
     scene_draw()
     y = DISP_H - 7
-    text(bmp, deg(weather["temp"]) + "°", 0, y, C_MAIN, f)
+    now = deg(weather["temp"]) + "°"
     d0 = weather["days"][0]
-    lo = deg(d0[2]) + "°"
+    lo, hi = deg(d0[2]) + "°", deg(d0[1]) + "°"
+    if text_w(now, f) + text_w(hi, f) + text_w(lo, f) + 4 > DISP_W:     # a narrow (turned) board: now, then highest and lowest
+        if turn(t):
+            text_c(bmp, hi, DISP_W // 4, y, C_HI, f); text_c(bmp, lo, DISP_W * 3 // 4, y, C_SEC, f)
+        else: text_c(bmp, now, DISP_W // 2, y, C_MAIN, f)
+        return
+    text(bmp, now, 0, y, C_MAIN, f)
     text_r(bmp, lo, DISP_W, y, C_SEC, f)
-    text_r(bmp, deg(d0[1]) + "°", DISP_W - text_w(lo, f) - 2, y, C_HI, f)
+    text_r(bmp, hi, DISP_W - text_w(lo, f) - 2, y, C_HI, f)
 
 def draw_forecast(t):
     """One column per coming day: weekday, icon, highest, lowest. Four days, five on a board as wide as
@@ -996,9 +1079,17 @@ def draw_forecast(t):
     f = font("compact")
     n = 5 if DISP_W >= 192 else 4
     cw = DISP_W // n
-    ys = (2, 11, 21, 30, 43, 53) if TALL else (0, 8, 16, 24)
+    tall, cols, bh = TALL, n, 0
+    if TALLSCR:       # a turned board: the days in a grid, 16 px columns (32 px with rain and wind on the 2X)
+        cw = 32 if DISP_W >= 64 else 16
+        cols = DISP_W // cw
+        bh = 64 if cw >= 32 else 32
+        tall = bh == 64
+        n = min(5, cols * max(1, DISP_H // bh))
+    ys = (2, 11, 21, 30, 43, 53) if tall else (0, 8, 16, 24)
     for i, (day, mx, mn, code, rain, wind) in enumerate(weather["days"][1:1 + n]):
-        cx = i * cw + cw // 2
+        cx = (i % cols) * cw + cw // 2
+        if bh: ys = tuple(v + (i // cols) * bh + (DISP_H - (DISP_H // bh) * bh) // 2 for v in ((2, 11, 21, 30, 43, 53) if tall else (0, 8, 16, 24)))
         try: wd = (_days(int(day[:4]), int(day[5:7]), int(day[8:10])) + 4) % 7
         except: wd = 0
         text_c(bmp, tx()["days"][wd], cx, ys[0], C_ACC, f)
@@ -1009,7 +1100,7 @@ def draw_forecast(t):
         s = deg(mn) + "°"
         if text_w(s, f) > cw: s = deg(mn)
         text_c(bmp, s, cx, ys[3], C_SEC, f)
-        if TALL:
+        if tall:
             if rain is not None: text_c(bmp, str(int(rain)) + "%", cx, ys[4], C_ACC, f)
             if wind is not None: text_c(bmp, deg(wind) + "m/s", cx, ys[5], C_SEC, f)
 
@@ -1052,6 +1143,10 @@ def cal_prepare(t):
         if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
         elif tm in ("--:--", "hol"):              # all day: no time, the title has the whole width (a public holiday: highlight)
             tb = _line_bmp(title, C_HI if tm == "hol" else C_MAIN, f)
+            out.append((None, tb, max(0, tb.width - DISP_W)))
+        elif DISP_W - TITLE_X < 24:               # a narrow (turned) board: the time on its own line, the title under it
+            out.append((None, _line_bmp(tm, C_HI, f), 0))
+            tb = _line_bmp(title, C_MAIN, f)
             out.append((None, tb, max(0, tb.width - DISP_W)))
         else:
             tb = _line_bmp(title, C_MAIN, f)
@@ -1127,6 +1222,8 @@ def cal_step():
 def draw_calendar(t, first):
     f = tfont()
     s = date_str(t)
+    if 9 + text_w(s, f) > DISP_W: s = str(t["d"]) + " " + tx()["months"][t["m"] - 1]    # a turned board: no weekday
+    if 9 + text_w(s, f) > DISP_W: s = str(t["d"])
     lb = _lead(s, f)
     x0 = (DISP_W - (7 + 2 + text_w(s, f) - lb)) // 2   # icon (7 px of ink), 2 px, the date: centred together
     icon(bmp, "calendar", x0 - 1, 0)              # (the icon's first column is blank)
