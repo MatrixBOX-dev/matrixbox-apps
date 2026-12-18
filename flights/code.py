@@ -99,11 +99,24 @@ del _i, _rgb
 
 
 
-palette[6] = (10, 10, 10)
+palette[6] = (32, 32, 32)
+
+
+
+
+_ROADS_GREY = (10, 10, 10)
 
 
 
 SETTINGS_FILE = "flights_settings.json"
+REFRESH_CHOICES = (60, 300, 600)
+MAX_PLANES_CHOICES = (5, 10, 15, 20)
+
+def _nearest(v, choices, standard):
+
+ try: v = float(v)
+ except Exception: return standard
+ return min(choices, key=lambda c: abs(c - v))
 
 
 
@@ -121,6 +134,7 @@ DEFAULT_SETTINGS = {
 "country": "se",
 "airport": "ARN",
 "refresh": 60,
+"max_planes": 10,
 "api_key": "",
 "font": "small",
 "show_title": 1,
@@ -137,9 +151,6 @@ DEFAULT_SETTINGS = {
 
 "opensky_client_id": "",
 "opensky_client_secret": "",
-
-"plane_size": "default",
-"plane_color": "#501400",
 }
 
 settings_pv = dict(DEFAULT_SETTINGS)
@@ -224,6 +235,8 @@ def load_pv_settings():
  print("flights:", settings_note, "mode =", settings_pv["mode"])
 
  settings_pv["mode"] = "map"
+ settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
+ settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 10)
 
  for k in ("api_key", "airport"):
   settings_pv[k] = ampule.url_decoder(str(settings_pv.get(k, "")))
@@ -871,6 +884,10 @@ timeout=15)
 })
     except:
      continue
+
+   lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
+   k = math.cos(math.radians(lat0))
+   out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
    planes = out
    planes_error = ""
 
@@ -1014,6 +1031,7 @@ def _draw_basemap():
 
 
 
+ palette[5] = _ROADS_GREY
  try:
   data = _basemap_data
   if data is None or data[0:2] != b"BM":
@@ -1076,7 +1094,7 @@ def _draw_basemap():
 
 _PLANE_ICON_SIZE = 11
 _PLANE_ICON_DIRS = 8
-_PLANE_SLOTS = 16
+_PLANE_SLOTS = 20
 
 
 
@@ -1108,47 +1126,17 @@ _PLANE_NE = (
 )
 
 
-_PLANE_SMALL_SIZE = 7
-_PLANE_SMALL_N = (
-"...#...",
-"...#...",
-"...#...",
-"#######",
-"...#...",
-"..###..",
-"...#...",
-)
-_PLANE_SMALL_NE = (
-"......#",
-"...#.#.",
-"....#..",
-".#.#.#.",
-"..#....",
-"...#...",
-".......",
-)
-
-def _plane_icon_size():
-
- return _PLANE_SMALL_SIZE if settings_pv.get("plane_size") == "small" else _PLANE_ICON_SIZE
-
-def _plane_color():
-
- c = str(settings_pv.get("plane_color", "#501400"))
- try:
-  return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
- except Exception:
-  return (80, 20, 0)
+_PLANE_COLOR = (80, 20, 0)
 
 def _rot90(rows):
 
  n = len(rows)
  return tuple("".join(rows[n - 1 - x][y] for x in range(n)) for y in range(n))
 
-def _plane_patterns(small=False):
+def _plane_patterns():
 
  out = []
- n, ne = (_PLANE_SMALL_N, _PLANE_SMALL_NE) if small else (_PLANE_N, _PLANE_NE)
+ n, ne = _PLANE_N, _PLANE_NE
  for _ in range(4):
   out.append(n)
   out.append(ne)
@@ -1158,7 +1146,6 @@ def _plane_patterns(small=False):
 _plane_bitmap = None
 _plane_tilegrids = []
 _plane_size = _PLANE_ICON_SIZE
-_plane_style_dirty = False
 
 def _remove_plane_layer():
 
@@ -1180,10 +1167,10 @@ def _init_plane_sprites():
  if _plane_bitmap is not None:
   return
  _remove_plane_layer()
- size = _plane_icon_size()
+ size = _PLANE_ICON_SIZE
  _plane_size = size
  _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size, 2)
- for d, pattern in enumerate(_plane_patterns(size == _PLANE_SMALL_SIZE)):
+ for d, pattern in enumerate(_plane_patterns()):
   x0 = d * size
   for y, row in enumerate(pattern):
    for x, ch in enumerate(row):
@@ -1194,8 +1181,7 @@ def _init_plane_sprites():
  plane_palette.make_transparent(0)
 
 
- plane_palette[1] = _plane_color()
- palette[5] = (10,10,10)
+ plane_palette[1] = _PLANE_COLOR
  for _ in range(_PLANE_SLOTS):
   tg = displayio.TileGrid(
 _plane_bitmap, pixel_shader=plane_palette,
@@ -1221,14 +1207,9 @@ def _update_plane_sprites():
 
 
 
- global _plane_style_dirty
- if _plane_style_dirty:
-
-  _plane_style_dirty = False
-  _remove_plane_layer()
  _init_plane_sprites()
  stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
- n = 0 if stale else min(len(planes), _PLANE_SLOTS)
+ n = 0 if stale else min(len(planes), _PLANE_SLOTS, settings_pv.get("max_planes", 10))
  elapsed = time.monotonic() - _planes_fetched_at
  for i in range(_PLANE_SLOTS):
   tg = _plane_tilegrids[i]
@@ -1544,6 +1525,10 @@ def _flight_line(flight):
 with open("flights.html") as f:
  _html_tpl = f.read()
 
+def _options(choices, current, label):
+
+ return "".join('<option value="%d"%s>%s</option>' % (c, " selected" if c == current else "", label(c)) for c in choices)
+
 def _attr(s):
 
  return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
@@ -1604,7 +1589,8 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{ARR_ON}",    "on" if mode == "arrivals" else "")
 .replace("{BOTH_ON}",   "on" if mode == "both" else "")
 .replace("{AIRPORT}",   settings_pv["airport"])
-.replace("{REFRESH}",   str(settings_pv["refresh"]))
+.replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
+.replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), str))
 .replace("{SEL_MINI}",  sel_mini)
 .replace("{SEL_SMALL}", sel_small)
 .replace("{SEL_LARGE}", sel_large)
@@ -1616,9 +1602,6 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{MAP_LON}",     str(settings_pv.get("map_lon", 0)))
 .replace("{MAP_ZOOM}",    str(settings_pv.get("map_zoom", 8)))
 .replace("{MAP_RADIUS}",  str(settings_pv.get("map_radius_nm", 150)))
-.replace("{SIZE_DEFAULT_SEL}", "selected" if settings_pv.get("plane_size") != "small" else "")
-.replace("{SIZE_SMALL_SEL}",   "selected" if settings_pv.get("plane_size") == "small" else "")
-.replace("{PLANE_COLOR}", _attr(settings_pv.get("plane_color", "#501400")))
 .replace("{OPENSKY_CLIENT_ID}",     settings_pv.get("opensky_client_id", ""))
 .replace("{OPENSKY_CLIENT_SECRET}", settings_pv.get("opensky_client_secret", ""))
 .replace("{NOTE}",      settings_note)
@@ -1641,7 +1624,7 @@ def index(request):
 
 def _apply(p):
 
- global _pending_planes, _pending_redraw, _basemap_next_try, _plane_style_dirty
+ global _pending_planes, _pending_redraw, _basemap_next_try
  changed = False
 
 
@@ -1665,7 +1648,10 @@ settings_pv.get("opensky_client_secret", ""))
  if "mode" in p and p["mode"] == "map":
   settings_pv["mode"] = "map"; changed = True
  if "refresh" in p:
-  try: settings_pv["refresh"] = max(10, min(300, int(p["refresh"]))); changed = True
+  try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 60); changed = True
+  except: pass
+ if "max_planes" in p:
+  try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
   except: pass
  if "font" in p and p["font"] in ("mini", "small", "large"):
   settings_pv["font"] = p["font"]; changed = True
@@ -1696,17 +1682,6 @@ settings_pv.get("opensky_client_secret", ""))
   settings_pv["opensky_client_id"] = ampule.url_decoder(p["opensky_client_id"]).strip(); changed = True
  if "opensky_client_secret" in p:
   settings_pv["opensky_client_secret"] = ampule.url_decoder(p["opensky_client_secret"]).strip(); changed = True
- if "plane_size" in p and p["plane_size"] in ("default", "small"):
-  if settings_pv.get("plane_size") != p["plane_size"]:
-   _plane_style_dirty = True
-  settings_pv["plane_size"] = p["plane_size"]; changed = True
- if "plane_color" in p:
-  c = ampule.url_decoder(p["plane_color"]).strip().lower()
-
-  if len(c) == 7 and c[0] == "#" and all(ch in "0123456789abcdef" for ch in c[1:]):
-   if settings_pv.get("plane_color") != c:
-    _plane_style_dirty = True
-   settings_pv["plane_color"] = c; changed = True
  if changed:
   if json.dumps(settings_pv) == _saved:
 
@@ -1756,8 +1731,8 @@ def do_exit(request):
 
 
 
-_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "map_grayscale": "map_grayscale",
-"plane_size": "plane_size", "plane_color": "plane_color",
+_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
+"map_grayscale": "map_grayscale",
 "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
@@ -1765,8 +1740,10 @@ def _enc(text):
  return "".join(c if c.isalpha() and ord(c) < 128 or c.isdigit() or c in "-_." else "".join("%%%02X" % b for b in c.encode()) for c in str(text))
 
 def _phone_values():
+
  return dict(settings_pv, map_view={"lat": settings_pv["map_lat"], "lon": settings_pv["map_lon"],
-"zoom": settings_pv["map_zoom"]})
+"zoom": settings_pv["map_zoom"],
+"width": DISPLAY_WIDTH, "height": DISPLAY_HEIGHT})
 
 def _app_settings_set(key, value):
  if key == "map_view":
