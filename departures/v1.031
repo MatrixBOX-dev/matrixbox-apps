@@ -44,5 +44,6 @@
   "v1.027": ["The settings page takes its switches and colour lists from the same list of settings as the board, so the two cannot disagree", "The settings page no longer fails to open when an older settings file lacks one of five settings"],
   "v1.028": ["Inside the app: the list display is drawn in smaller steps that are easier to change. The screen looks exactly as before"],
   "v1.029": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.031)"],
-  "v1.030": ["Invisible padding always uses the system's blank character, so the system fonts can draw \"(\" as a bracket"]
+  "v1.030": ["Invisible padding always uses the system's blank character, so the system fonts can draw \"(\" as a bracket"],
+  "v1.031": ["Platform signs: the letter I is as wide as the other letters and digits, with a serif at the top and the foot"]
 }
