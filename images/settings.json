@@ -5,11 +5,18 @@
       "title": "Playback",
       "settings": [
         {
+          "key": "images",
+          "type": "custom",
+          "label": "Your images",
+          "screen": "images",
+          "hint": "Add pictures and GIFs from your phone, choose their shape, delete them"
+        },
+        {
           "key": "selected_gif",
           "type": "choice",
           "label": "Image shown",
           "live": true,
-          "hint": "Upload and delete images on the board's own page."
+          "hint": "The image on the panel now."
         }
       ]
     },
@@ -23,9 +30,18 @@
           "default": 0.25,
           "hint": "Full limits the colours to half strength. Lower levels stay visible.",
           "options": [
-            [1.0, "Full"],
-            [0.5, "1/2"],
-            [0.25, "1/4"]
+            [
+              1.0,
+              "Full"
+            ],
+            [
+              0.5,
+              "1/2"
+            ],
+            [
+              0.25,
+              "1/4"
+            ]
           ]
         }
       ]

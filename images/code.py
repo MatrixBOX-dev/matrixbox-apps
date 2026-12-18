@@ -172,18 +172,23 @@ def webinterface_stage(request):
 
 @ampule.route("/gifs/commit", method="POST")
 def webinterface_commit(request):
-    global _index, files
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (200, {}, json.dumps({"ok": False, "error": "Only .gif files"}))
     src = request.params.get("src")
+    r = store_image(name, (SRC if src else "images/") + name + ".part", src, request.params.get("fit"))
+    return (200, {}, json.dumps(r)) if not r.get("ok") or src else warning_resp(r)
+
+def store_image(name, part, src, fit):
+    # Keeps an uploaded file (web page and phone app): the copy (src) in images/.src, else the image,
+    # checked, then shown. fit: the shape it was made in ("fit"/"fill"), None when it has no copy.
+    global _index, files
     folder = SRC if src else "images/"
-    part = folder + name + ".part"
     final = folder + name
     try:
         os.stat(part)
     except OSError:
-        return (200, {}, json.dumps({"ok": False, "error": "Upload not found"}))
+        return {"ok": False, "error": "Upload not found"}
     try:
         if not src:          # the copy is never shown; the page checks it when it reads it
             validate_image(part)
@@ -193,7 +198,7 @@ def webinterface_commit(request):
             os.remove(part)
         except OSError:
             pass
-        return (200, {}, json.dumps({"ok": False, "error": "Not a valid image: " + str(e)}))
+        return {"ok": False, "error": "Not a valid image: " + str(e)}
     # The file is valid, so it can replace an existing file of the same name.
     try:
         os.remove(final)     # rename does not overwrite on this firmware
@@ -201,8 +206,7 @@ def webinterface_commit(request):
         pass
     os.rename(part, final)
     if src:
-        return (200, {}, json.dumps({"ok": True}))
-    fit = request.params.get("fit")
+        return {"ok": True}
     if fit in ("fit", "fill"):
         fits[name] = fit
     else:
@@ -217,22 +221,27 @@ def webinterface_commit(request):
         load_img(final)
     except Exception as e:
         print("Show failed:", e)
-        return (200, {}, json.dumps({"ok": False, "error": "Saved, but could not show it: " + str(e)}))
+        return {"ok": False, "error": "Saved, but could not show it: " + str(e)}
     files = list_images()
     if name in files:
         _index = files.index(name)
-    return warning_resp({"ok": True, "name": name})
+    return {"ok": True, "name": name}
 
 @ampule.route("/gifs/delete", method="POST")
 def webinterface_delete_image(request):
-    global reload_pending
     name = safe_name(ampule.url_decoder(request.params.get("name", "")))
     if not name:
         return (200, {}, json.dumps({"ok": False, "error": "Invalid name"}))
+    err = delete_image(name)
+    return (200, {}, json.dumps({"ok": False, "error": err} if err else {"ok": True}))
+
+def delete_image(name):
+    # Removes an image and its copy; returns an error text or None (web page and phone app).
+    global reload_pending
     try:
         os.remove("images/" + name)
     except Exception as e:
-        return (200, {}, json.dumps({"ok": False, "error": str(e)}))
+        return str(e)
     try:
         os.remove(SRC + name)
     except OSError:
@@ -242,7 +251,6 @@ def webinterface_delete_image(request):
     if name == selected_gif:
         # The loop switches to another image: the open file is gone.
         reload_pending = True
-    return (200, {}, json.dumps({"ok": True}))
 
 @ampule.route("/gifs/select", method="POST")
 def webinterface_select_image(request):
@@ -292,7 +300,16 @@ def set_brightness(value):
 # system 1.031 and later), by the keys in settings.json.
 def _phone_values():
     names = list_images()
+    items = []
+    for n in names:
+        try:
+            size = os.stat("images/" + n)[6]
+        except OSError:
+            size = 0
+        items.append({"name": n, "size": size, "fit": fits.get(n, "fit"), "copy": has_src(n)})
     return {"brightness": brightness, "selected_gif": selected_gif,
+            # the phone's images screen: the panel's size (pictures are made for it) and the images
+            "images": {"width": display.width, "height": display.height, "items": items},
             "_options": {"selected_gif": [[n, n] for n in names]}}
 
 def _phone_set(key, value):
@@ -303,11 +320,44 @@ def _phone_set(key, value):
         if value not in list_images():
             return "No such image"
         return select_image(value) or settings_error
+    if key == "images":
+        return "Pictures are sent with /system/app-upload"
     return "Not a setting of this app"
+
+# Files from the phone app (system 1.044, lib/app_settings.py). The phone makes the pictures itself,
+# as the web page does: a GIF of the panel's size (name, fit) and, before it, the copy (copy=1).
+def _phone_upload(params, path):
+    name = safe_name(params.get("name", ""))
+    if not name:
+        return "Only .gif files"
+    src = params.get("copy") in ("1", "true")
+    r = store_image(name, path, src, params.get("fit"))
+    if not r.get("ok"):
+        return r.get("error", "Upload failed")
+    if settings_error:
+        r["warning"] = settings_error
+    r.pop("ok", None)
+    return r
+
+def _phone_action(action, body):
+    name = safe_name(str(body.get("name", "")))
+    if action == "delete":
+        if not name or name not in list_images():
+            return "No such image"
+        return delete_image(name)
+    return "Unknown action"
+
+def _phone_file(params):
+    # The shown image, or with copy=1 the copy it is made from (for the shape switch)
+    name = safe_name(params.get("name", ""))
+    if not name:
+        return None
+    return app_dir() + "/" + (SRC if params.get("copy") in ("1", "true") else "images/") + name
 
 try:
     import app_settings
-    app_settings.hook = {"get": _phone_values, "set": _phone_set}
+    app_settings.hook = {"get": _phone_values, "set": _phone_set,
+                         "upload": _phone_upload, "action": _phone_action, "file": _phone_file}
 except ImportError: pass      # a system before 1.031
 
 
