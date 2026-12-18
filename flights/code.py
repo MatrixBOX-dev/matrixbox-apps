@@ -110,7 +110,7 @@ _ROADS_GREY = (10, 10, 10)
 
 SETTINGS_FILE = "flights_settings.json"
 REFRESH_CHOICES = (60, 300, 600)
-MAX_PLANES_CHOICES = (5, 10, 15, 20)
+MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)
 
 def _nearest(v, choices, standard):
 
@@ -1095,6 +1095,7 @@ def _draw_basemap():
 _PLANE_ICON_SIZE = 11
 _PLANE_ICON_DIRS = 8
 _PLANE_SLOTS = 20
+_PLANE_MAX = 150
 
 
 
@@ -1144,6 +1145,7 @@ def _plane_patterns():
  return out
 
 _plane_bitmap = None
+_plane_palette = None
 _plane_tilegrids = []
 _plane_size = _PLANE_ICON_SIZE
 
@@ -1163,7 +1165,7 @@ def _init_plane_sprites():
 
 
 
- global _plane_bitmap, _plane_tilegrids, _plane_size
+ global _plane_bitmap, _plane_tilegrids, _plane_size, _plane_palette
  if _plane_bitmap is not None:
   return
  _remove_plane_layer()
@@ -1182,10 +1184,15 @@ def _init_plane_sprites():
 
 
  plane_palette[1] = _PLANE_COLOR
- for _ in range(_PLANE_SLOTS):
+ _plane_palette = plane_palette
+ _add_plane_slots(_PLANE_SLOTS)
+
+def _add_plane_slots(count):
+
+ while len(_plane_tilegrids) < min(count, _PLANE_MAX):
   tg = displayio.TileGrid(
-_plane_bitmap, pixel_shader=plane_palette,
-tile_width=size, tile_height=size)
+_plane_bitmap, pixel_shader=_plane_palette,
+tile_width=_plane_size, tile_height=_plane_size)
   tg.hidden = True
   tile_groupgroup.append(tg)
   _plane_tilegrids.append(tg)
@@ -1209,9 +1216,12 @@ def _update_plane_sprites():
 
  _init_plane_sprites()
  stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
- n = 0 if stale else min(len(planes), _PLANE_SLOTS, settings_pv.get("max_planes", 10))
+ most = settings_pv.get("max_planes", 10) or _PLANE_MAX
+ n = 0 if stale else min(len(planes), most, _PLANE_MAX)
+ if n > len(_plane_tilegrids):
+  _add_plane_slots(n)
  elapsed = time.monotonic() - _planes_fetched_at
- for i in range(_PLANE_SLOTS):
+ for i in range(len(_plane_tilegrids)):
   tg = _plane_tilegrids[i]
   if i < n:
    p = planes[i]
@@ -1590,7 +1600,7 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{BOTH_ON}",   "on" if mode == "both" else "")
 .replace("{AIRPORT}",   settings_pv["airport"])
 .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
-.replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), str))
+.replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), lambda v: str(v) if v else "All"))
 .replace("{SEL_MINI}",  sel_mini)
 .replace("{SEL_SMALL}", sel_small)
 .replace("{SEL_LARGE}", sel_large)
