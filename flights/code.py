@@ -110,7 +110,7 @@ _ROADS_GREY = (10, 10, 10)
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
 REFRESH_CHOICES = (60, 300, 600)       # 1, 5 or 10 minutes
-MAX_PLANES_CHOICES = (5, 10, 16)       # 16 = every sprite slot (_PLANE_SLOTS)
+MAX_PLANES_CHOICES = (5, 10, 15, 20)   # 20 = every sprite slot (_PLANE_SLOTS)
 
 def _nearest(v, choices, standard):
     """The choice closest to v (older versions saved any number of seconds)."""
@@ -1094,7 +1094,7 @@ def _draw_basemap():
     # shows one of them by tile index.
 _PLANE_ICON_SIZE = 11
 _PLANE_ICON_DIRS = 8   # N, NE, E, SE, S, SW, W, NW (45-degree compass buckets)
-_PLANE_SLOTS = 16       # reusable TileGrid pool size -- plenty for this panel size
+_PLANE_SLOTS = 20       # reusable TileGrid pool size -- plenty for this panel size
 
 # Row-major 11x11 bit patterns (1 = lit pixel), one per compass direction,
 # in N,NE,E,SE,S,SW,W,NW order matching bucket = round(track/45) % 8.

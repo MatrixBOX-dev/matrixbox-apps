@@ -67,8 +67,12 @@
        "10"
       ],
       [
-       16,
-       "16"
+       15,
+       "15"
+      ],
+      [
+       20,
+       "20"
       ]
      ],
      "hint": "The ones nearest the middle of the map are shown."
