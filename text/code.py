@@ -694,7 +694,7 @@ def web_glyphs(request):
 
 @ampule.route("/", method="GET")
 def web_page(request):
-    return (200, {}, header("Display Text", app=True) + html_body + footer())
+    return (200, {}, header("Text", app=True) + html_body + footer())
 
 
 @ampule.route("/", method="POST")
