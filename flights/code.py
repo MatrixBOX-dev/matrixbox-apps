@@ -144,7 +144,6 @@ DEFAULT_SETTINGS = {
     "map_lon": 15.0293,     # center longitude
     "map_zoom": 5,          # Web Mercator zoom level (also sets the basemap's area)
     "map_radius_nm": 150,   # aircraft search radius, nautical miles
-    "map_grayscale": 1,     # 1 = request a grayscale-quantized basemap from the proxy (standard)
     # OpenSky works anonymously, but only at a much lower rate limit. Setting
     # both of these enables OAuth2 client-credentials auth (see
     # _get_opensky_token()) for a higher limit; leave either blank to stay
@@ -673,8 +672,7 @@ def _basemap_key():
     return [round(settings_pv.get("map_lat", 0), 4),
             round(settings_pv.get("map_lon", 0), 4),
             settings_pv.get("map_zoom", 8),
-            DISPLAY_WIDTH, DISPLAY_HEIGHT,
-            settings_pv.get("map_grayscale", 0)]
+            DISPLAY_WIDTH, DISPLAY_HEIGHT]
 
 def fetch_basemap(force=False):
     """Download a freshly rendered, palette-quantized basemap bitmap from the
@@ -695,8 +693,9 @@ def fetch_basemap(force=False):
     r = None
     try:
         session = _get_session()
-        url = "{}/basemap?lat={}&lon={}&zoom={}&w={}&h={}&grayscale={}".format(
-            proxy, key[0], key[1], key[2], key[3], key[4], int(key[5]))
+        # Always the grey map (the colour map is no longer offered, since 0.997).
+        url = "{}/basemap?lat={}&lon={}&zoom={}&w={}&h={}&grayscale=1".format(
+            proxy, key[0], key[1], key[2], key[3], key[4])
         r = session.get(url, timeout=20)
         if r.status_code != 200:
             basemap_error = "HTTP " + str(r.status_code)
@@ -1551,7 +1550,6 @@ def make_html():
     sel_large = "selected" if cur_fnt == "large" else ""
     chk_title = "checked" if settings_pv.get("show_title", 1) else ""
     tz_off    = str(settings_pv.get("tz_offset", 0))
-    chk_gray  = "checked" if settings_pv.get("map_grayscale", 0) else ""
     if settings_pv["mode"] == "map":
         status_txt = "Basemap: " + (basemap_error or "OK") + " | Planes: " + \
             (planes_error or (str(len(planes)) + " nearby"))
@@ -1607,7 +1605,6 @@ def make_html():
         .replace("{CHK_TITLE}",  chk_title)
         .replace("{TZ_OFFSET}",  tz_off)
         .replace("{APIKEY}",    _attr(settings_pv.get("api_key", "")))
-        .replace("{CHK_GRAYSCALE}", chk_gray)
         .replace("{MAP_LAT}",     str(settings_pv.get("map_lat", 0)))
         .replace("{MAP_LON}",     str(settings_pv.get("map_lon", 0)))
         .replace("{MAP_ZOOM}",    str(settings_pv.get("map_zoom", 8)))
@@ -1640,8 +1637,8 @@ def _apply(p):
     # the setting that changed (the map position as lat + lon + zoom).
     # Snapshot viewport-affecting values before applying any changes, so we
     # can tell afterward whether the aircraft VIEWPORT actually changed
-    # (not just whether a change arrived). A cosmetic-only change (e.g. toggling
-    # grayscale) shouldn't trigger a redundant OpenSky re-fetch: besides
+    # (not just whether a change arrived). A change that does not move the map
+    # (e.g. the update interval) shouldn't trigger a redundant OpenSky re-fetch: besides
     # being wasteful, an unlucky transient failure or momentarily-empty
     # result on that redundant fetch would silently blank out aircraft
     # that were showing just fine a moment ago, for a reason entirely
@@ -1686,8 +1683,6 @@ def _apply(p):
     if "map_radius" in p:
         try: settings_pv["map_radius_nm"] = max(5, min(250, int(float(p["map_radius"])))); changed = True
         except: pass
-    if "map_grayscale" in p:
-        settings_pv["map_grayscale"] = 1 if p["map_grayscale"] == "1" else 0; changed = True
     if "opensky_client_id" in p:
         settings_pv["opensky_client_id"] = ampule.url_decoder(p["opensky_client_id"]).strip(); changed = True
     if "opensky_client_secret" in p:
@@ -1742,7 +1737,6 @@ def do_exit(request):
 # by the keys in settings.json, each the same way as a change from the page. "map_view" is the
 # phone's view of map_lat, map_lon and map_zoom.
 _PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
-          "map_grayscale": "map_grayscale",
           "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
