@@ -47,8 +47,9 @@
 
 <div class="card">
 <div class="section-title">Scale</div>
-<div class="range-wrap"><input type="range" id="scl" min="1" max="6" step="1" oninput="rv('scl_v',this.value+'\u00d7')" onchange="p('scale='+this.value)"><span class="range-val" id="scl_v">1&times;</span></div>
+<div class="range-wrap"><input type="range" id="scl" min="1" max="3" step="1" oninput="rv('scl_v',this.value+'\u00d7')" onchange="p('scale='+this.value)"><span class="range-val" id="scl_v">1&times;</span></div>
 <div class="cap"><span>Normal</span><span>Biggest</span></div>
+<div class="hint">Not used in the graph.</div>
 </div>
 
 <div class="card">
@@ -236,7 +237,7 @@ document.getElementById("bcol").value=d.border_color||"#5a5a66";
 var ss=d.scroll_speed||3,ls2=d.list_speed||3;
 document.getElementById("sspd").value=ss;rv("sspd_v",ss);
 var br=d.brightness||5;document.getElementById("bri").value=br;rv("bri_v",br);
-var sc=d.scale||1;document.getElementById("scl").value=sc;rv("scl_v",sc+"\u00d7");
+var sc=Math.min(3,d.scale||1);document.getElementById("scl").value=sc;rv("scl_v",sc+"\u00d7");
 document.getElementById("lspd").value=ls2;rv("lspd_v",ls2);
 var m=d.mode||"scroll";setOn("m_",m);
 document.getElementById("graph_opts").style.display=m==="graph"?"":"none";
