@@ -105,9 +105,9 @@
      "label": "Scale",
      "default": 1,
      "min": 1,
-     "max": 6,
+     "max": 3,
      "step": 1,
-     "hint": "Makes everything bigger. If it is too big for the board or the font, the biggest size that fits is used."
+     "hint": "Makes the ticker and the list bigger. Not used in the graph. If it is too big for the board or the font, the biggest size that fits is used."
     },
     {
      "key": "brightness",
