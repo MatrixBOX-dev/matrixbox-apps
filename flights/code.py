@@ -110,7 +110,7 @@ _ROADS_GREY = (10, 10, 10)
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
 REFRESH_CHOICES = (60, 300, 600)       # 1, 5 or 10 minutes
-MAX_PLANES_CHOICES = (5, 10, 15, 20)   # 20 = every sprite slot (_PLANE_SLOTS)
+MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)   # 0 = all (up to _PLANE_MAX)
 
 def _nearest(v, choices, standard):
     """The choice closest to v (older versions saved any number of seconds)."""
@@ -1094,7 +1094,8 @@ def _draw_basemap():
     # shows one of them by tile index.
 _PLANE_ICON_SIZE = 11
 _PLANE_ICON_DIRS = 8   # N, NE, E, SE, S, SW, W, NW (45-degree compass buckets)
-_PLANE_SLOTS = 20       # reusable TileGrid pool size -- plenty for this panel size
+_PLANE_SLOTS = 20       # TileGrids made at the start; more are added when more planes are shown
+_PLANE_MAX = 150        # most planes ever drawn ("All"), so memory and drawing time stay in bounds
 
 # Row-major 11x11 bit patterns (1 = lit pixel), one per compass direction,
 # in N,NE,E,SE,S,SW,W,NW order matching bucket = round(track/45) % 8.
@@ -1144,6 +1145,7 @@ def _plane_patterns():
     return out
 
 _plane_bitmap = None
+_plane_palette = None
 _plane_tilegrids = []
 _plane_size = _PLANE_ICON_SIZE   # size of the sprites
 
@@ -1163,7 +1165,7 @@ def _init_plane_sprites():
     first). Appends the TileGrids to `tile_groupgroup` (the same Group that
     already holds the background `tile_group`, see lib/load_screen.py) so
     they render on top of whatever basemap is currently in `window`."""
-    global _plane_bitmap, _plane_tilegrids, _plane_size
+    global _plane_bitmap, _plane_tilegrids, _plane_size, _plane_palette
     if _plane_bitmap is not None:
         return
     _remove_plane_layer()  # drop sprites left behind by an earlier run that crashed
@@ -1182,10 +1184,15 @@ def _init_plane_sprites():
     # Darker orange, like the plane drawn for this app, at this app's dimmed
     # brightness. This sprite has its OWN local Palette, not the shared one.
     plane_palette[1] = _PLANE_COLOR
-    for _ in range(_PLANE_SLOTS):
+    _plane_palette = plane_palette
+    _add_plane_slots(_PLANE_SLOTS)
+
+def _add_plane_slots(count):
+    """Adds hidden plane TileGrids until there are `count` (at most _PLANE_MAX)."""
+    while len(_plane_tilegrids) < min(count, _PLANE_MAX):
         tg = displayio.TileGrid(
-            _plane_bitmap, pixel_shader=plane_palette,
-            tile_width=size, tile_height=size)
+            _plane_bitmap, pixel_shader=_plane_palette,
+            tile_width=_plane_size, tile_height=_plane_size)
         tg.hidden = True
         tile_groupgroup.append(tg)
         _plane_tilegrids.append(tg)
@@ -1209,9 +1216,12 @@ def _update_plane_sprites():
     fresh fetch for the new view just hasn't completed yet."""
     _init_plane_sprites()
     stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
-    n = 0 if stale else min(len(planes), _PLANE_SLOTS, settings_pv.get("max_planes", 10))
+    most = settings_pv.get("max_planes", 10) or _PLANE_MAX
+    n = 0 if stale else min(len(planes), most, _PLANE_MAX)
+    if n > len(_plane_tilegrids):
+        _add_plane_slots(n)
     elapsed = time.monotonic() - _planes_fetched_at
-    for i in range(_PLANE_SLOTS):
+    for i in range(len(_plane_tilegrids)):
         tg = _plane_tilegrids[i]
         if i < n:
             p = planes[i]
@@ -1590,7 +1600,7 @@ def make_html():
         .replace("{BOTH_ON}",   "on" if mode == "both" else "")
         .replace("{AIRPORT}",   settings_pv["airport"])
         .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
-        .replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), str))
+        .replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), lambda v: str(v) if v else "All"))
         .replace("{SEL_MINI}",  sel_mini)
         .replace("{SEL_SMALL}", sel_small)
         .replace("{SEL_LARGE}", sel_large)

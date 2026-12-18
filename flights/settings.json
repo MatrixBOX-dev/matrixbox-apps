@@ -73,6 +73,18 @@
       [
        20,
        "20"
+      ],
+      [
+       30,
+       "30"
+      ],
+      [
+       50,
+       "50"
+      ],
+      [
+       0,
+       "All"
       ]
      ],
      "hint": "The ones nearest the middle of the map are shown."
