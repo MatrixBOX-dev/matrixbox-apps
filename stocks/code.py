@@ -6,8 +6,9 @@ from load_screen import *
 
 microcontroller.cpu.frequency = 160000000
 
-DISP_W = settings["width"]
-DISP_H = settings["height"]
+
+DISP_W = load_screen.display.width
+DISP_H = load_screen.display.height
 PANEL_W = DISP_W
 PANEL_H = DISP_H
 SCALE = 1
@@ -392,8 +393,80 @@ _GRAPH_PARAMS = {
 "1mo": ("1mo", "1d"),
 }
 
-def _render_list_rows(bmp, parts, y_offset, f, bmp_w, bmp_h):
+def _pill_w(pct_str, f):
+ return ARROW_W + _text_w(pct_str, f) + 6
 
+def _list_lines(parts, f, w):
+
+
+
+ if DISP_H <= DISP_W or all(5 + _text_w(sym + " " + price, f) + 3 + _pill_w(pct, f) + 2 <= w for sym, price, pct, up in parts):
+  return 1
+ if all(5 + _text_w(sym + " " + price, f) <= w for sym, price, pct, up in parts):
+  return 2
+ return 3
+
+def _fit(s, f, w):
+
+ while _text_w(s, f) > w and "." in s:
+  head, tail = s.split(".", 1)
+  end = tail.lstrip("0123456789")
+  digits = tail[:len(tail) - len(end)]
+  s = head + ("." + digits[:-1] if len(digits) > 1 else "") + end
+ return s
+
+def _list_font(parts):
+
+ f = current_font
+ if f is not font_small and DISP_H > DISP_W and any(5 + max(_text_w(sym, f), _text_w(price, f)) > DISP_W for sym, price, pct, up in parts):
+  return font_small
+ return f
+
+def _render_stacked_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n):
+
+ fh = f["fontheight"]
+ lh = fh + ROW_PAD
+ row_h = n * lh
+ for i, (sym, price, pct_str, up) in enumerate(parts):
+  y = y_offset + 1 + i * row_h
+  if y - 1 >= bmp_h:
+   break
+  col = C_GREEN if up else C_RED
+  if cfg.get("background", 1):
+   _rect(bmp, 0, y - 1, bmp_w, row_h, C_ZEBRA if i % 2 == 0 else C_PANEL)
+  _rect(bmp, 0, y - 1, 2, row_h, col)
+  room = bmp_w - 4
+  if n == 2:
+   _render_text_to_bmp(bmp, sym + " " + price, 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
+  else:
+   _render_text_to_bmp(bmp, sym, 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
+   y += lh
+   _render_text_to_bmp(bmp, _fit(price, f, room), 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
+  y += lh
+
+  pct = pct_str if _pill_w(pct_str, f) <= room else _fit(pct_str, f, room - 6 - ARROW_W)
+  pill_h = _ink(f)[1] + 2
+  pill_y = y + (fh - pill_h) // 2
+  pill_w = _pill_w(pct, f)
+  if pill_w <= room:
+   pill_x = bmp_w - pill_w - 2
+   _rect(bmp, pill_x, pill_y, pill_w, pill_h, C_GREEN_DIM if up else C_RED_DIM)
+   ax = pill_x + 3
+  else:
+   ax = 3
+   if ax + ARROW_W + _text_w(pct, f) > bmp_w: ax = 2 - ARROW_W
+  pty = _ty(f, pill_y, pill_h)
+  ay = _arrow_y(f, pty)
+  if up:
+   _draw_arrow_up(bmp, ax, ay, col, bmp_w, bmp_h)
+  else:
+   _draw_arrow_down(bmp, ax, ay, col, bmp_w, bmp_h)
+  _render_text_to_bmp(bmp, pct, ax + ARROW_W, pty, col, f, bmp_w, bmp_h)
+
+def _render_list_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n=1):
+
+ if n > 1:
+  return _render_stacked_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n)
  fh = f["fontheight"]
  row_h = fh + ROW_PAD
  for i, (sym, price, pct_str, up) in enumerate(parts):
@@ -432,9 +505,10 @@ def build_list_bitmap():
   display.root_group = displayio.Group()
   return
 
- f = current_font
+ f = _list_font(parts)
  fh = f["fontheight"]
- row_h = fh + ROW_PAD
+ n = _list_lines(parts, f, DISP_W)
+ row_h = (fh + ROW_PAD) * n
  one_set_h = len(parts) * row_h + 1
 
  if one_set_h <= DISP_H:
@@ -442,15 +516,15 @@ def build_list_bitmap():
   total_h = DISP_H
   list_bmp = displayio.Bitmap(DISP_W, total_h, 16)
   list_bmp.fill(C_BLACK)
-  _render_list_rows(list_bmp, parts, 0, f, DISP_W, total_h)
+  _render_list_rows(list_bmp, parts, 0, f, DISP_W, total_h, n)
   list_h = 0
  else:
 
   total_h = one_set_h + DISP_H + one_set_h
   list_bmp = displayio.Bitmap(DISP_W, total_h, 16)
   list_bmp.fill(C_BLACK)
-  _render_list_rows(list_bmp, parts, 0, f, DISP_W, total_h)
-  _render_list_rows(list_bmp, parts, one_set_h + DISP_H, f, DISP_W, total_h)
+  _render_list_rows(list_bmp, parts, 0, f, DISP_W, total_h, n)
+  _render_list_rows(list_bmp, parts, one_set_h + DISP_H, f, DISP_W, total_h, n)
   list_h = one_set_h + DISP_H
 
  list_scroll_y = 0
@@ -550,18 +624,33 @@ def build_graph_bitmap():
 
 
   lbl_h = _ink(f)[1] + 2
-  lbl_w = min(DISP_W, _text_w(label_sym + pct_str, f) + 6)
-  _card(bmp, 0, 0, lbl_w, lbl_h, C_PANEL, C_EDGE)
-  lty = _ty(f, 0, lbl_h)
-  end_x = _render_text_to_bmp(bmp, label_sym, 3, lty, C_TEXT, f, DISP_W, DISP_H)
-  _render_text_to_bmp(bmp, pct_str, end_x, lty, col, f, DISP_W, DISP_H)
   last_s = _fmt_price(closes[-1])
   last_w = _text_w(last_s, f)
-  if lbl_w + last_w + 8 < DISP_W:
-   _render_text_to_bmp(bmp, last_s, DISP_W - last_w - 2, lty, C_TEXT, f, DISP_W, DISP_H)
+  lbl_w = _text_w(label_sym + pct_str, f) + 6
+  tall = DISP_H > DISP_W
+  if lbl_w <= DISP_W:
+   _card(bmp, 0, 0, lbl_w, lbl_h, C_PANEL, C_EDGE)
+   lty = _ty(f, 0, lbl_h)
+   end_x = _render_text_to_bmp(bmp, label_sym, 3, lty, C_TEXT, f, DISP_W, DISP_H)
+   _render_text_to_bmp(bmp, pct_str, end_x, lty, col, f, DISP_W, DISP_H)
+   top = lbl_h
+   if lbl_w + last_w + 8 < DISP_W:
+    _render_text_to_bmp(bmp, last_s, DISP_W - last_w - 2, lty, C_TEXT, f, DISP_W, DISP_H)
+   elif tall:
+    top += lbl_h
+    _render_text_to_bmp(bmp, _fit(last_s, f, DISP_W - 3), 3, _ty(f, lbl_h, lbl_h), C_TEXT, f, DISP_W, DISP_H)
+  else:
+
+   _card(bmp, 0, 0, DISP_W, lbl_h, C_PANEL, C_EDGE)
+   _render_text_to_bmp(bmp, label_sym.strip(), 3, _ty(f, 0, lbl_h), C_TEXT, f, DISP_W, DISP_H)
+   _render_text_to_bmp(bmp, _fit(pct_str, f, DISP_W - 3), 3, _ty(f, lbl_h, lbl_h), col, f, DISP_W, DISP_H)
+   top = 2 * lbl_h
+   if tall:
+    _render_text_to_bmp(bmp, _fit(last_s, f, DISP_W - 3), 3, _ty(f, top, lbl_h), C_TEXT, f, DISP_W, DISP_H)
+    top += lbl_h
 
 
-  y0 = lbl_h + 2
+  y0 = top + 2
   y1 = DISP_H - 1
   H  = y1 - y0 + 1
   mn = min(closes)
@@ -643,12 +732,24 @@ def splash():
 
  word_w = _text_w(word, fl)
  block_w = icon_w + gap + word_w
- x_icon = max(0, (DISP_W - block_w) // 2)
- x_word = x_icon + icon_w + gap
- y_block = max(0, (DISP_H - (mh + 2 + lh)) // 2)
- y_word = y_block + mh + 2
- y_icon = y_word + (lh - icon_h) // 2
- tiny_x = max(0, (DISP_W - _text_w(tiny, fm)) // 2)
+ if block_w <= DISP_W:
+  x_icon = max(0, (DISP_W - block_w) // 2)
+  x_word = x_icon + icon_w + gap
+  y_block = max(0, (DISP_H - (mh + 2 + lh)) // 2)
+  y_word = y_block + mh + 2
+  y_icon = y_word + (lh - icon_h) // 2
+ else:
+
+  if word_w > DISP_W:
+   fl = font_small
+   lh = fl["fontheight"]
+   word_w = _text_w(word, fl)
+  y_block = max(0, (DISP_H - (mh + 2 + icon_h + gap + lh)) // 2)
+  x_icon = max(0, (DISP_W - icon_w) // 2)
+  y_icon = y_block + mh + 2
+  x_word = max(0, (DISP_W - word_w) // 2)
+  y_word = y_icon + icon_h + gap
+ tiny_x = (DISP_W - _text_w(tiny, fm)) // 2
 
  path = _trend_path()
  sb = displayio.Bitmap(DISP_W, DISP_H, 16)
@@ -665,7 +766,7 @@ def splash():
    load_settings.app_running = False
    break
   sb.fill(C_BLACK)
-  _render_text_to_bmp(sb, tiny, tiny_x, y_block, C_ORANGE, fm, DISP_W, DISP_H)
+  if tiny_x >= 0: _render_text_to_bmp(sb, tiny, tiny_x, y_block, C_ORANGE, fm, DISP_W, DISP_H)
 
 
   p = min(1.0, max(0.0, (t - 0.15) / 0.7))
