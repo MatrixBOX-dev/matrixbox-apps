@@ -7,7 +7,7 @@ ampule.routes.clear()
 # (also here, for clarity).
 init_display(bit_depth=5)
 try: import code
-except: 
+except Exception: 
     print("Could not use bit_depth 5 - using 4")
     init_display(bit_depth=4)
     import code
