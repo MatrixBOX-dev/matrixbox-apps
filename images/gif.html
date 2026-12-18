@@ -31,12 +31,12 @@
   <div class="section-title">Upload</div>
   <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a picture">
     <div class="drop-title">Drop a picture here</div>
-    <div class="drop-help">or click to choose a file<br>GIF (also animated), JPEG or PNG. Pictures are scaled to the panel.</div>
+    <div class="drop-help">or click to choose a file<br>GIF (also animated), JPEG or PNG. Everything is scaled to the panel.</div>
     <input type="file" id="fi" accept=".gif,.jpg,.jpeg,.png,.webp,.heic,image/*" style="display:none">
   </div>
   <div class="ubar" id="upload-bar" style="display:none"><div class="ubar-fill" id="upload-fill"></div></div>
   <div class="status" id="upload-status" aria-live="polite"></div>
-  <p class="field-help" style="margin-top:12px">JPEG and PNG pictures</p>
+  <p class="field-help" style="margin-top:12px">Pictures that do not have the panel's shape</p>
   <div class="seg" id="fit-seg">
     <button type="button" data-v="fit">Whole picture</button>
     <button type="button" data-v="fill">Fill the panel</button>
@@ -132,81 +132,177 @@
     });
   }
 
-  // ---- pictures (JPEG, PNG, ...) become a GIF of the panel's size, here in the browser
-  // Median cut: at most 256 colours; a picture with fewer keeps its exact colours.
-  function quantize(px){
-    var n = px.length / 4, i, seen = {}, uniq = [];
-    for(i = 0; i < n; i++){
-      var c = px[i*4] << 16 | px[i*4+1] << 8 | px[i*4+2];
-      if(!(c in seen)){ seen[c] = uniq.length; uniq.push(c); if(uniq.length > 256) break; }
+  // ---- every picture becomes a GIF of the panel's size, here in the browser (no server needed)
+  // Reads a GIF and hands each whole RGBA frame to onFrame (sub-images, local colours, transparency, disposal, interlace).
+  function decodeGif(u8, onFrame){
+    var p = 0;
+    function r16(){ var v = u8[p] | u8[p+1] << 8; p += 2; return v; }
+    function table(n){ var t = u8.subarray(p, p + 3 * n); p += 3 * n; return t; }
+    function blocks(){ var out = [], n; while((n = u8[p++])){ out.push(u8.subarray(p, p + n)); p += n; } return out; }
+    if(String.fromCharCode(u8[0], u8[1], u8[2]) !== "GIF") throw new Error("not a GIF");
+    p = 6;
+    var W = r16(), H = r16(), f = u8[p]; p += 3;
+    var gct = f & 0x80 ? table(2 << (f & 7)) : null;
+    var canvas = new Uint8ClampedArray(W * H * 4), count = 0, gce = {};
+    while(p < u8.length){
+      var b = u8[p++];
+      if(b === 0x3B) break;
+      if(b === 0x21){
+        var label = u8[p++];
+        if(label === 0xF9){ var d = blocks()[0]; gce = {disp: d[0] >> 2 & 7, tr: d[0] & 1 ? d[3] : -1, delay: d[1] | d[2] << 8}; }
+        else blocks();
+        continue;
+      }
+      if(b !== 0x2C) break;
+      var x = r16(), y = r16(), w = r16(), h = r16(), lf = u8[p++];
+      var ct = lf & 0x80 ? table(2 << (lf & 7)) : gct;
+      var minSize = u8[p++], parts = blocks(), len = 0, i;
+      parts.forEach(function(q){ len += q.length; });
+      var data = new Uint8Array(len), o = 0;
+      parts.forEach(function(q){ data.set(q, o); o += q.length; });
+      var idx = lzwDecode(data, minSize, w * h);
+      if(lf & 0x40){   // interlaced rows: 0,8,..  4,12,..  2,6,..  1,3,..
+        var de = new Uint8Array(w * h), row = 0;
+        [[0, 8], [4, 8], [2, 4], [1, 2]].forEach(function(s){
+          for(var yy = s[0]; yy < h; yy += s[1]) de.set(idx.subarray(row++ * w, row * w), yy * w);
+        });
+        idx = de;
+      }
+      var saved = gce.disp === 3 ? canvas.slice() : null;
+      for(var yy2 = 0; yy2 < h; yy2++) for(var xx = 0; xx < w; xx++){
+        var c = idx[yy2 * w + xx], X = x + xx, Y = y + yy2;
+        if(c === gce.tr || X >= W || Y >= H || !ct || 3 * c >= ct.length) continue;
+        var q4 = (Y * W + X) * 4;
+        canvas[q4] = ct[3*c]; canvas[q4+1] = ct[3*c+1]; canvas[q4+2] = ct[3*c+2]; canvas[q4+3] = 255;
+      }
+      onFrame(canvas, W, H, gce.delay || 0); count++;
+      if(gce.disp === 2){
+        for(yy2 = y; yy2 < Math.min(y + h, H); yy2++) canvas.fill(0, (yy2 * W + x) * 4, (yy2 * W + Math.min(x + w, W)) * 4);
+      } else if(saved) canvas = saved;
+      gce = {};
     }
-    var pal = [], idx = new Uint8Array(n);
-    if(uniq.length <= 256){
-      for(i = 0; i < uniq.length; i++) pal.push([uniq[i] >> 16, uniq[i] >> 8 & 255, uniq[i] & 255]);
-      for(i = 0; i < n; i++) idx[i] = seen[px[i*4] << 16 | px[i*4+1] << 8 | px[i*4+2]];
-      return {pal: pal, idx: idx};
+    if(!count) throw new Error("no pictures in this GIF");
+    return {w: W, h: H};
+  }
+  function lzwDecode(data, minSize, n){
+    var out = new Uint8Array(n), op = 0, clear = 1 << minSize, size = minSize + 1, next = clear + 2;
+    var prefix = new Int16Array(4096), suffix = new Uint8Array(4096), first = new Uint8Array(4096), stack = new Uint8Array(4097);
+    for(var i = 0; i < clear; i++){ suffix[i] = first[i] = i; }
+    var prev = -1, acc = 0, bits = 0, dp = 0;
+    while(op < n){
+      while(bits < size && dp < data.length){ acc |= data[dp++] << bits; bits += 8; }
+      if(bits < size) break;
+      var code = acc & (1 << size) - 1; acc >>>= size; bits -= size;
+      if(code === clear){ size = minSize + 1; next = clear + 2; prev = -1; continue; }
+      if(code === clear + 1) break;
+      var sp = 0, c = code;
+      if(prev < 0){ out[op++] = code; prev = code; continue; }
+      if(code >= next){ stack[sp++] = first[prev]; c = prev; }
+      while(c >= clear){ stack[sp++] = suffix[c]; c = prefix[c]; }
+      stack[sp++] = c;
+      if(next < 4096){ prefix[next] = prev; suffix[next] = c; first[next] = first[prev]; next++;
+        if(next === 1 << size && size < 12) size++; }
+      while(sp && op < n) out[op++] = stack[--sp];
+      prev = code;
     }
-    var all = [];
-    for(i = 0; i < n; i++) all.push(i);
+    return out;
+  }
+  // Up to 255 colours by median cut over (a sample of) every frame; index 255 means "as before".
+  function makePalette(frames){
+    var seen = new Map(), all = [], i, f, px;
+    for(f = 0; f < frames.length && seen.size <= 255; f++){
+      px = frames[f];
+      for(i = 0; i < px.length; i += 4){
+        var c = px[i] << 16 | px[i+1] << 8 | px[i+2];
+        if(!seen.has(c)){ seen.set(c, seen.size); if(seen.size > 255) break; }
+      }
+    }
+    if(seen.size <= 255){ var pal = []; seen.forEach(function(v, c){ pal.push([c >> 16, c >> 8 & 255, c & 255]); }); return pal; }
+    var total = frames.length * frames[0].length / 4, step = Math.max(1, Math.floor(total / 40000));
+    for(f = 0; f < frames.length; f++) for(i = 0; i < frames[f].length; i += 4 * step) all.push([frames[f][i], frames[f][i+1], frames[f][i+2]]);
     var boxes = [all];
-    while(boxes.length < 256){
+    while(boxes.length < 255){
       var best = -1, bestRange = 0, ch = 0;
       boxes.forEach(function(b, bi){
         if(b.length < 2) return;
         for(var c = 0; c < 3; c++){
           var lo = 255, hi = 0;
-          for(var j = 0; j < b.length; j++){ var v = px[b[j]*4+c]; if(v < lo) lo = v; if(v > hi) hi = v; }
+          for(var j = 0; j < b.length; j++){ var v = b[j][c]; if(v < lo) lo = v; if(v > hi) hi = v; }
           if(hi - lo > bestRange){ bestRange = hi - lo; best = bi; ch = c; }
         }
       });
       if(best < 0) break;
-      var box = boxes[best].sort(function(a, b){ return px[a*4+ch] - px[b*4+ch]; });
-      var mid = box.length >> 1;
+      var box = boxes[best].sort(function(a, b){ return a[ch] - b[ch]; }), mid = box.length >> 1;
       boxes.splice(best, 1, box.slice(0, mid), box.slice(mid));
     }
-    boxes.forEach(function(b, bi){
+    return boxes.map(function(b){
       var s = [0, 0, 0];
-      b.forEach(function(p){ s[0] += px[p*4]; s[1] += px[p*4+1]; s[2] += px[p*4+2]; idx[p] = bi; });
-      pal.push([Math.round(s[0] / b.length), Math.round(s[1] / b.length), Math.round(s[2] / b.length)]);
+      b.forEach(function(q){ s[0] += q[0]; s[1] += q[1]; s[2] += q[2]; });
+      return [Math.round(s[0] / b.length), Math.round(s[1] / b.length), Math.round(s[2] / b.length)];
     });
-    return {pal: pal, idx: idx};
   }
-  // A one-frame GIF89a (LZW as in the GIF spec, 8-bit codes)
-  function encodeGif(w, h, pal, idx){
+  function mapPixels(px, pal, cache){
+    var n = px.length / 4, idx = new Uint8Array(n);
+    for(var i = 0; i < n; i++){
+      var r = px[i*4], g = px[i*4+1], b = px[i*4+2], key = r << 16 | g << 8 | b, k = cache.get(key);
+      if(k === undefined){
+        var bestD = 1e9;
+        for(var j = 0; j < pal.length; j++){
+          var dr = r - pal[j][0], dg = g - pal[j][1], db = b - pal[j][2], d = 2*dr*dr + 4*dg*dg + 3*db*db;
+          if(d < bestD){ bestD = d; k = j; }
+        }
+        cache.set(key, k);
+      }
+      idx[i] = k;
+    }
+    return idx;
+  }
+  // GIF89a, looping. After the first frame only the box that changed is stored, unchanged pixels see-through.
+  function encodeGif(W, H, pal, frames){
     var out = [];
     function b(v){ out.push(v & 255); }
     function w16(v){ b(v); b(v >> 8); }
-    "GIF89a".split("").forEach(function(c){ b(c.charCodeAt(0)); });
-    w16(w); w16(h); b(0xF7); b(0); b(0);
+    function bytes(a){ for(var i = 0; i < a.length; i++) out.push(a[i]); }
+    bytes([71, 73, 70, 56, 57, 97]); w16(W); w16(H); b(0xF7); b(0); b(0);
     for(var i = 0; i < 256; i++){ var c = pal[i] || [0, 0, 0]; b(c[0]); b(c[1]); b(c[2]); }
-    b(0x21); b(0xF9); b(4); b(0); w16(500); b(0); b(0);   // one frame: next look after 5 s
-    b(0x2C); w16(0); w16(0); w16(w); w16(h); b(0);
-    b(8);
-    var data = [], acc = 0, nbits = 0, size = 9, next = 258, dict = new Map();
-    function emit(code){
-      acc |= code << nbits; nbits += size;
-      while(nbits >= 8){ data.push(acc & 255); acc >>>= 8; nbits -= 8; }
-    }
-    emit(256);
-    var prefix = idx[0];
-    for(var p = 1; p < idx.length; p++){
-      var k = idx[p], key = prefix << 8 | k;
-      if(dict.has(key)){ prefix = dict.get(key); continue; }
-      emit(prefix);
-      if(next === 4096){ emit(256); dict.clear(); next = 258; size = 9; }
-      else { if(next >= 1 << size) size++; dict.set(key, next++); }
-      prefix = k;
-    }
-    emit(prefix); emit(257);
-    if(nbits > 0) data.push(acc & 255);
-    for(var s = 0; s < data.length; s += 255){
-      var part = data.slice(s, s + 255); b(part.length);
-      for(var j = 0; j < part.length; j++) out.push(part[j]);
-    }
-    b(0); b(0x3B);
+    if(frames.length > 1){ b(0x21); b(0xFF); b(11); bytes("NETSCAPE2.0".split("").map(function(s){ return s.charCodeAt(0); })); b(3); b(1); w16(0); b(0); }
+    var prev = null;
+    frames.forEach(function(fr){
+      var x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1, idx = fr.idx, tr = false;
+      if(prev){
+        x0 = W; y0 = H; x1 = -1; y1 = -1;
+        for(var y = 0; y < H; y++) for(var x = 0; x < W; x++) if(idx[y*W+x] !== prev[y*W+x]){
+          if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y;
+        }
+        if(x1 < 0){ x0 = y0 = x1 = y1 = 0; }
+        var sub = new Uint8Array((x1 - x0 + 1) * (y1 - y0 + 1)), o = 0;
+        for(y = y0; y <= y1; y++) for(x = x0; x <= x1; x++) sub[o++] = idx[y*W+x] === prev[y*W+x] ? 255 : idx[y*W+x];
+        idx = sub; tr = true;
+      }
+      prev = fr.idx;
+      b(0x21); b(0xF9); b(4); b(tr ? 5 : 4); w16(fr.delay); b(tr ? 255 : 0); b(0);
+      b(0x2C); w16(x0); w16(y0); w16(x1 - x0 + 1); w16(y1 - y0 + 1); b(0);
+      b(8);
+      var data = [], acc = 0, nbits = 0, size = 9, next = 258, dict = new Map();
+      function emit(code){ acc |= code << nbits; nbits += size; while(nbits >= 8){ data.push(acc & 255); acc >>>= 8; nbits -= 8; } }
+      emit(256);
+      var prefix = idx[0];
+      for(var q = 1; q < idx.length; q++){
+        var k = idx[q], key = prefix << 8 | k;
+        if(dict.has(key)){ prefix = dict.get(key); continue; }
+        emit(prefix);
+        if(next === 4096){ emit(256); dict.clear(); next = 258; size = 9; }
+        else { if(next >= 1 << size) size++; dict.set(key, next++); }
+        prefix = k;
+      }
+      emit(prefix); emit(257);
+      if(nbits > 0) data.push(acc & 255);
+      for(var s = 0; s < data.length; s += 255){ var part = data.slice(s, s + 255); b(part.length); bytes(part); }
+      b(0);
+    });
+    b(0x3B);
     return new Uint8Array(out);
   }
-
   // "Whole picture" shows all of it with black edges, "Fill the panel" cuts off what sticks out.
   var fitMode = localStorage.getItem("images_fit") || "fit";
   function markFit(){
@@ -217,32 +313,56 @@
   });
   markFit();
 
-  function toGif(f){
-    return Promise.all([fetch("/state").then(json), new Promise(function(ok, no){
+  // Scales one picture (an image or a canvas of sw x sh) onto a black panel of W x H; returns its RGBA pixels.
+  function toPanel(src, sw, sh, W, H){
+    var k = fitMode === "fill" ? Math.max(W / sw, H / sh) : Math.min(W / sw, H / sh);
+    var dw = Math.max(1, Math.round(sw * k)), dh = Math.max(1, Math.round(sh * k));
+    // Halve in steps first: one big step down loses detail in some browsers
+    while(sw / 2 >= dw && sh / 2 >= dh){
+      var half = document.createElement("canvas");
+      half.width = sw = Math.round(sw / 2); half.height = sh = Math.round(sh / 2);
+      var hc = half.getContext("2d"); hc.imageSmoothingQuality = "high";
+      hc.drawImage(src, 0, 0, sw, sh); src = half;
+    }
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var c = cv.getContext("2d");
+    c.fillStyle = "#000"; c.fillRect(0, 0, W, H);    // see-through parts stay dark on the LEDs
+    c.imageSmoothingEnabled = k < 1;                  // made bigger: keep the pixels sharp
+    c.imageSmoothingQuality = "high";
+    c.drawImage(src, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
+    return c.getImageData(0, 0, W, H).data;
+  }
+  function openImage(f){
+    return new Promise(function(ok, no){
       var img = new Image(), url = URL.createObjectURL(f);
       img.onload = function(){ URL.revokeObjectURL(url); ok(img); };
       img.onerror = function(){ URL.revokeObjectURL(url); no(new Error("this browser cannot open this picture")); };
       img.src = url;
-    })]).then(function(r){
-      var W = r[0].width || 64, H = r[0].height || 32, img = r[1];
-      var iw = img.naturalWidth, ih = img.naturalHeight;
-      var k = fitMode === "fill" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
-      var dw = Math.max(1, Math.round(iw * k)), dh = Math.max(1, Math.round(ih * k));
-      // Halve in steps first: one big step down loses detail in some browsers
-      var src = img, sw = iw, sh = ih;
-      while(sw / 2 >= dw && sh / 2 >= dh){
-        var half = document.createElement("canvas");
-        half.width = sw = Math.round(sw / 2); half.height = sh = Math.round(sh / 2);
-        var hc = half.getContext("2d"); hc.imageSmoothingQuality = "high";
-        hc.drawImage(src, 0, 0, sw, sh); src = half;
-      }
-      var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-      var c = cv.getContext("2d");
-      c.fillStyle = "#000"; c.fillRect(0, 0, W, H);    // see-through parts stay dark on the LEDs
-      c.imageSmoothingQuality = "high";
-      c.drawImage(src, Math.round((W - dw) / 2), Math.round((H - dh) / 2), dw, dh);
-      var q = quantize(c.getImageData(0, 0, W, H).data);
-      return new Blob([encodeGif(W, H, q.pal, q.idx)], {type: "image/gif"});
+    });
+  }
+  // Resolves to the file to upload: a GIF of the panel's size. A GIF that already fits goes up unchanged.
+  function toGif(f, isGif){
+    return fetch("/state").then(json).then(function(st){
+      var W = st.width || 64, H = st.height || 32, frames = [];
+      var made = isGif ? f.arrayBuffer().then(function(buf){
+        var u8 = new Uint8Array(buf);
+        if(u8[6] + (u8[7] << 8) === W && u8[8] + (u8[9] << 8) === H) return null;
+        var fc = document.createElement("canvas"), fx = null;
+        decodeGif(u8, function(px, w, h, delay){
+          if(!fx){ fc.width = w; fc.height = h; fx = fc.getContext("2d"); }
+          fx.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
+          frames.push({px: toPanel(fc, w, h, W, H), delay: delay});
+        });
+        return frames;
+      }) : openImage(f).then(function(img){
+        return [{px: toPanel(img, img.naturalWidth, img.naturalHeight, W, H), delay: 500}];   // one picture: look again after 5 s
+      });
+      return made.then(function(fr){
+        if(!fr) return f;
+        var pal = makePalette(fr.map(function(x){ return x.px; })), cache = new Map();
+        var out = fr.map(function(x){ return {idx: mapPixels(x.px, pal, cache), delay: x.delay}; });
+        return new Blob([encodeGif(W, H, pal, out)], {type: "image/gif"});
+      });
     });
   }
 
@@ -254,8 +374,12 @@
     var shown = isGif ? f.name : f.name.replace(/\.[^.]*$/, "") + ".gif";
     var name = encodeURIComponent(shown);
     fill.style.width = "0%"; bar.style.display = "block";
-    setStatus(isGif ? "Uploading " + shown + "…" : "Scaling " + f.name + " to the panel…");
-    (isGif ? Promise.resolve(f) : toGif(f))
+    setStatus("Scaling " + f.name + " to the panel…");
+    toGif(f, isGif)
+      .catch(function(e){
+        if(isGif) return f;     // a GIF this page cannot read goes up as it is; the board checks it
+        throw e;
+      })
       .then(function(blob){
         f = blob;
         setStatus("Uploading " + shown + "…");

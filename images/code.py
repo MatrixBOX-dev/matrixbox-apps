@@ -6,8 +6,8 @@ import gifio
 import time
 from check_button import check_if_button_pressed
 
-# Shows the GIFs in images/ (gifio). The page turns JPEG/PNG pictures into
-# GIFs of the panel's size before it uploads them.
+# Shows the GIFs in images/ (gifio). The page scales every picture and GIF to
+# the panel and uploads it as a GIF of the panel's size.
 # Uploads go through the file manager's chunked upload route (see gif.html);
 # this file only checks, stores and shows the uploaded file.
 
