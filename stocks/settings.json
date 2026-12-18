@@ -100,6 +100,25 @@
      ]
     },
     {
+     "key": "scale",
+     "type": "range",
+     "label": "Scale",
+     "default": 1,
+     "min": 1,
+     "max": 6,
+     "step": 1,
+     "hint": "Makes everything bigger. If it is too big for the board or the font, the biggest size that fits is used."
+    },
+    {
+     "key": "brightness",
+     "type": "range",
+     "label": "Brightness",
+     "default": 5,
+     "min": 1,
+     "max": 5,
+     "step": 1
+    },
+    {
      "key": "border",
      "type": "switch",
      "label": "Border",
