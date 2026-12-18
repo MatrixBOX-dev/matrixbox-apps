@@ -210,9 +210,11 @@ draws its own settings screens from it. (Rule from 2026-12-13 for new apps,
 for every app since 2026-12-18. The board and the phone app start reading
 the file in coming releases; write it now so every app is ready.)
 
-- An app without settings has one too, with no sections:
-  `{"sections": []}`. Then the phone app knows there is nothing to set,
-  instead of guessing.
+- An app without settings has one too, with no sections and still a file
+  name: `{"file": "<app>_settings.json", "sections": []}`. Then the phone
+  app knows there is nothing to set, instead of guessing. The file is never
+  made; it is named because the board refuses a settings.json without one
+  ("settings.json names no usable file", systems up to at least 1.041).
 - When a setting is added, removed or changed on the web page, the same
   change goes into `settings.json`, in the same version.
 
@@ -338,7 +340,7 @@ the file in coming releases; write it now so every app is ready.)
       from the system.
 - [ ] Web page: system navbar, cards, system controls; checked in light and
       dark and on a phone.
-- [ ] `settings.json` lists every setting of the web page (`{"sections": []}`
+- [ ] `settings.json` lists every setting of the web page (`{"file": "<app>_settings.json", "sections": []}`
       if there are none), and is valid JSON.
 - [ ] Version: one step (0.001) higher than the last one released.
 - [ ] Version file: a description of what the app shows, release notes, `"fonts"` and `"system"` if

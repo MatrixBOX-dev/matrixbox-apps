@@ -7,7 +7,7 @@ notes here. (Team members: the company-wide rules are in the private repo `matri
 - Follow `app-design.md` for the LED display and the app's web page.
 - Every app says what it does and what its settings are, so the MatrixBOX phone app can read them:
   a `description` in the version file (one plain sentence about what the board shows) and a
-  `settings.json` listing every setting (`{"sections": []}` when there are none). An app without
+  `settings.json` listing every setting (`{"file": "<app>_settings.json", "sections": []}` when there are none: the board needs a file name). An app without
   them is not finished.
 - Every change to an app renames its version file (`v1.0NN`) and adds release notes in plain
   words, from the customer's side.
