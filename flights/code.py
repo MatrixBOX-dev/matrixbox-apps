@@ -144,7 +144,7 @@ DEFAULT_SETTINGS = {
     "map_lon": 17.9186,     # center longitude
     "map_zoom": 8,          # Web Mercator zoom level (also sets the basemap's area)
     "map_radius_nm": 150,   # aircraft search radius, nautical miles
-    "map_grayscale": 0,     # 1 = request a grayscale-quantized basemap from the proxy
+    "map_grayscale": 1,     # 1 = request a grayscale-quantized basemap from the proxy (standard)
     # OpenSky works anonymously, but only at a much lower rate limit. Setting
     # both of these enables OAuth2 client-credentials auth (see
     # _get_opensky_token()) for a higher limit; leave either blank to stay
