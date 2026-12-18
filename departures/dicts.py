@@ -199,13 +199,23 @@ def make_crowd_icons(lit_color, dim_color):
 
 
 PLAT_MAX = 4
+
+
+_PLAT_GLYPHS = {"i": [4, 0b1110, 0b0100, 0b0100, 0b0100, 0b1110, 0]}
+def _plat_glyph(ch):
+ if ch in _PLAT_GLYPHS: return _PLAT_GLYPHS[ch]
+ return font_mini[ch] if ch in font_mini else font_mini["_"]
 def plat_text(value):
- return str(value or "").strip()[:PLAT_MAX].strip()
+ t = str(value or "").strip()
+
+ if len(t) >= 4 and t[-2] == "-" and t[-1].isalpha() and t[-3].isalpha() and t[:-3].strip().isdigit():
+  t = t[:-3].strip()
+ return t[:PLAT_MAX].strip()
 def plat_width(text):
 
  w = 1
  for ch in text.lower():
-  g = font_mini[ch] if ch in font_mini else font_mini["_"]
+  g = _plat_glyph(ch)
   w += g[0] if isinstance(g[1], int) else len(g[1])
  return w
 def make_plat_sign(text, color):
@@ -214,7 +224,7 @@ def make_plat_sign(text, color):
  cells = [[1] * w for _ in range(7)]
  x = 0
  for ch in text.lower():
-  g = font_mini[ch] if ch in font_mini else font_mini["_"]
+  g = _plat_glyph(ch)
   num = isinstance(g[1], int)
   gw = g[0] if num else len(g[1])
   for r in range(1, 7):
