@@ -144,7 +144,7 @@ DEFAULT_SETTINGS = {
 "map_lon": 17.9186,
 "map_zoom": 8,
 "map_radius_nm": 150,
-"map_grayscale": 0,
+"map_grayscale": 1,
 
 
 
