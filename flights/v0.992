@@ -8,5 +8,6 @@
 "emoji":"🛩️",
   "v0.989": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v0.990": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.032)"],
-  "v0.991": ["Works on a board turned 90 or 270 degrees: the map fills the tall screen, the start screen fits a narrow screen, and a message that does not fit on one row goes on more rows"]
+  "v0.991": ["Works on a board turned 90 or 270 degrees: the map fills the tall screen, the start screen fits a narrow screen, and a message that does not fit on one row goes on more rows"],
+  "v0.992": ["New look for the planes on the map (normal plane size): a compact airliner with wings and a tail, the same size in every direction"]
 }
