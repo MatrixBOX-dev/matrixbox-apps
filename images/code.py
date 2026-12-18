@@ -22,6 +22,11 @@ dim_bmp = None
 black_bmp = None
 brightness_changed = False
 reload_pending = False
+SLIDE_CHOICES = (0, 3, 5, 10, 30)
+slideshow = 0
+
+shown_since = 0.0
+frames_shown = 0
 clock_window = displayio.TileGrid(window, pixel_shader=palette)
 splash = displayio.Group(scale=1)
 splash.append(clock_window)
@@ -68,14 +73,15 @@ def save_settings():
  global settings_error
  try:
   with open("gif_settings.json", "w") as f:
-   f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif, "fits": fits}))
+   f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif, "fits": fits,
+"slideshow": slideshow}))
   settings_error = None
  except Exception as e:
   print("Could not save gif settings:", e)
   settings_error = "Settings not saved: " + str(e)
 
 def load_settings():
- global brightness, selected_gif, fits
+ global brightness, selected_gif, fits, slideshow
  try:
   with open("gif_settings.json") as f:
    s = json.loads(f.read())
@@ -84,6 +90,7 @@ def load_settings():
    brightness = 0.25
   selected_gif = s.get("selected_gif")
   fits = s.get("fits") or {}
+  slideshow = s.get("slideshow", 0) if s.get("slideshow", 0) in SLIDE_CHOICES else 0
  except:
   pass
 
@@ -123,7 +130,7 @@ def gif_webinterface(request):
 
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
- return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif,
+ return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif, "slideshow": slideshow,
 "fit": fits.get(selected_gif, "fit"), "src": bool(selected_gif) and has_src(selected_gif),
 "width": display.width, "height": display.height,
 
@@ -172,18 +179,23 @@ def webinterface_stage(request):
 
 @ampule.route("/gifs/commit", method="POST")
 def webinterface_commit(request):
- global _index, files
  name = safe_name(ampule.url_decoder(request.params.get("name", "")))
  if not name:
   return (200, {}, json.dumps({"ok": False, "error": "Only .gif files"}))
  src = request.params.get("src")
+ r = store_image(name, (SRC if src else "images/") + name + ".part", src, request.params.get("fit"))
+ return (200, {}, json.dumps(r)) if not r.get("ok") or src else warning_resp(r)
+
+def store_image(name, part, src, fit):
+
+
+ global _index, files
  folder = SRC if src else "images/"
- part = folder + name + ".part"
  final = folder + name
  try:
   os.stat(part)
  except OSError:
-  return (200, {}, json.dumps({"ok": False, "error": "Upload not found"}))
+  return {"ok": False, "error": "Upload not found"}
  try:
   if not src:
    validate_image(part)
@@ -193,7 +205,7 @@ def webinterface_commit(request):
    os.remove(part)
   except OSError:
    pass
-  return (200, {}, json.dumps({"ok": False, "error": "Not a valid image: " + str(e)}))
+  return {"ok": False, "error": "Not a valid image: " + str(e)}
 
  try:
   os.remove(final)
@@ -201,8 +213,7 @@ def webinterface_commit(request):
   pass
  os.rename(part, final)
  if src:
-  return (200, {}, json.dumps({"ok": True}))
- fit = request.params.get("fit")
+  return {"ok": True}
  if fit in ("fit", "fill"):
   fits[name] = fit
  else:
@@ -217,22 +228,27 @@ def webinterface_commit(request):
   load_img(final)
  except Exception as e:
   print("Show failed:", e)
-  return (200, {}, json.dumps({"ok": False, "error": "Saved, but could not show it: " + str(e)}))
+  return {"ok": False, "error": "Saved, but could not show it: " + str(e)}
  files = list_images()
  if name in files:
   _index = files.index(name)
- return warning_resp({"ok": True, "name": name})
+ return {"ok": True, "name": name}
 
 @ampule.route("/gifs/delete", method="POST")
 def webinterface_delete_image(request):
- global reload_pending
  name = safe_name(ampule.url_decoder(request.params.get("name", "")))
  if not name:
   return (200, {}, json.dumps({"ok": False, "error": "Invalid name"}))
+ err = delete_image(name)
+ return (200, {}, json.dumps({"ok": False, "error": err} if err else {"ok": True}))
+
+def delete_image(name):
+
+ global reload_pending
  try:
   os.remove("images/" + name)
  except Exception as e:
-  return (200, {}, json.dumps({"ok": False, "error": str(e)}))
+  return str(e)
  try:
   os.remove(SRC + name)
  except OSError:
@@ -242,7 +258,6 @@ def webinterface_delete_image(request):
  if name == selected_gif:
 
   reload_pending = True
- return (200, {}, json.dumps({"ok": True}))
 
 @ampule.route("/gifs/select", method="POST")
 def webinterface_select_image(request):
@@ -277,7 +292,26 @@ def webinterface_post(request):
   set_brightness(request.params["brightness"])
   return warning_resp({"ok": True})
 
+ if "slideshow" in request.params:
+  err = set_slideshow(request.params["slideshow"])
+  if err:
+   return (200, {}, json.dumps({"ok": False, "error": err}))
+  return warning_resp({"ok": True})
+
  return (200, {}, """<meta http-equiv="refresh" content="0; url=./" />""")
+
+def set_slideshow(value):
+ global slideshow, shown_since
+ try:
+  v = int(value)
+ except (TypeError, ValueError):
+  v = -1
+ if v not in SLIDE_CHOICES:
+  return "Slideshow: one of " + ", ".join(str(c) for c in SLIDE_CHOICES) + " seconds (0 = off)"
+ if v != slideshow:
+  slideshow = v
+  shown_since = time.monotonic()
+  save_settings()
 
 def set_brightness(value):
  global brightness, brightness_changed
@@ -292,7 +326,16 @@ def set_brightness(value):
 
 def _phone_values():
  names = list_images()
- return {"brightness": brightness, "selected_gif": selected_gif,
+ items = []
+ for n in names:
+  try:
+   size = os.stat("images/" + n)[6]
+  except OSError:
+   size = 0
+  items.append({"name": n, "size": size, "fit": fits.get(n, "fit"), "copy": has_src(n)})
+ return {"brightness": brightness, "selected_gif": selected_gif, "slideshow": slideshow,
+
+"images": {"width": display.width, "height": display.height, "items": items},
 "_options": {"selected_gif": [[n, n] for n in names]}}
 
 def _phone_set(key, value):
@@ -303,11 +346,46 @@ def _phone_set(key, value):
   if value not in list_images():
    return "No such image"
   return select_image(value) or settings_error
+ if key == "images":
+  return "Pictures are sent with /system/app-upload"
+ if key == "slideshow":
+  return set_slideshow(value) or settings_error
  return "Not a setting of this app"
+
+
+
+def _phone_upload(params, path):
+ name = safe_name(params.get("name", ""))
+ if not name:
+  return "Only .gif files"
+ src = params.get("copy") in ("1", "true")
+ r = store_image(name, path, src, params.get("fit"))
+ if not r.get("ok"):
+  return r.get("error", "Upload failed")
+ if settings_error:
+  r["warning"] = settings_error
+ r.pop("ok", None)
+ return r
+
+def _phone_action(action, body):
+ name = safe_name(str(body.get("name", "")))
+ if action == "delete":
+  if not name or name not in list_images():
+   return "No such image"
+  return delete_image(name)
+ return "Unknown action"
+
+def _phone_file(params):
+
+ name = safe_name(params.get("name", ""))
+ if not name:
+  return None
+ return app_dir() + "/" + (SRC if params.get("copy") in ("1", "true") else "images/") + name
 
 try:
  import app_settings
- app_settings.hook = {"get": _phone_values, "set": _phone_set}
+ app_settings.hook = {"get": _phone_values, "set": _phone_set,
+"upload": _phone_upload, "action": _phone_action, "file": _phone_file}
 except ImportError: pass
 
 
@@ -332,7 +410,7 @@ def validate_image(path):
  gc.collect()
 
 def load_gif(path):
- global odg, next_due, dim_bmp, black_bmp
+ global odg, next_due, dim_bmp, black_bmp, shown_since, frames_shown
  new_odg = gifio.OnDiskGif(path)
  w = new_odg.bitmap.width
  h = new_odg.bitmap.height
@@ -351,9 +429,12 @@ dither=True,
  dim_bmp = dim
  black_bmp = black
  next_due = time.monotonic() + (delay or 0.1)
+ shown_since = time.monotonic()
+ frames_shown = 1
  return tile
 
-def load_img(file=None):
+def load_img(file=None, remember=True):
+
 
  global selected_gif, files
  if file is None:
@@ -369,7 +450,8 @@ def load_img(file=None):
  splash.append(tile)
  if name != selected_gif:
   selected_gif = name
-  save_settings()
+  if remember:
+   save_settings()
  return name
 def show_upload_prompt():
  while len(splash) > 1:
@@ -381,6 +463,27 @@ if not list_images():
 else:
  load_img()
 time.sleep(0.5)
+
+def slide_due(now):
+ return slideshow and now - shown_since >= slideshow
+
+def slide_next(now):
+
+
+
+ global _index, shown_since
+ names = list_images()
+ if len(names) < 2:
+  shown_since = now
+  return False
+ _index = (_index + 1) % len(names)
+ try:
+  load_img(remember=False)
+  return True
+ except Exception as e:
+  print("slideshow:", e)
+  shown_since = now
+  return False
 
 while not exit:
  ampule.listen(socket)
@@ -398,13 +501,18 @@ while not exit:
  if odg is not None and now >= next_due:
 
 
-  try:
-   delay = odg.next_frame()
-   next_due = now + (delay or 0.1)
-   apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
-  except Exception as e:
-   print("next_frame error:", e)
-   next_due = now + 1.0
+  count = odg.frame_count
+  if not (count > 1 and slide_due(now) and frames_shown % count == 0 and slide_next(now)):
+   try:
+    delay = odg.next_frame()
+    frames_shown += 1
+    next_due = now + (delay or 0.1)
+    apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
+   except Exception as e:
+    print("next_frame error:", e)
+    next_due = now + 1.0
+ if odg is not None and odg.frame_count <= 1 and slide_due(now):
+  slide_next(now)
  if brightness_changed:
   brightness_changed = False
   try:
