@@ -278,10 +278,19 @@ the file in coming releases; write it now so every app is ready.)
   that the phone gets with it (lists the screen needs, like countries).
 - Custom screens the phone app has: `stop-search` (Departures),
   `place-search` (a place's `{city, lat, lon, cc}`; with `"zoom": [min, max]`
-  also `zoom`), and `feeds` (a list of `{name, url}`, at most `max_items`;
+  also `zoom`), `map` (see below), and `feeds` (a list of `{name, url}`, at most `max_items`;
   the whole list is sent and the hook adds and removes the differences, see
   News' `custom`). The phone app does not open an app's own page: a setting
   without one of these screens is not shown in the phone app.
+- `map`: a map the customer pans and zooms, for apps that draw a map of
+  their own (Flights). The value is `{lat, lon, zoom}`: the middle of what
+  the board shows and a whole Web Mercator zoom level, where one LED is one
+  pixel of the 256-pixel map tiles at that zoom (the map server's
+  `/basemap`). `"zoom": [min, max]` limits the zoom. The phone shows a frame
+  of the board's own size (its width and height in LEDs, turned with the
+  board) at that scale, so what is inside the frame is what the board shows;
+  it rounds to a whole zoom level when the map comes to rest and sends the
+  value a moment later, like the web page. Give it `"live": true`.
 - Options only the running app knows (files, effects): the hook's values hold
   `"_options": {"key": [[value, label], ..]}`, and the setting is `live`.
 - A setting the phone shows differently from how the app stores it (a list

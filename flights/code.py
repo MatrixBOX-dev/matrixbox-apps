@@ -96,20 +96,27 @@ del _i, _rgb
 
 # Index 6 isn't used by anything else in this app (map mode's color
 # quantizer only ever uses 0,1,2,3,5,7,9,11) -- repurpose it as a dedicated
-# very dim neutral grey exclusively for grayscale map mode's parks/forest.
-# With the panel's bit_depth at 6 values this low are visible; raise it if
-# it disappears, lower it to save more power.
-palette[6] = (10, 10, 10)
+# neutral grey exclusively for grayscale map mode's land (the lighter of its
+# two greys; roads and coastlines are the darker one, index 5). Land covers
+# most of the screen: lower it to save power.
+palette[6] = (32, 32, 32)
 
-# Index 5 is the grey map's brighter shade (roads and coastlines) and the colour map's dark grey.
-# In the grey map it must be clearly brighter than land (index 6), or the map shows one grey only.
-# Set in _draw_basemap(), because the grey map can be switched on and off while the app runs.
-_GREY_MAP_ROADS = (32, 32, 32)
-_COLOUR_MAP_GREY = (10, 10, 10)
+# Index 5 is the grey map's other shade (roads and coastlines, darker than land) and the colour
+# map's dark grey. It must differ clearly from land (index 6), or the map shows one grey only.
+# Set again in _draw_basemap(), because the shared palette can change while the app runs.
+_ROADS_GREY = (10, 10, 10)
 
 
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
+REFRESH_CHOICES = (60, 300, 600)       # 1, 5 or 10 minutes
+MAX_PLANES_CHOICES = (5, 10, 16)       # 16 = every sprite slot (_PLANE_SLOTS)
+
+def _nearest(v, choices, standard):
+    """The choice closest to v (older versions saved any number of seconds)."""
+    try: v = float(v)
+    except Exception: return standard
+    return min(choices, key=lambda c: abs(c - v))
 
 # Countries with an airport-board data source: code -> (name, API base URL).
 # Only Sweden for now. Add an entry here (and it appears in the page's country
@@ -126,7 +133,8 @@ DEFAULT_SETTINGS = {
     "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
     "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "refresh": 60,          # seconds between API calls
+    "refresh": 60,          # seconds between API calls: one of REFRESH_CHOICES
+    "max_planes": 10,       # at most this many aircraft on the map: one of MAX_PLANES_CHOICES
     "api_key": "",          # the user's own key for the airport-board API; none is built in
     "font": "small",        # "mini", "small", or "large"
     "show_title": 1,        # 0 = hide title row
@@ -227,6 +235,8 @@ def load_pv_settings():
     print("flights:", settings_note, "mode =", settings_pv["mode"])
     # Map only (see the settings route): ignore a saved airport-board mode.
     settings_pv["mode"] = "map"
+    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
+    settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 10)
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
         settings_pv[k] = ampule.url_decoder(str(settings_pv.get(k, "")))
@@ -874,6 +884,10 @@ def fetch_planes():
                     })
                 except:
                     continue
+            # Nearest to the middle of the map first, so a limit (max_planes) keeps those.
+            lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
+            k = math.cos(math.radians(lat0))
+            out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
             planes = out
             planes_error = ""
             # These two must update together, atomically with `planes`
@@ -1017,7 +1031,7 @@ def _draw_basemap():
     _update_plane_sprites()), so moving a plane never requires touching
     this bitmap or redrawing the background.
     """
-    palette[5] = _GREY_MAP_ROADS if settings_pv.get("map_grayscale") else _COLOUR_MAP_GREY
+    palette[5] = _ROADS_GREY
     try:
         data = _basemap_data
         if data is None or data[0:2] != b"BM":
@@ -1195,7 +1209,7 @@ def _update_plane_sprites():
     fresh fetch for the new view just hasn't completed yet."""
     _init_plane_sprites()
     stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
-    n = 0 if stale else min(len(planes), _PLANE_SLOTS)
+    n = 0 if stale else min(len(planes), _PLANE_SLOTS, settings_pv.get("max_planes", 10))
     elapsed = time.monotonic() - _planes_fetched_at
     for i in range(_PLANE_SLOTS):
         tg = _plane_tilegrids[i]
@@ -1511,6 +1525,10 @@ def _flight_line(flight):
 with open("flights.html") as f:
     _html_tpl = f.read()
 
+def _options(choices, current, label):
+    """<option> list for a select, with the current value selected."""
+    return "".join('<option value="%d"%s>%s</option>' % (c, " selected" if c == current else "", label(c)) for c in choices)
+
 def _attr(s):
     """Escape text for use inside a double-quoted HTML attribute."""
     return str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
@@ -1571,7 +1589,8 @@ def make_html():
         .replace("{ARR_ON}",    "on" if mode == "arrivals" else "")
         .replace("{BOTH_ON}",   "on" if mode == "both" else "")
         .replace("{AIRPORT}",   settings_pv["airport"])
-        .replace("{REFRESH}",   str(settings_pv["refresh"]))
+        .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
+        .replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 10), str))
         .replace("{SEL_MINI}",  sel_mini)
         .replace("{SEL_SMALL}", sel_small)
         .replace("{SEL_LARGE}", sel_large)
@@ -1629,7 +1648,10 @@ def _apply(p):
     if "mode" in p and p["mode"] == "map":
         settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
-        try: settings_pv["refresh"] = max(10, min(300, int(p["refresh"]))); changed = True
+        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 60); changed = True
+        except: pass
+    if "max_planes" in p:
+        try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
         except: pass
     if "font" in p and p["font"] in ("mini", "small", "large"):
         settings_pv["font"] = p["font"]; changed = True
@@ -1709,7 +1731,8 @@ def do_exit(request):
 # The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
 # by the keys in settings.json, each the same way as a change from the page. "map_view" is the
 # phone's view of map_lat, map_lon and map_zoom.
-_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "map_grayscale": "map_grayscale",
+_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
+          "map_grayscale": "map_grayscale",
           "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):

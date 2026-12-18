@@ -10,5 +10,5 @@
   "v0.990": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.032)"],
   "v0.991": ["Works on a board turned 90 or 270 degrees: the map fills the tall screen, the start screen fits a narrow screen, and a message that does not fit on one row goes on more rows"],
   "v0.992": ["New look for the planes on the map (normal plane size): a compact airliner with wings and a tail, the same size in every direction"],
-  "v0.993": ["The grey map shows two shades again: roads and coastlines are brighter than land", "The Plane size and Plane colour settings are gone: the planes always have the normal size and the orange colour"]
+  "v0.993": ["The grey map shows two shades again: land is light grey, roads and coastlines darker", "The Plane size and Plane colour settings are gone: the planes always have the normal size and the orange colour", "The aircraft update interval is now 1, 5 or 10 minutes (1 minute as standard)", "New setting: Most aircraft on the map (5, 10 or 16; 10 as standard), the ones nearest the middle of the map", "In the MatrixBOX phone app the place is chosen on a map with a frame that shows what the board shows"]
 }
