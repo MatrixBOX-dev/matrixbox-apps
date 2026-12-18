@@ -8,6 +8,9 @@ microcontroller.cpu.frequency = 160000000
 
 DISP_W = settings["width"]
 DISP_H = settings["height"]
+PANEL_W = DISP_W      # the real size of the board; DISP_W and DISP_H are the size the app draws on (panel / scale)
+PANEL_H = DISP_H
+SCALE = 1
 
 try:
     with open("stocksettings.txt") as f:
@@ -27,6 +30,8 @@ cfg.setdefault("background", 1)
 cfg.setdefault("border_color", "#5a5a66")
 cfg.setdefault("scroll_speed", 3)
 cfg.setdefault("list_speed", 3)
+cfg.setdefault("scale", 1)
+cfg.setdefault("brightness", 5)     # 1-5, 5 = full
 
 with open("stocks.html") as f: html_body = f.read()
 
@@ -47,6 +52,16 @@ def _border_rgb():
     if len(hexs) == 7 and hexs[0] == "#" and all(c in "0123456789abcdef" for c in hexs[1:]):
         return (int(hexs[1:3], 16), int(hexs[3:5], 16), int(hexs[5:7], 16))
     return (90, 90, 102)
+
+def _dim(rgb):
+    """A colour scaled by the brightness setting (1-5, 5 = as designed). The brightest channel never
+    drops below the panel's lowest step, or a dim colour would go dark; the others are scaled with it."""
+    try: b = min(5, max(1, int(cfg.get("brightness", 5)))) / 5
+    except: b = 1
+    out = [int(v * b) for v in rgb]
+    m = max(out)
+    if 0 < m < 16: out = [v * 16 // m for v in out]
+    return tuple(out)
 
 def _setup_palette():
     border_rgb = _border_rgb()
@@ -69,12 +84,13 @@ def _setup_palette():
         (C_SHADOW,     (60, 60, 72)),
     )
     for slot, rgb in colors:
-        palette[slot] = rgb
+        palette[slot] = _dim(rgb)
 
 _setup_palette()
 
 ARROW_W = 6
 ITEM_GAP = 5
+MAX_SCALE = 6
 ROW_PAD = 2
 
 quotes = []  # list of (symbol, price, change_pct)
@@ -295,6 +311,7 @@ def _render_text_to_bmp(bmp, string, start_x, y_top, color_idx, f, bmp_w, bmp_h,
 
 ticker_bmp = None
 ticker_tg = None
+ticker_grp = None
 ticker_w = 0
 
 def _card_h(f):
@@ -320,7 +337,7 @@ def _draw_quote_card(bmp, x, y, sym, price, pct_str, up, f, bmp_w, bmp_h):
 
 def build_ticker_bitmap():
     """Render all quotes into a wide bitmap. Called once when data or font changes."""
-    global ticker_bmp, ticker_tg, ticker_w
+    global ticker_bmp, ticker_tg, ticker_grp, ticker_w
     parts = build_ticker_string()
     if not parts:
         ticker_w = 0
@@ -348,14 +365,17 @@ def build_ticker_bitmap():
 
     ticker_tg = displayio.TileGrid(ticker_bmp, pixel_shader=palette)
     ticker_tg.x = 0
+    ticker_grp = displayio.Group(scale=SCALE)   # scrolls in board pixels, so it stays smooth at every scale
+    ticker_grp.append(ticker_tg)
     root = displayio.Group()
-    root.append(ticker_tg)
+    root.append(ticker_grp)
     display.root_group = root
     gc.collect()
 
 # -- LIST MODE -----------------------------------------------------------------
 list_bmp = None
 list_tg = None
+list_grp = None
 list_h = 0
 list_scroll_y = 0
 
@@ -405,7 +425,7 @@ def build_list_bitmap():
     """Render quotes as rows into a tall bitmap for list display.
     If the list is taller than the screen, duplicate the rows plus a
     screen-height gap so vertical scrolling wraps seamlessly."""
-    global list_bmp, list_tg, list_h, list_scroll_y
+    global list_bmp, list_tg, list_grp, list_h, list_scroll_y
     parts = build_ticker_string()
     if not parts:
         list_h = 0
@@ -437,10 +457,26 @@ def build_list_bitmap():
     list_tg = displayio.TileGrid(list_bmp, pixel_shader=palette)
     list_tg.x = 0
     list_tg.y = 0
+    list_grp = displayio.Group(scale=SCALE)
+    list_grp.append(list_tg)
     root = displayio.Group()
-    root.append(list_tg)
+    root.append(list_grp)
     display.root_group = root
     gc.collect()
+
+def _set_scale():
+    """The scale from the settings, lowered to what still fits on this board and font.
+    The app draws on a smaller screen (the board divided by the scale); the display enlarges it."""
+    global SCALE, DISP_W, DISP_H
+    try: s = int(cfg.get("scale", 1))
+    except: s = 1
+    s = min(MAX_SCALE, max(1, s))
+    need_h = max(_card_h(current_font), _ink(font_small)[1] + 10)
+    while s > 1 and (PANEL_H // s < need_h or PANEL_W // s < 32):
+        s -= 1
+    SCALE = s
+    DISP_W = PANEL_W // s
+    DISP_H = PANEL_H // s
 
 def _rebuild_current_mode():
     if cfg["mode"] == "list":
@@ -565,7 +601,7 @@ def build_graph_bitmap():
         _rect(bmp, DISP_W - 2, ys[-1] - 1, 2, 2, C_GREEN_HI if up else C_TEXT)
 
     tg = displayio.TileGrid(bmp, pixel_shader=palette)
-    root = displayio.Group()
+    root = displayio.Group(scale=SCALE)
     root.append(tg)
     display.root_group = root
     display.refresh()
@@ -734,7 +770,18 @@ def _apply(params):
         global current_font
         cfg["font"] = params["font"]
         current_font = _font_map.get(cfg["font"], font_small)
+        _set_scale()          # a bigger font may need a lower scale
         rebuild = True
+    if "scale" in params:
+        try: cfg["scale"] = min(MAX_SCALE, max(1, int(params["scale"])))
+        except: pass
+        _set_scale()
+        rebuild = True
+    if "brightness" in params:
+        try: cfg["brightness"] = min(5, max(1, int(params["brightness"])))
+        except: pass
+        _setup_palette()      # only the colours change, nothing is drawn again
+        display.refresh()
     if "mode" in params and params["mode"] in ("scroll", "list", "graph"):
         cfg["mode"] = params["mode"]
         rebuild = True
@@ -792,7 +839,7 @@ def _app_settings_set(key, value):
             if answer != "ok": return sym + ": " + _ADD_ERRORS.get(answer, answer)
         return None
     if key == "border_color": answer = _apply({key: value[1:]})
-    elif key in ("mode", "graph_range", "font", "scroll_speed", "list_speed", "interval", "border", "background"):
+    elif key in ("mode", "graph_range", "font", "scale", "brightness", "scroll_speed", "list_speed", "interval", "border", "background"):
         answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
     else: return "Not a setting of this app"
     if answer != "ok": return answer
@@ -805,6 +852,7 @@ except ImportError: pass      # a system before 1.031
 
 # Main loop
 splash()
+_set_scale()
 if load_settings.app_running: fetch_quotes()
 if load_settings.app_running: _rebuild_current_mode()
 last_fetch     = time.monotonic()
@@ -817,9 +865,9 @@ while load_settings.app_running:
         if list_tg and list_h > 0:
             # Seamless continuous scroll
             list_scroll_y += 1
-            if list_scroll_y >= list_h:
+            if list_scroll_y >= list_h * SCALE:
                 list_scroll_y = 0
-            list_tg.y = -list_scroll_y
+            list_grp.y = -list_scroll_y
             display.refresh()
         elif list_tg:
             display.refresh()
@@ -836,9 +884,9 @@ while load_settings.app_running:
         spd = 0.1  # no need for fast loop in static graph mode
     else:
         if ticker_tg and ticker_w > 0:
-            ticker_tg.x -= 1
-            if ticker_tg.x < -ticker_w + DISP_W:
-                ticker_tg.x = 0
+            ticker_grp.x -= 1                     # one board pixel per step, at every scale
+            if ticker_grp.x < PANEL_W - ticker_w * SCALE:
+                ticker_grp.x = 0
             display.refresh()
         else:
             pprint("no data", 0)
