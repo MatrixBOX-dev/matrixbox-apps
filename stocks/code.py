@@ -397,14 +397,16 @@ def _pill_w(pct_str, f):
     return ARROW_W + _text_w(pct_str, f) + 6
 
 def _list_lines(parts, f, w):
-    """Lines per row: 1 = symbol, price and change on one line (always on an unturned board, where
-    the price may hide behind the change); a turned (tall) screen gets 2 (symbol and price, then
-    the change) or 3 (one each) when one line is too narrow."""
-    if DISP_H <= DISP_W or all(5 + _text_w(sym + " " + price, f) + 3 + _pill_w(pct, f) + 2 <= w for sym, price, pct, up in parts):
+    """Lines per row: 1 = symbol, price and change on one line; when that is too narrow (an XS, a
+    turned board, a bigger Scale) 2 (symbol and price, then the change) or 3 (one each), as long
+    as a row still fits the screen's height. Else 1, with the change shortened (see below)."""
+    if all(5 + _text_w(sym + " " + price, f) + 3 + _pill_w(pct, f) + 2 <= w for sym, price, pct, up in parts):
         return 1
-    if all(5 + _text_w(sym + " " + price, f) <= w for sym, price, pct, up in parts):
-        return 2
-    return 3
+    lh = f["fontheight"] + ROW_PAD
+    n = 2 if all(5 + _text_w(sym + " " + price, f) <= w for sym, price, pct, up in parts) else 3
+    if n * lh + 1 <= DISP_H: return n
+    if 2 * lh + 1 <= DISP_H: return 2
+    return 1
 
 def _fit(s, f, w):
     """A price or change shortened until it fits w: fewer decimals, then none."""
@@ -416,9 +418,13 @@ def _fit(s, f, w):
     return s
 
 def _list_font(parts):
-    """The chosen font, or Small when a symbol or price does not fit a row of a narrow screen."""
+    """The chosen font, or Small when a symbol or price does not fit a row of a narrow screen, or
+    when a row can only have one line and a symbol would not stay whole beside its change."""
     f = current_font
-    if f is not font_small and DISP_H > DISP_W and any(5 + max(_text_w(sym, f), _text_w(price, f)) > DISP_W for sym, price, pct, up in parts):
+    if f is font_small: return f
+    if DISP_H > DISP_W and any(5 + max(_text_w(sym, f), _text_w(price, f)) > DISP_W for sym, price, pct, up in parts):
+        return font_small
+    if _list_lines(parts, f, DISP_W) == 1 and any(5 + _text_w(sym, f) + 3 + _text_w(_fit(pct, f, 0), f) + 6 + 2 > DISP_W for sym, price, pct, up in parts):
         return font_small
     return f
 
@@ -437,7 +443,7 @@ def _render_stacked_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n):
         _rect(bmp, 0, y - 1, 2, row_h, col)
         room = bmp_w - 4
         if n == 2:
-            _render_text_to_bmp(bmp, sym + " " + price, 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
+            _render_text_to_bmp(bmp, sym + " " + _fit(price, f, room - _text_w(sym + " ", f)), 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
         else:
             _render_text_to_bmp(bmp, sym, 4, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h)
             y += lh
@@ -480,19 +486,27 @@ def _render_list_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n=1):
 
         pill_h = _ink(f)[1] + 2
         pill_y = y + (fh - pill_h) // 2
-        pill_w = ARROW_W + _text_w(pct_str, f) + 6
+        # the symbol always stays whole: a change that would cover it loses decimals (the price may hide)
+        # then without the arrow (the pill's colour still says up or down)
+        room = bmp_w - 2 - (5 + _text_w(sym, f) + 3)
+        aw = ARROW_W
+        if _pill_w(pct_str, f) > room:
+            pct_str = _fit(pct_str, f, room - 6 - ARROW_W)
+            if _pill_w(pct_str, f) > room: aw = 0
+        pill_w = aw + _text_w(pct_str, f) + 6
         pill_x = bmp_w - pill_w - 2
         _rect(bmp, pill_x, pill_y, pill_w, pill_h, C_GREEN_DIM if up else C_RED_DIM)
         pty = _ty(f, pill_y, pill_h)
         ax = pill_x + 3
         ay = _arrow_y(f, pty)
-        if up:
+        if aw and up:
             _draw_arrow_up(bmp, ax, ay, col, bmp_w, bmp_h)
-        else:
+        elif aw:
             _draw_arrow_down(bmp, ax, ay, col, bmp_w, bmp_h)
-        _render_text_to_bmp(bmp, pct_str, ax + ARROW_W, pty, col, f, bmp_w, bmp_h)
+        _render_text_to_bmp(bmp, pct_str, ax + aw, pty, col, f, bmp_w, bmp_h)
 
-        _render_text_to_bmp(bmp, sym + " " + price, 5, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h, clip_x=pill_x - 3)
+        txt = sym + " " + price if 5 + _text_w(sym + " " + price, f) <= pill_x - 3 else sym    # no half price beside the change
+        _render_text_to_bmp(bmp, txt, 5, _ty(f, y, fh), C_TEXT, f, bmp_w, bmp_h, clip_x=pill_x - 3)
 
 def build_list_bitmap():
     """Render quotes as rows into a tall bitmap for list display.
@@ -555,7 +569,8 @@ def _set_scale():
     if cfg.get("mode") == "graph":
         s = 1                 # the graph is always drawn at normal size
     need_h = _min_height()
-    while s > 1 and (PANEL_H // s < need_h or PANEL_W // s < 32):
+    need_w = 64 if cfg.get("mode") == "list" and PANEL_H <= PANEL_W else 32     # a list row needs symbol and change side by side
+    while s > 1 and (PANEL_H // s < need_h or PANEL_W // s < need_w):
         s -= 1
     SCALE = s
     DISP_W = PANEL_W // s
