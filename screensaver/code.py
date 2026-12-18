@@ -81,15 +81,24 @@ class _Req:
 
 _AQ_KEYS = ("max_fish", "fish_types", "bubbles", "max_bubbles", "caustics", "bubble_rate", "fish_rate")
 
+def _saved(path):
+    try:
+        with open(path) as f:
+            return json.loads(f.read())
+    except:
+        return {}
+
 def _phone_values():
+    # the running effect's settings come from the effect itself, the other effect's from its saved file
     v = dict(_sv_cfg)
     e = _sv_cfg.get("effect", "starcloud")
     m = sys.modules.get(e)
-    if m and e == "aquarium":
-        v.update(m.cfg)
-        v["fish_list"] = [x for x in m.cfg.get("fish_types", "").split(",") if x]
-    elif m and e == "fireworks":
-        v.update(m.fw_settings)
+    aq = m.cfg if m and e == "aquarium" else _saved("aquarium/aquasettings.txt")
+    fw = m.fw_settings if m and e == "fireworks" else _saved("fireworks/fwsettings.txt")
+    v.update(fw)
+    v.update(aq)
+    if "fish_types" in aq:
+        v["fish_list"] = [x for x in aq["fish_types"].split(",") if x]
     return v
 
 def _phone_set(key, value):
