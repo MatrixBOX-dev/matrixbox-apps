@@ -235,8 +235,9 @@ def load_pv_settings():
 load_pv_settings()
 
 # ── Display helpers ──────────────────────────────────────────────────────────
-DISPLAY_WIDTH  = settings["width"]
-DISPLAY_HEIGHT = settings["height"]
+# the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
+DISPLAY_WIDTH  = load_screen.display.width
+DISPLAY_HEIGHT = load_screen.display.height
 
 _FONT_MAP  = {"mini": font_mini, "small": font_small, "large": font_large}
 _COLOR_MAP = {"white": 5, "yellow": 1, "red": 4, "green": 7, "black": 0, "orange": 11}
@@ -301,17 +302,23 @@ def splash():
     pair centered as one block vertically. Flights' letters get a one-shot
     diagonal shimmer (a 5px-wide band of brighter greys) sweeping across
     them half a second later."""
-    logo_text = "MATRIXBOX"
     flight_text = "Flights"
     mini_fh = font_mini["fontheight"]
-    large_fh = font_large["fontheight"]
     gap = 2  # px between the two lines
 
-    logo_w = strlen(logo_text, font_mini)
-    flight_w = strlen(flight_text, font_large)
-    y_top = (DISPLAY_HEIGHT - (mini_fh + gap + large_fh)) // 2
-    logo_x, logo_y = (DISPLAY_WIDTH - logo_w) // 2, y_top
-    flight_x, flight_y = (DISPLAY_WIDTH - flight_w) // 2, y_top + mini_fh + gap
+    # A board turned on its side (32 px wide) has no room for "MATRIXBOX" on one line or for
+    # "Flights" in Large: the logo goes on two lines and the name in the largest font that fits.
+    logo_lines = ["MATRIXBOX"]
+    if strlen("MATRIXBOX", font_mini) > DISPLAY_WIDTH: logo_lines = ["MATRIX", "BOX"]
+    big = font_large
+    for f in (font_large, font_small):
+        big = f
+        if strlen(flight_text, f) <= DISPLAY_WIDTH: break
+    large_fh = big["fontheight"]
+    logo_h = len(logo_lines) * (mini_fh + 1) - 1
+    flight_w = strlen(flight_text, big)
+    y_top = (DISPLAY_HEIGHT - (logo_h + gap + large_fh)) // 2
+    flight_x, flight_y = max(0, (DISPLAY_WIDTH - flight_w) // 2), y_top + logo_h + gap
 
     palette[_SPLASH_BASE] = (15, 15, 15)
     palette[_SPLASH_1]    = (35, 35, 35)
@@ -322,33 +329,37 @@ def splash():
 
     # "MATRIXBOX", orange, font_mini -- its keys are lowercase only (same
     # convention pprint() in lib/load_screen.py uses for this font).
-    px = logo_x
-    for ch in logo_text.lower():
-        if ch not in font_mini:
-            px += 3
-            continue
-        glyph = font_mini[ch]
-        gw = glyph[0]
-        for w in range(gw):
-            sx = px + w
-            inv_w = gw - w
-            for h in range(mini_fh):
-                if (glyph[h + 1] >> inv_w) & 1:
-                    window[sx, logo_y + h] = _COLOR_MAP["orange"]
-        px += gw
+    for i, logo_text in enumerate(logo_lines):
+        px = max(0, (DISPLAY_WIDTH - strlen(logo_text, font_mini)) // 2)
+        logo_y = y_top + i * (mini_fh + 1)
+        for ch in logo_text.lower():
+            if ch not in font_mini:
+                px += 3
+                continue
+            glyph = font_mini[ch]
+            gw = glyph[0]
+            for w in range(gw):
+                sx = px + w
+                if sx >= DISPLAY_WIDTH: break
+                inv_w = gw - w
+                for h in range(mini_fh):
+                    if (glyph[h + 1] >> inv_w) & 1:
+                        window[sx, logo_y + h] = _COLOR_MAP["orange"]
+            px += gw
 
-    # "Flights", dark grey, font_large -- pixel positions recorded so the
+    # "Flights", dark grey, font_large (or the font that fits) -- pixel positions recorded so the
     # shimmer below only has to touch these, not scan the whole screen.
     pixels = []
     px = flight_x
     for ch in flight_text:
-        if ch not in font_large:
+        if ch not in big:
             px += 6
             continue
-        glyph = font_large[ch]
+        glyph = big[ch]
         gw = glyph[0]
         for w in range(gw):
             sx = px + w
+            if sx >= DISPLAY_WIDTH: break
             inv_w = gw - w
             for h in range(large_fh):
                 if (glyph[h + 1] >> inv_w) & 1:
@@ -1240,6 +1251,27 @@ def _update_plane_sprites():
 # forever once aircraft movement stopped forcing a full redraw every frame.
 _last_overlay_msg = None
 
+_strlen = strlen
+
+def _wrap_text(s, font, width):
+    """Lines of s that are each at most width pixels wide (words longer than a line are cut)."""
+    sp = 0 if " " in font else max(2, font["fontheight"] // 2)    # as _render_row() spaces them
+    strlen = lambda t, f: _strlen(t, f) + t.count(" ") * sp
+    out, cur = [], ""
+    for word in str(s).split(" "):
+        t = (cur + " " + word) if cur else word
+        if cur and strlen(t, font) > width:
+            out.append(cur)
+            t = word
+        while strlen(t, font) > width and len(t) > 1:
+            n = len(t) - 1
+            while n > 1 and strlen(t[:n], font) > width: n -= 1
+            out.append(t[:n])
+            t = t[n:]
+        cur = t
+    if cur: out.append(cur)
+    return out
+
 def render_map():
     """Render the 'map' mode frame: cached basemap backdrop (redrawn only
     when it actually changes) + live plane sprites (repositioned every
@@ -1253,7 +1285,12 @@ def render_map():
         else:
             window.fill(0)
         if msg:
-            _render_row(msg, 0, color="red")
+            # a message wider than the screen (a turned board is 32 px wide) goes on more rows
+            y, fh = 0, _cur_font()["fontheight"]
+            for ln in _wrap_text(msg, _cur_font(), DISPLAY_WIDTH):
+                if y >= DISPLAY_HEIGHT: break
+                _render_row(ln, y, color="red")
+                y += fh + 1
         _basemap_dirty = False
         _last_overlay_msg = msg
     _update_plane_sprites()
