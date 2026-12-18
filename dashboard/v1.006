@@ -28,5 +28,9 @@
     "12-hour time, show seconds, blinking colon, tenths, countdown bar along the bottom",
     "Clock page: choose the date and the weather, and for the analog faces the outline and the hour dots",
     "The weather and calendar icons are a shared font (/fonts/font_icons8.py), downloaded when missing"
+  ],
+  "v1.006": [
+    "Works on a turned board (90 or 270 degrees): the clock digits stack (hours over minutes), the dial sits on top with the date and weather under it, the forecast days form a grid, and calendar times get their own line",
+    "On a narrow screen the weather page shows the temperature now and today's highest and lowest in turns when they do not fit together"
   ]
 }
