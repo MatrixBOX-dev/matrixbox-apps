@@ -406,6 +406,7 @@
       .then(function(d){ if(!d.ok) return fail(d.error || "Upload failed"); return d; });
   }
   function done(text, d){
+    previewStamp++;          // same name, new picture: the preview loads it again
     setStatus(text, "ok");
     showWarning(d && d.warning);
     loadImages();
@@ -538,7 +539,7 @@
   }
   // The image as it sits on the panel: a black box with the panel's shape, the GIF from its top left corner at the same scale
   var MAX_PREVIEW_HEIGHT = 240;
-  var previewName = null;
+  var previewName = null, previewStamp = 0;
   function showPreview(name, panelWidth, panelHeight, level){
     var wrap = document.getElementById("preview-wrap");
     var box = document.getElementById("preview");
@@ -550,9 +551,10 @@
     box.style.setProperty("--grid", (100 / panelWidth) + "% " + (100 / panelHeight) + "%");
     // The board scales the colours down by the brightness setting; a screen only hints at how LEDs look
     box.style.filter = level ? "brightness(" + level + ")" : "";
-    if(name === previewName) return;
+    var key = name + "#" + previewStamp;
+    if(key === previewName) return;
 
-    previewName = name;
+    previewName = key;
     box.textContent = "";
     var img = el("img");
     img.alt = name;
@@ -560,7 +562,7 @@
       img.style.width = (img.naturalWidth / panelWidth * 100) + "%";
       img.style.height = (img.naturalHeight / panelHeight * 100) + "%";
     });
-    img.src = "/gifs/file?name=" + encodeURIComponent(name);
+    img.src = "/gifs/file?name=" + encodeURIComponent(name) + "&v=" + previewStamp;
     box.appendChild(img);
   }
   function selectImage(name){
