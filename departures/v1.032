@@ -45,5 +45,6 @@
   "v1.028": ["Inside the app: the list display is drawn in smaller steps that are easier to change. The screen looks exactly as before"],
   "v1.029": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.031)"],
   "v1.030": ["Invisible padding always uses the system's blank character, so the system fonts can draw \"(\" as a bracket"],
-  "v1.031": ["Platform signs: the letter I is as wide as the other letters and digits, with a serif at the top and the foot", "Platform signs: a platform sent with its sector range (DB: 13D-F) shows only the platform number (13)"]
+  "v1.031": ["Platform signs: the letter I is as wide as the other letters and digits, with a serif at the top and the foot", "Platform signs: a platform sent with its sector range (DB: 13D-F) shows only the platform number (13)"],
+  "v1.032": ["Line IDs with capital letters (like FLX1328) no longer run into the destination: the line ID column is as wide as the line IDs really are", "Destination names in capitals end before the time and scroll when they are too long"]
 }
