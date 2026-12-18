@@ -42,34 +42,6 @@
    ]
   },
   {
-   "title": "Planes",
-   "settings": [
-    {
-     "key": "plane_size",
-     "type": "choice",
-     "label": "Plane size",
-     "default": "default",
-     "options": [
-      [
-       "default",
-       "Default"
-      ],
-      [
-       "small",
-       "Small"
-      ]
-     ]
-    },
-    {
-     "key": "plane_color",
-     "type": "colour",
-     "label": "Plane colour",
-     "default": "#501400",
-     "hint": "The display is dim, so bright colours look darker on the LED panel than they do here."
-    }
-   ]
-  },
-  {
    "title": "OpenSky API key (optional)",
    "settings": [
     {

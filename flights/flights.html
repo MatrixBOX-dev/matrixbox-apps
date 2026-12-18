@@ -45,14 +45,6 @@ body{font-size:14px;line-height:1.5}
   <div class="hint">How often the aircraft positions are fetched from OpenSky. Between fetches the planes move on screen by estimate.</div>
   <details style="margin-top:8px">
     <summary><span class="caret">&#9656;</span> Advanced</summary>
-    <label for="plane_size">Plane size</label>
-    <select id="plane_size">
-      <option value="default" {SIZE_DEFAULT_SEL}>Default</option>
-      <option value="small" {SIZE_SMALL_SEL}>Small</option>
-    </select>
-    <label for="plane_color">Plane colour</label>
-    <input type="color" id="plane_color" value="{PLANE_COLOR}" style="width:64px;height:38px;padding:2px;border:1.5px solid var(--border);border-radius:var(--r);background:var(--surface2)">
-    <div class="hint">The display is dim, so bright colours look darker on the LED panel than they do here.</div>
     <div class="section-title" style="margin-top:16px">OpenSky API key (optional)</div>
     <div class="hint">Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on <a href="https://opensky-network.org/my-opensky/account" target="_blank" rel="noopener">opensky-network.org</a> and paste its client ID/secret below to raise it. Leave both blank to stay anonymous.</div>
     <label for="opensky_client_id">Client ID</label>
@@ -144,18 +136,14 @@ function initFields(){
     el.addEventListener('blur',function(){commit(id)});
     el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();commit(id)}});
   });
-  // A switch and a select save when they change; the colour picker when it is closed.
+  // The switch saves when it changes.
   $('map_grayscale').addEventListener('change',function(){p('map_grayscale='+(this.checked?'1':'0')).catch(function(){})});
-  $('plane_size').addEventListener('change',function(){p('plane_size='+this.value).catch(function(){})});
-  $('plane_color').addEventListener('change',function(){p('plane_color='+encodeURIComponent(this.value)).catch(function(){})});
 }
 
 // After a failed save: read the settings back from the board.
 function loadSettings(){
   fetch('/settings').then(function(r){return r.json()}).then(function(d){
     $('map_grayscale').checked=!!d.map_grayscale;
-    $('plane_size').value=d.plane_size==='small'?'small':'default';
-    $('plane_color').value=d.plane_color;
     var f={map_radius:d.map_radius_nm,refresh:d.refresh,opensky_client_id:d.opensky_client_id,opensky_client_secret:d.opensky_client_secret};
     Object.keys(f).forEach(function(id){sent[id]=String(f[id]);$(id).value=sent[id]});
     clearTimeout(viewTimer);

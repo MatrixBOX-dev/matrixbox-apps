@@ -101,6 +101,12 @@ del _i, _rgb
 # it disappears, lower it to save more power.
 palette[6] = (10, 10, 10)
 
+# Index 5 is the grey map's brighter shade (roads and coastlines) and the colour map's dark grey.
+# In the grey map it must be clearly brighter than land (index 6), or the map shows one grey only.
+# Set in _draw_basemap(), because the grey map can be switched on and off while the app runs.
+_GREY_MAP_ROADS = (32, 32, 32)
+_COLOUR_MAP_GREY = (10, 10, 10)
+
 
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
@@ -137,9 +143,6 @@ DEFAULT_SETTINGS = {
     # anonymous.
     "opensky_client_id": "",
     "opensky_client_secret": "",
-    # Advanced: aircraft sprite size ("default" = 11 px, "small" = 7 px) and colour.
-    "plane_size": "default",
-    "plane_color": "#501400",   # the original dim orange
 }
 
 settings_pv = dict(DEFAULT_SETTINGS)
@@ -1014,6 +1017,7 @@ def _draw_basemap():
     _update_plane_sprites()), so moving a plane never requires touching
     this bitmap or redrawing the background.
     """
+    palette[5] = _GREY_MAP_ROADS if settings_pv.get("map_grayscale") else _COLOUR_MAP_GREY
     try:
         data = _basemap_data
         if data is None or data[0:2] != b"BM":
@@ -1107,48 +1111,18 @@ _PLANE_NE = (
     "...........",
 )
 
-# "Small" planes: the same idea on a 7x7 grid, for the "Small" plane size.
-_PLANE_SMALL_SIZE = 7
-_PLANE_SMALL_N = (
-    "...#...",
-    "...#...",
-    "...#...",
-    "#######",
-    "...#...",
-    "..###..",
-    "...#...",
-)
-_PLANE_SMALL_NE = (
-    "......#",
-    "...#.#.",
-    "....#..",
-    ".#.#.#.",
-    "..#....",
-    "...#...",
-    ".......",
-)
 
-def _plane_icon_size():
-    """Sprite size in pixels: 11 (default) or 7 (small)."""
-    return _PLANE_SMALL_SIZE if settings_pv.get("plane_size") == "small" else _PLANE_ICON_SIZE
-
-def _plane_color():
-    """RGB colour for the plane sprites, from the saved '#rrggbb' setting."""
-    c = str(settings_pv.get("plane_color", "#501400"))
-    try:
-        return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
-    except Exception:
-        return (80, 20, 0)
+_PLANE_COLOR = (80, 20, 0)   # #501400, the dim orange of the planes
 
 def _rot90(rows):
     """Rotate a square pattern 90 degrees clockwise."""
     n = len(rows)
     return tuple("".join(rows[n - 1 - x][y] for x in range(n)) for y in range(n))
 
-def _plane_patterns(small=False):
+def _plane_patterns():
     """N, NE, E, SE, S, SW, W, NW, all derived from the two drawn above."""
     out = []
-    n, ne = (_PLANE_SMALL_N, _PLANE_SMALL_NE) if small else (_PLANE_N, _PLANE_NE)
+    n, ne = _PLANE_N, _PLANE_NE
     for _ in range(4):
         out.append(n)
         out.append(ne)
@@ -1157,8 +1131,7 @@ def _plane_patterns(small=False):
 
 _plane_bitmap = None
 _plane_tilegrids = []
-_plane_size = _PLANE_ICON_SIZE   # size the current sprites were built at
-_plane_style_dirty = False       # set when size/colour change; rebuilt on next update
+_plane_size = _PLANE_ICON_SIZE   # size of the sprites
 
 def _remove_plane_layer():
     """Remove every sprite from tile_groupgroup, keeping only the shared
@@ -1180,10 +1153,10 @@ def _init_plane_sprites():
     if _plane_bitmap is not None:
         return
     _remove_plane_layer()  # drop sprites left behind by an earlier run that crashed
-    size = _plane_icon_size()
+    size = _PLANE_ICON_SIZE
     _plane_size = size
     _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size, 2)
-    for d, pattern in enumerate(_plane_patterns(size == _PLANE_SMALL_SIZE)):
+    for d, pattern in enumerate(_plane_patterns()):
         x0 = d * size
         for y, row in enumerate(pattern):
             for x, ch in enumerate(row):
@@ -1194,8 +1167,7 @@ def _init_plane_sprites():
     plane_palette.make_transparent(0)
     # Darker orange, like the plane drawn for this app, at this app's dimmed
     # brightness. This sprite has its OWN local Palette, not the shared one.
-    plane_palette[1] = _plane_color()
-    palette[5] = (10,10,10)
+    plane_palette[1] = _PLANE_COLOR
     for _ in range(_PLANE_SLOTS):
         tg = displayio.TileGrid(
             _plane_bitmap, pixel_shader=plane_palette,
@@ -1221,11 +1193,6 @@ def _update_plane_sprites():
     center, scattering them to wrong or off-screen positions and making it
     look like aircraft had simply vanished or glitched rather than that a
     fresh fetch for the new view just hasn't completed yet."""
-    global _plane_style_dirty
-    if _plane_style_dirty:
-        # Size or colour was changed on the web page: rebuild the sprites.
-        _plane_style_dirty = False
-        _remove_plane_layer()
     _init_plane_sprites()
     stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
     n = 0 if stale else min(len(planes), _PLANE_SLOTS)
@@ -1616,9 +1583,6 @@ def make_html():
         .replace("{MAP_LON}",     str(settings_pv.get("map_lon", 0)))
         .replace("{MAP_ZOOM}",    str(settings_pv.get("map_zoom", 8)))
         .replace("{MAP_RADIUS}",  str(settings_pv.get("map_radius_nm", 150)))
-        .replace("{SIZE_DEFAULT_SEL}", "selected" if settings_pv.get("plane_size") != "small" else "")
-        .replace("{SIZE_SMALL_SEL}",   "selected" if settings_pv.get("plane_size") == "small" else "")
-        .replace("{PLANE_COLOR}", _attr(settings_pv.get("plane_color", "#501400")))
         .replace("{OPENSKY_CLIENT_ID}",     settings_pv.get("opensky_client_id", ""))
         .replace("{OPENSKY_CLIENT_SECRET}", settings_pv.get("opensky_client_secret", ""))
         .replace("{NOTE}",      settings_note)
@@ -1641,7 +1605,7 @@ def index(request):
 
 def _apply(p):
     # The page's changes (values as the page sends them, URL-encoded), or the page itself.
-    global _pending_planes, _pending_redraw, _basemap_next_try, _plane_style_dirty
+    global _pending_planes, _pending_redraw, _basemap_next_try
     changed = False
     # The page has no Save button: it sends each change as it is made, only
     # the setting that changed (the map position as lat + lon + zoom).
@@ -1696,17 +1660,6 @@ def _apply(p):
         settings_pv["opensky_client_id"] = ampule.url_decoder(p["opensky_client_id"]).strip(); changed = True
     if "opensky_client_secret" in p:
         settings_pv["opensky_client_secret"] = ampule.url_decoder(p["opensky_client_secret"]).strip(); changed = True
-    if "plane_size" in p and p["plane_size"] in ("default", "small"):
-        if settings_pv.get("plane_size") != p["plane_size"]:
-            _plane_style_dirty = True
-        settings_pv["plane_size"] = p["plane_size"]; changed = True
-    if "plane_color" in p:
-        c = ampule.url_decoder(p["plane_color"]).strip().lower()
-        # Only accept #rrggbb, so nothing else can reach the page or the palette.
-        if len(c) == 7 and c[0] == "#" and all(ch in "0123456789abcdef" for ch in c[1:]):
-            if settings_pv.get("plane_color") != c:
-                _plane_style_dirty = True
-            settings_pv["plane_color"] = c; changed = True
     if changed:
         if json.dumps(settings_pv) == _saved:
             # Same values as the file already holds: nothing to write,
@@ -1757,7 +1710,6 @@ def do_exit(request):
 # by the keys in settings.json, each the same way as a change from the page. "map_view" is the
 # phone's view of map_lat, map_lon and map_zoom.
 _PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "map_grayscale": "map_grayscale",
-          "plane_size": "plane_size", "plane_color": "plane_color",
           "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
