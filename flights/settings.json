@@ -20,7 +20,7 @@
      "key": "map_grayscale",
      "type": "switch",
      "label": "Grayscale basemap",
-     "default": 0,
+     "default": 1,
      "hint": "Land light grey, roads and coastlines darker, water black"
     },
     {
