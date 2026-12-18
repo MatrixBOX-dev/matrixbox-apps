@@ -286,9 +286,10 @@ the file in coming releases; write it now so every app is ready.)
   their own (Flights). The value is `{lat, lon, zoom}`: the middle of what
   the board shows and a whole Web Mercator zoom level, where one LED is one
   pixel of the 256-pixel map tiles at that zoom (the map server's
-  `/basemap`). `"zoom": [min, max]` limits the zoom. The phone shows a frame
-  of the board's own size (its width and height in LEDs, turned with the
-  board) at that scale, so what is inside the frame is what the board shows;
+  `/basemap`). `"zoom": [min, max]` limits the zoom. The hook adds `width`
+  and `height` to the value it gives: the LEDs the map fills, turned with the
+  board (the phone sends only `lat`, `lon`, `zoom` back; without them it
+  goes by the model). The phone shows a frame of that size at that scale, so what is inside the frame is what the board shows;
   it rounds to a whole zoom level when the map comes to rest and sends the
   value a moment later, like the web page. Give it `"live": true`.
 - Options only the running app knows (files, effects): the hook's values hold

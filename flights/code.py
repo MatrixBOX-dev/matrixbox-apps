@@ -1740,8 +1740,10 @@ def _enc(text):
     return "".join(c if c.isalpha() and ord(c) < 128 or c.isdigit() or c in "-_." else "".join("%%%02X" % b for b in c.encode()) for c in str(text))
 
 def _phone_values():
+    # width/height: the LEDs the map fills (turned with the board), for the phone's frame.
     return dict(settings_pv, map_view={"lat": settings_pv["map_lat"], "lon": settings_pv["map_lon"],
-                                      "zoom": settings_pv["map_zoom"]})
+                                      "zoom": settings_pv["map_zoom"],
+                                      "width": DISPLAY_WIDTH, "height": DISPLAY_HEIGHT})
 
 def _app_settings_set(key, value):
     if key == "map_view":
