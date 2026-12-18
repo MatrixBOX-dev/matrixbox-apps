@@ -90,7 +90,7 @@ _setup_palette()
 
 ARROW_W = 6
 ITEM_GAP = 5
-MAX_SCALE = 6
+MAX_SCALE = 3
 ROW_PAD = 2
 
 quotes = []
@@ -469,8 +469,6 @@ def _min_height():
  f = current_font
  if cfg.get("mode") == "list":
   return f["fontheight"] + ROW_PAD + 1
- if cfg.get("mode") == "graph":
-  return _ink(font_small)[1] + 8
  return _card_h(f)
 
 def _set_scale():
@@ -480,6 +478,8 @@ def _set_scale():
  try: s = int(cfg.get("scale", 1))
  except: s = 1
  s = min(MAX_SCALE, max(1, s))
+ if cfg.get("mode") == "graph":
+  s = 1
  need_h = _min_height()
  while s > 1 and (PANEL_H // s < need_h or PANEL_W // s < 32):
   s -= 1
