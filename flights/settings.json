@@ -22,13 +22,6 @@
      }
     },
     {
-     "key": "map_grayscale",
-     "type": "switch",
-     "label": "Grayscale basemap",
-     "default": 1,
-     "hint": "Land light grey, roads and coastlines darker, water black"
-    },
-    {
      "key": "map_radius_nm",
      "type": "number",
      "label": "Aircraft search radius (nm)",

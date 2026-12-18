@@ -34,10 +34,6 @@ body{font-size:14px;line-height:1.5}
   </div>
   <div id="loccoords">lat {MAP_LAT}, lon {MAP_LON}, zoom {MAP_ZOOM}</div>
   <div class="hint">Pan and zoom so the red cross is on your spot. The display shows exactly this view, a moment after you let go.</div>
-  <div class="toggle-row" style="margin-top:8px">
-    <label for="map_grayscale" class="toggle-label">Grayscale basemap</label>
-    <label class="switch"><input type="checkbox" id="map_grayscale" {CHK_GRAYSCALE}><span class="slider"></span></label>
-  </div>
   <label for="map_radius">Aircraft search radius (nm)</label>
   <input type="number" id="map_radius" value="{MAP_RADIUS}" min="5" max="250">
   <label for="refresh">Aircraft update interval</label>
@@ -139,8 +135,7 @@ function initFields(){
     el.addEventListener('blur',function(){commit(id)});
     el.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();commit(id)}});
   });
-  // The switch and the lists save when they change.
-  $('map_grayscale').addEventListener('change',function(){p('map_grayscale='+(this.checked?'1':'0')).catch(function(){})});
+  // The lists save when they change.
   $('refresh').addEventListener('change',function(){p('refresh='+this.value).catch(function(){})});
   $('max_planes').addEventListener('change',function(){p('max_planes='+this.value).catch(function(){})});
 }
@@ -148,7 +143,6 @@ function initFields(){
 // After a failed save: read the settings back from the board.
 function loadSettings(){
   fetch('/settings').then(function(r){return r.json()}).then(function(d){
-    $('map_grayscale').checked=!!d.map_grayscale;
     $('refresh').value=String(d.refresh);
     $('max_planes').value=String(d.max_planes);
     var f={map_radius:d.map_radius_nm,opensky_client_id:d.opensky_client_id,opensky_client_secret:d.opensky_client_secret};
