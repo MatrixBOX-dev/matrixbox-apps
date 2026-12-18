@@ -27,6 +27,7 @@ slideshow = 0        # seconds per image, 0 = off. Each image is shown at least 
                      # animated GIF always plays to its end before the next image comes.
 shown_since = 0.0    # monotonic time the image on the panel came
 frames_shown = 0     # frames of it played since then
+prompt_shown = False # "Upload image" is on the panel
 clock_window = displayio.TileGrid(window, pixel_shader=palette)
 splash = displayio.Group(scale=1)
 splash.append(clock_window)
@@ -436,7 +437,7 @@ def load_gif(path):
 def load_img(file=None, remember=True):
     # Shows `file`, or the selected image in images/ when none is given. remember=False (slideshow
     # steps): the image is not written to the settings file, so the flash is not written every few seconds.
-    global selected_gif, files
+    global selected_gif, files, prompt_shown
     if file is None:
         files = list_images()
         if not files:
@@ -447,6 +448,10 @@ def load_img(file=None, remember=True):
     # The new tile is ready: swap it in.
     while len(splash) > 1:
         splash.pop()
+    if prompt_shown:
+        # Take "Upload image" away, or it shows around an image smaller than the panel.
+        clearscreen(lines=True)
+        prompt_shown = False
     splash.append(tile)
     if name != selected_gif:
         selected_gif = name
@@ -454,9 +459,15 @@ def load_img(file=None, remember=True):
             save_settings()
     return name
 def show_upload_prompt():
+    # No images: "Upload image" in orange in the middle of the panel. The text is drawn anew
+    # each time (pprint added a new line every time the last image was deleted).
+    global odg, prompt_shown
+    odg = None
     while len(splash) > 1:
         splash.pop()
-    pprint("Upload image", _refresh=True)
+    clearscreen(lines=True)
+    pcenter([("Upload image", "orange")])
+    prompt_shown = True
 
 if not list_images():
     show_upload_prompt()
