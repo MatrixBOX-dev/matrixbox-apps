@@ -15,8 +15,16 @@ def cls(__screen, _refresh=False):
 def reset():
     displayio.release_displays()
     microcontroller.reset()
+def _draws_mini():
+    # True when renderstring() draws in the mini font, which shows every letter in lower case.
+    # The Small and Large fonts draw capitals as they are, and they are wider.
+    if varinit.settings["long"] == -1 or varinit.currentfont == 2: return True
+    _keep = varinit.rotated and getattr(varinit, "list_small_rot", False)
+    return (varinit.rotated or varinit.display.width <= 64) and not _keep
+
 def strlen(_string): 
-    if isinstance(_string, str): _string = _string.lower()
+    # Measures the text as renderstring() draws it: lower case only in the mini font.
+    if isinstance(_string, str) and _draws_mini(): _string = _string.lower()
     font = fonts[varinit.currentfont]
     total = 0
     for c in _string:
