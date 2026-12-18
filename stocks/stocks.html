@@ -52,6 +52,12 @@
 </div>
 
 <div class="card">
+<div class="section-title">Brightness</div>
+<div class="range-wrap"><input type="range" id="bri" min="1" max="5" step="1" oninput="rv('bri_v',this.value)" onchange="p('brightness='+this.value)"><span class="range-val" id="bri_v">5</span></div>
+<div class="cap"><span>Dim</span><span>Full</span></div>
+</div>
+
+<div class="card">
 <div class="section-title">Border</div>
 <div class="toggle-row"><span class="toggle-label">Show border around cards</span>
 <label class="switch"><input type="checkbox" id="border" onchange="sb(this.checked)"><span class="slider"></span></label></div>
@@ -229,6 +235,7 @@ document.getElementById("bg").checked=d.background!==0;
 document.getElementById("bcol").value=d.border_color||"#5a5a66";
 var ss=d.scroll_speed||3,ls2=d.list_speed||3;
 document.getElementById("sspd").value=ss;rv("sspd_v",ss);
+var br=d.brightness||5;document.getElementById("bri").value=br;rv("bri_v",br);
 var sc=d.scale||1;document.getElementById("scl").value=sc;rv("scl_v",sc+"\u00d7");
 document.getElementById("lspd").value=ls2;rv("lspd_v",ls2);
 var m=d.mode||"scroll";setOn("m_",m);

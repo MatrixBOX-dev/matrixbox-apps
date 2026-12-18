@@ -10,5 +10,6 @@
   "v0.932": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v0.933": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app (needs system 1.032)"],
   "v0.934": ["The app now has a description, shown under its name in the phone app and on the Apps page"],
-  "v0.935": ["New Scale setting, 1\u00d7 to 6\u00d7, like in the Text app: makes the ticker, the list and the graph bigger. If the scale is too big for your board or font, the biggest size that fits is used"]
+  "v0.935": ["New Scale setting, 1\u00d7 to 6\u00d7, like in the Text app: makes the ticker, the list and the graph bigger. If the scale is too big for your board or font, the biggest size that fits is used"],
+  "v0.936": ["New Brightness setting, 1 to 5, like in the News app: dims the whole display. The default is full brightness, so nothing changes until you turn it down"]
 }
