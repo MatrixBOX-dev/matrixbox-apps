@@ -6,7 +6,8 @@ import gifio
 import time
 from check_button import check_if_button_pressed
 
-# Shows the animated GIFs in images/ (gifio).
+# Shows the GIFs in images/ (gifio). The page turns JPEG/PNG pictures into
+# GIFs of the panel's size before it uploads them.
 # Uploads go through the file manager's chunked upload route (see gif.html);
 # this file only checks, stores and shows the uploaded file.
 
@@ -105,7 +106,7 @@ def gif_webinterface(request):
             html_body = f.read()
     except OSError:
         html_body = ""
-    return (200, {}, header("GIF Player", app=True) + html_body + footer())
+    return (200, {}, header("Images", app=True) + html_body + footer())
 
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
