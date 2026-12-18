@@ -144,7 +144,6 @@ DEFAULT_SETTINGS = {
 "map_lon": 15.0293,
 "map_zoom": 5,
 "map_radius_nm": 150,
-"map_grayscale": 1,
 
 
 
@@ -673,8 +672,7 @@ def _basemap_key():
  return [round(settings_pv.get("map_lat", 0), 4),
 round(settings_pv.get("map_lon", 0), 4),
 settings_pv.get("map_zoom", 8),
-DISPLAY_WIDTH, DISPLAY_HEIGHT,
-settings_pv.get("map_grayscale", 0)]
+DISPLAY_WIDTH, DISPLAY_HEIGHT]
 
 def fetch_basemap(force=False):
 
@@ -695,8 +693,9 @@ def fetch_basemap(force=False):
  r = None
  try:
   session = _get_session()
-  url = "{}/basemap?lat={}&lon={}&zoom={}&w={}&h={}&grayscale={}".format(
-proxy, key[0], key[1], key[2], key[3], key[4], int(key[5]))
+
+  url = "{}/basemap?lat={}&lon={}&zoom={}&w={}&h={}&grayscale=1".format(
+proxy, key[0], key[1], key[2], key[3], key[4])
   r = session.get(url, timeout=20)
   if r.status_code != 200:
    basemap_error = "HTTP " + str(r.status_code)
@@ -1551,7 +1550,6 @@ def make_html():
  sel_large = "selected" if cur_fnt == "large" else ""
  chk_title = "checked" if settings_pv.get("show_title", 1) else ""
  tz_off    = str(settings_pv.get("tz_offset", 0))
- chk_gray  = "checked" if settings_pv.get("map_grayscale", 0) else ""
  if settings_pv["mode"] == "map":
   status_txt = "Basemap: " + (basemap_error or "OK") + " | Planes: " + \
 (planes_error or (str(len(planes)) + " nearby"))
@@ -1607,7 +1605,6 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{CHK_TITLE}",  chk_title)
 .replace("{TZ_OFFSET}",  tz_off)
 .replace("{APIKEY}",    _attr(settings_pv.get("api_key", "")))
-.replace("{CHK_GRAYSCALE}", chk_gray)
 .replace("{MAP_LAT}",     str(settings_pv.get("map_lat", 0)))
 .replace("{MAP_LON}",     str(settings_pv.get("map_lon", 0)))
 .replace("{MAP_ZOOM}",    str(settings_pv.get("map_zoom", 8)))
@@ -1686,8 +1683,6 @@ settings_pv.get("opensky_client_secret", ""))
  if "map_radius" in p:
   try: settings_pv["map_radius_nm"] = max(5, min(250, int(float(p["map_radius"])))); changed = True
   except: pass
- if "map_grayscale" in p:
-  settings_pv["map_grayscale"] = 1 if p["map_grayscale"] == "1" else 0; changed = True
  if "opensky_client_id" in p:
   settings_pv["opensky_client_id"] = ampule.url_decoder(p["opensky_client_id"]).strip(); changed = True
  if "opensky_client_secret" in p:
@@ -1742,7 +1737,6 @@ def do_exit(request):
 
 
 _PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
-"map_grayscale": "map_grayscale",
 "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
