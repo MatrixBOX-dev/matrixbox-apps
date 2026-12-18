@@ -206,7 +206,11 @@ def _plat_glyph(ch):
     if ch in _PLAT_GLYPHS: return _PLAT_GLYPHS[ch]
     return font_mini[ch] if ch in font_mini else font_mini["_"]
 def plat_text(value):
-    return str(value or "").strip()[:PLAT_MAX].strip()
+    t = str(value or "").strip()
+    # Platform and sector range (DB: "13D-F", "6A-C"): the sign shows only the platform number
+    if len(t) >= 4 and t[-2] == "-" and t[-1].isalpha() and t[-3].isalpha() and t[:-3].strip().isdigit():
+        t = t[:-3].strip()
+    return t[:PLAT_MAX].strip()
 def plat_width(text):
     # mini-font letters (each starts with an empty column) and one more lit column after them
     w = 1
