@@ -27,6 +27,7 @@ slideshow = 0
 
 shown_since = 0.0
 frames_shown = 0
+prompt_shown = False
 clock_window = displayio.TileGrid(window, pixel_shader=palette)
 splash = displayio.Group(scale=1)
 splash.append(clock_window)
@@ -436,7 +437,7 @@ dither=True,
 def load_img(file=None, remember=True):
 
 
- global selected_gif, files
+ global selected_gif, files, prompt_shown
  if file is None:
   files = list_images()
   if not files:
@@ -447,6 +448,10 @@ def load_img(file=None, remember=True):
 
  while len(splash) > 1:
   splash.pop()
+ if prompt_shown:
+
+  clearscreen(lines=True)
+  prompt_shown = False
  splash.append(tile)
  if name != selected_gif:
   selected_gif = name
@@ -454,9 +459,15 @@ def load_img(file=None, remember=True):
    save_settings()
  return name
 def show_upload_prompt():
+
+
+ global odg, prompt_shown
+ odg = None
  while len(splash) > 1:
   splash.pop()
- pprint("Upload image", _refresh=True)
+ clearscreen(lines=True)
+ pcenter([("Upload image", "orange")])
+ prompt_shown = True
 
 if not list_images():
  show_upload_prompt()
