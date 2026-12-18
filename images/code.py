@@ -22,6 +22,11 @@ dim_bmp = None       # RAM copy of the GIF frame, after brightness
 black_bmp = None
 brightness_changed = False
 reload_pending = False
+SLIDE_CHOICES = (0, 3, 5, 10, 30)
+slideshow = 0        # seconds per image, 0 = off. Each image is shown at least this long and an
+                     # animated GIF always plays to its end before the next image comes.
+shown_since = 0.0    # monotonic time the image on the panel came
+frames_shown = 0     # frames of it played since then
 clock_window = displayio.TileGrid(window, pixel_shader=palette)
 splash = displayio.Group(scale=1)
 splash.append(clock_window)
@@ -68,14 +73,15 @@ def save_settings():
     global settings_error
     try:
         with open("gif_settings.json", "w") as f:
-            f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif, "fits": fits}))
+            f.write(json.dumps({"brightness": brightness, "selected_gif": selected_gif, "fits": fits,
+                                "slideshow": slideshow}))
         settings_error = None
     except Exception as e:
         print("Could not save gif settings:", e)
         settings_error = "Settings not saved: " + str(e)
 
 def load_settings():
-    global brightness, selected_gif, fits
+    global brightness, selected_gif, fits, slideshow
     try:
         with open("gif_settings.json") as f:
             s = json.loads(f.read())
@@ -84,6 +90,7 @@ def load_settings():
             brightness = 0.25
         selected_gif = s.get("selected_gif")
         fits = s.get("fits") or {}
+        slideshow = s.get("slideshow", 0) if s.get("slideshow", 0) in SLIDE_CHOICES else 0
     except:
         pass
 
@@ -123,7 +130,7 @@ def gif_webinterface(request):
 
 @ampule.route("/state", method="GET")
 def webinterface_state(request):
-    return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif,
+    return (200, {}, json.dumps({"brightness": brightness, "current": selected_gif, "slideshow": slideshow,
                                  "fit": fits.get(selected_gif, "fit"), "src": bool(selected_gif) and has_src(selected_gif),
                                  "width": display.width, "height": display.height,
                                  # how bright the panel is compared with Full, for the page's preview
@@ -285,7 +292,26 @@ def webinterface_post(request):
         set_brightness(request.params["brightness"])
         return warning_resp({"ok": True})
 
+    if "slideshow" in request.params:
+        err = set_slideshow(request.params["slideshow"])
+        if err:
+            return (200, {}, json.dumps({"ok": False, "error": err}))
+        return warning_resp({"ok": True})
+
     return (200, {}, """<meta http-equiv="refresh" content="0; url=./" />""")
+
+def set_slideshow(value):
+    global slideshow, shown_since
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        v = -1
+    if v not in SLIDE_CHOICES:
+        return "Slideshow: one of " + ", ".join(str(c) for c in SLIDE_CHOICES) + " seconds (0 = off)"
+    if v != slideshow:
+        slideshow = v
+        shown_since = time.monotonic()      # the image on the panel now gets the full time
+        save_settings()
 
 def set_brightness(value):
     global brightness, brightness_changed
@@ -307,7 +333,7 @@ def _phone_values():
         except OSError:
             size = 0
         items.append({"name": n, "size": size, "fit": fits.get(n, "fit"), "copy": has_src(n)})
-    return {"brightness": brightness, "selected_gif": selected_gif,
+    return {"brightness": brightness, "selected_gif": selected_gif, "slideshow": slideshow,
             # the phone's images screen: the panel's size (pictures are made for it) and the images
             "images": {"width": display.width, "height": display.height, "items": items},
             "_options": {"selected_gif": [[n, n] for n in names]}}
@@ -322,6 +348,8 @@ def _phone_set(key, value):
         return select_image(value) or settings_error
     if key == "images":
         return "Pictures are sent with /system/app-upload"
+    if key == "slideshow":
+        return set_slideshow(value) or settings_error
     return "Not a setting of this app"
 
 # Files from the phone app (system 1.044, lib/app_settings.py). The phone makes the pictures itself,
@@ -382,7 +410,7 @@ def validate_image(path):
     gc.collect()
 
 def load_gif(path):
-    global odg, next_due, dim_bmp, black_bmp
+    global odg, next_due, dim_bmp, black_bmp, shown_since, frames_shown
     new_odg = gifio.OnDiskGif(path)
     w = new_odg.bitmap.width
     h = new_odg.bitmap.height
@@ -401,10 +429,13 @@ def load_gif(path):
     dim_bmp = dim
     black_bmp = black
     next_due = time.monotonic() + (delay or 0.1)
+    shown_since = time.monotonic()
+    frames_shown = 1
     return tile
 
-def load_img(file=None):
-    # Shows `file`, or the selected image in images/ when none is given.
+def load_img(file=None, remember=True):
+    # Shows `file`, or the selected image in images/ when none is given. remember=False (slideshow
+    # steps): the image is not written to the settings file, so the flash is not written every few seconds.
     global selected_gif, files
     if file is None:
         files = list_images()
@@ -419,7 +450,8 @@ def load_img(file=None):
     splash.append(tile)
     if name != selected_gif:
         selected_gif = name
-        save_settings()
+        if remember:
+            save_settings()
     return name
 def show_upload_prompt():
     while len(splash) > 1:
@@ -431,6 +463,27 @@ if not list_images():
 else:
     load_img()
 time.sleep(0.5)
+
+def slide_due(now):
+    return slideshow and now - shown_since >= slideshow
+
+def slide_next(now):
+    # Slideshow: the next image. An animation comes here only when its last frame has had its time
+    # (all its frames, or whole rounds of them), a one-frame picture when its seconds are up.
+    # True when another image is shown now.
+    global _index, shown_since
+    names = list_images()
+    if len(names) < 2:
+        shown_since = now
+        return False
+    _index = (_index + 1) % len(names)
+    try:
+        load_img(remember=False)      # starts the new image's time once it is on the panel
+        return True
+    except Exception as e:
+        print("slideshow:", e)
+        shown_since = now
+        return False
 
 while not exit:
     ampule.listen(socket)
@@ -448,13 +501,18 @@ while not exit:
     if odg is not None and now >= next_due:
         # Each GIF frame stays for its own delay (a GIF frame delay is in
         # seconds); the loop used to advance a frame on every pass.
-        try:
-            delay = odg.next_frame()
-            next_due = now + (delay or 0.1)
-            apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
-        except Exception as e:
-            print("next_frame error:", e)
-            next_due = now + 1.0
+        count = odg.frame_count
+        if not (count > 1 and slide_due(now) and frames_shown % count == 0 and slide_next(now)):
+            try:
+                delay = odg.next_frame()
+                frames_shown += 1
+                next_due = now + (delay or 0.1)
+                apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
+            except Exception as e:
+                print("next_frame error:", e)
+                next_due = now + 1.0
+    if odg is not None and odg.frame_count <= 1 and slide_due(now):
+        slide_next(now)
     if brightness_changed:
         brightness_changed = False
         try:
