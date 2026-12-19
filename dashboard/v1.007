@@ -32,5 +32,9 @@
   "v1.006": [
     "Works on a turned board (90 or 270 degrees): the clock digits stack (hours over minutes), the dial sits on top with the date and weather under it, the forecast days form a grid, and calendar times get their own line",
     "On a narrow screen the weather page shows the temperature now and today's highest and lowest in turns when they do not fit together"
+  ],
+  "v1.007": [
+    "Colours look right on the board again: orange and yellow showed as red since the panel went back to 4 bits per colour",
+    "The clock has the palette's own colour: MatrixBOX orange, Airport yellow, Neon purple, Forest green, Minimal and Signal red"
   ]
 }
