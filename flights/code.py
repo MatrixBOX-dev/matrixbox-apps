@@ -142,7 +142,7 @@ DEFAULT_SETTINGS = {
     # "map" mode (live aircraft positions over a basemap, FR24-style)
     "map_lat": 59.0406,     # center latitude (standard: southern Sweden and the Baltic)
     "map_lon": 15.0293,     # center longitude
-    "map_zoom": 5,          # Web Mercator zoom level (also sets the basemap's area)
+    "map_zoom": 5,          # zoom of the map on the app's page; the board draws VIEW_OUT levels further out
     "map_radius_nm": 150,   # aircraft search radius, nautical miles
     # OpenSky works anonymously, but only at a much lower rate limit. Setting
     # both of these enables OAuth2 client-credentials auth (see
@@ -671,7 +671,7 @@ _basemap_next_try = 0  # time.monotonic() before which a failed fetch isn't retr
 def _basemap_key():
     return [round(settings_pv.get("map_lat", 0), 4),
             round(settings_pv.get("map_lon", 0), 4),
-            settings_pv.get("map_zoom", 8),
+            _zoom(),
             DISPLAY_WIDTH, DISPLAY_HEIGHT]
 
 def fetch_basemap(force=False):
@@ -940,6 +940,14 @@ def _extrapolate_position(p, elapsed_s):
     dlon = (dist_m * math.sin(track_rad)) / (_EARTH_RADIUS_M * max(0.01, math.cos(lat_rad)))
     return p["lat"] + math.degrees(dlat), p["lon"] + math.degrees(dlon)
 
+# The board draws its map VIEW_OUT zoom levels further out than the map on the app's page
+# (map_zoom is that map's zoom), so the board shows about the area the page's map shows:
+# 4 times the width and height of map_zoom. The map server draws exactly the area of the
+# zoom it is asked for (one LED = one pixel of the 256-pixel tiles), its lowest zoom is 2.
+VIEW_OUT = 2
+def _zoom():
+    return max(2, int(settings_pv.get("map_zoom", 8)) - VIEW_OUT)
+
 def _merc_xy(lat, lon, zoom):
     """Web Mercator pixel coordinates at the given zoom (256px tiles)."""
     lat = max(min(lat, 85.05112878), -85.05112878)
@@ -962,7 +970,7 @@ def _project(lat, lon):
     dimensions instead of the real display size was the cause of the
     basemap/aircraft appearing vertically offset -- the computed "center"
     landed well below the panel's actual visible rows."""
-    zoom = settings_pv.get("map_zoom", 8)
+    zoom = _zoom()
     cx, cy = _merc_xy(settings_pv.get("map_lat", 0), settings_pv.get("map_lon", 0), zoom)
     px, py = _merc_xy(lat, lon, zoom)
     return int(px - cx + DISPLAY_WIDTH / 2), int(py - cy + DISPLAY_HEIGHT / 2)
@@ -992,7 +1000,7 @@ def _viewport_bbox(pad=1.3):
 
     Uses DISPLAY_WIDTH/DISPLAY_HEIGHT -- see _project()'s docstring for why
     window.width/window.height would be wrong here on non-square panels."""
-    zoom = settings_pv.get("map_zoom", 8)
+    zoom = _zoom()
     lat0 = settings_pv.get("map_lat", 0)
     lon0 = settings_pv.get("map_lon", 0)
     cx, cy = _merc_xy(lat0, lon0, zoom)
@@ -1678,7 +1686,7 @@ def _apply(p):
         try: settings_pv["map_lon"] = max(-180.0, min(180.0, float(p["map_lon"]))); changed = True
         except: pass
     if "map_zoom" in p:
-        try: settings_pv["map_zoom"] = max(2, min(14, int(float(p["map_zoom"])))); changed = True
+        try: settings_pv["map_zoom"] = max(2 + VIEW_OUT, min(14, int(float(p["map_zoom"])))); changed = True
         except: pass
     if "map_radius" in p:
         try: settings_pv["map_radius_nm"] = max(5, min(250, int(float(p["map_radius"])))); changed = True
@@ -1735,7 +1743,8 @@ def do_exit(request):
 
 # The phone app changes settings through the system (lib/app_settings.py, system 1.031 and later),
 # by the keys in settings.json, each the same way as a change from the page. "map_view" is the
-# phone's view of map_lat, map_lon and map_zoom.
+# phone's view of map_lat, map_lon and map_zoom. Its zoom is the zoom the board draws at
+# (_zoom(), where one LED is one pixel of the map tiles), so the phone's frame is exact.
 _PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
           "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
@@ -1746,12 +1755,12 @@ def _enc(text):
 def _phone_values():
     # width/height: the LEDs the map fills (turned with the board), for the phone's frame.
     return dict(settings_pv, map_view={"lat": settings_pv["map_lat"], "lon": settings_pv["map_lon"],
-                                      "zoom": settings_pv["map_zoom"],
+                                      "zoom": _zoom(),
                                       "width": DISPLAY_WIDTH, "height": DISPLAY_HEIGHT})
 
 def _app_settings_set(key, value):
     if key == "map_view":
-        try: q = {"map_lat": str(float(value["lat"])), "map_lon": str(float(value["lon"])), "map_zoom": str(int(value.get("zoom", settings_pv["map_zoom"])))}
+        try: q = {"map_lat": str(float(value["lat"])), "map_lon": str(float(value["lon"])), "map_zoom": str(int(value.get("zoom", _zoom())) + VIEW_OUT)}
         except Exception: return "Send the map as {lat, lon, zoom}"
     elif key in _PARAM: q = {_PARAM[key]: _enc(int(value) if isinstance(value, bool) else value)}
     else: return "Not a setting of this app"
