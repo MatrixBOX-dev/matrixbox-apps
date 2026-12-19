@@ -65,6 +65,7 @@ microcontroller.cpu.frequency = 160000000
 # the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
 DISP_W = load_screen.display.width
 DISP_H = load_screen.display.height
+SECS_OK = max(DISP_W, DISP_H) > 64     # the XS (64x32) has no room for seconds on the digital clock
 TALLSCR = DISP_H > DISP_W   # a board turned 90 or 270 degrees: the pages stack their parts instead
 CFG_FILE = "dashboardsettings.txt"
 PAGES = ("clock", "weather", "forecast", "calendar")
@@ -652,7 +653,7 @@ def draw_clock(t):
     h = t["h"]
     if cfg["h12"]: s = str(h % 12 or 12) + ":" + two(t["min"])
     else: s = two(h) + ":" + two(t["min"])
-    if cfg["show_seconds"]: s += ":" + two(t["s"])
+    if cfg["show_seconds"] and SECS_OK: s += ":" + two(t["s"])
     if TALLSCR:
         lines = []
         if cfg["show_weather"] and weather["ok"]: lines.append(("wx", None))
@@ -1328,6 +1329,7 @@ def get_settings(request):
     out = dict(cfg)
     out["schemes"] = [[k, SCHEMES[k][0]] + ["#%06x" % c for c in SCHEMES[k][1:]] for k in SCHEME_ORDER]
     out["page_now"] = state["page"]
+    out["seconds_ok"] = SECS_OK
     out["timer_state"] = SW_LABELS[sw["state"]]
     out["timer_text"] = timer_text(timer_shown())
     out["weather_err"] = weather["err"]
