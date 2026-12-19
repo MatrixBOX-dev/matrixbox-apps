@@ -36,5 +36,8 @@
   "v1.007": [
     "Colours look right on the board again: orange and yellow showed as red since the panel went back to 4 bits per colour",
     "The clock has the palette's own colour: MatrixBOX orange, Airport yellow, Neon purple, Forest green, Minimal and Signal red"
+  ],
+  "v1.008": [
+    "MatrixBOX phone app: the colour palettes show their four colours next to the name while Dashboard runs"
   ]
 }

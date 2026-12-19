@@ -294,6 +294,10 @@ the file in coming releases; write it now so every app is ready.)
   value a moment later, like the web page. Give it `"live": true`.
 - Options only the running app knows (files, effects): the hook's values hold
   `"_options": {"key": [[value, label], ..]}`, and the setting is `live`.
+  The running app's options are used in place of the ones in `settings.json`.
+- An option may carry colours as a third part, `[value, label, ["#rrggbb", ..]]`:
+  the phone draws them as swatches next to the label (Dashboard's palettes, sent
+  from its `SCHEMES` so the colours are written in one place).
 - A setting the phone shows differently from how the app stores it (a list
   kept as a text with commas): give it its own key, `live`, and let the hook
   translate (see Stocks' `stock_list`).
