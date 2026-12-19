@@ -77,15 +77,15 @@ PAGES = ("clock", "weather", "forecast", "calendar")
 
 
 SCHEMES = {
-"brand":   ("MatrixBOX",      0xffffff, 0x8c8c8c, 0xff6a00, 0xffc400),
-"airport": ("Airport",        0xffcc00, 0x9a9a9a, 0xffffff, 0x00b4ff),
+"brand":   ("MatrixBOX",      0xffffff, 0x8c8c8c, 0xff9000, 0xffe600),
+"airport": ("Airport",        0xffffff, 0x9a9a9a, 0xffe000, 0x00b4ff),
 "green":   ("Terminal Green", 0x33ff55, 0x1f8f38, 0xc8ffc0, 0xffd000),
 "ice":     ("Ice",            0xffffff, 0x6a8cb4, 0x2ab4ff, 0x5effd2),
-"neon":    ("Neon",           0xffffff, 0x9c2a8c, 0x00e5ff, 0xffe600),
+"neon":    ("Neon",           0xffffff, 0x00a0b4, 0xb400ff, 0xffe600),
 "forest":  ("Forest",         0xf2ffe6, 0x74a064, 0x4fe04f, 0xffa000),
-"minimal": ("Minimal",        0xffffff, 0x737373, 0xb4b4b4, 0xff2a2a),
+"minimal": ("Minimal",        0xffffff, 0x737373, 0xff2a2a, 0xb4b4b4),
 "night":   ("Night Red",      0xff2200, 0xa01400, 0xff5a00, 0xff9a00),
-"signal":  ("Signal",         0xffffff, 0x8c8c8c, 0x2aff6a, 0xff3a2a),
+"signal":  ("Signal",         0xffffff, 0x8c8c8c, 0xff3a2a, 0x2aff6a),
 "cyber":   ("Cyber",          0x00ffff, 0x1a8c8c, 0xff2aff, 0xffff00),
 "candy":   ("Candy",          0xffe8d6, 0xb49ae6, 0x6effc0, 0xff7aa0),
 "ocean":   ("Ocean",          0xe6faff, 0x4a8aa0, 0x00d2c8, 0xff8a50),
@@ -147,14 +147,16 @@ def save_cfg():
   _saved = text
  except Exception as e: print("Could not save settings:", e)
 
-LEVELS = 31
+
+
+LEVELS = (1 << getattr(load_screen, "_bit_depth", 4)) - 1
 def _scale(rgb24, k=1.0):
 
 
 
 
  b = min(10, max(1, int(cfg["brightness"]))) / 10 * k
- return _levels([(((rgb24 >> s) & 255) / 255) ** 2.2 * b for s in (16, 8, 0)])
+ return _levels([(((rgb24 >> s) & 255) / 255) ** 2.2 * b for s in (16, 8, 0)], True)
 
 def _led(rgb):
 
@@ -162,10 +164,13 @@ def _led(rgb):
  b = min(10, max(1, int(cfg["brightness"]))) / 10
  return _levels([min(1.0, v / 120 * b) for v in rgb])
 
-def _levels(lin):
+def _levels(lin, hue=False):
  m = max(lin)
- if 0 < m * LEVELS < 1: lin = [v / (m * LEVELS) for v in lin]
- return tuple(min(LEVELS, int(v * LEVELS + 0.5)) * 255 // LEVELS for v in lin)
+ if 0 < m * LEVELS < 1: lin = [v / (m * LEVELS) for v in lin]; m = 1 / LEVELS
+ out = [min(LEVELS, int(v * LEVELS + 0.5)) for v in lin]
+ if hue and m:
+  out = [max(o, 1) if v >= m * 0.2 else o for o, v in zip(out, lin)]
+ return tuple(o * 255 // LEVELS for o in out)
 
 def setup_palette():
  s = SCHEMES[cfg["scheme"]]
