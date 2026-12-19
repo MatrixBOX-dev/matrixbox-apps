@@ -671,7 +671,7 @@ _basemap_next_try = 0
 def _basemap_key():
  return [round(settings_pv.get("map_lat", 0), 4),
 round(settings_pv.get("map_lon", 0), 4),
-settings_pv.get("map_zoom", 8),
+_zoom(),
 DISPLAY_WIDTH, DISPLAY_HEIGHT]
 
 def fetch_basemap(force=False):
@@ -940,6 +940,14 @@ def _extrapolate_position(p, elapsed_s):
  dlon = (dist_m * math.sin(track_rad)) / (_EARTH_RADIUS_M * max(0.01, math.cos(lat_rad)))
  return p["lat"] + math.degrees(dlat), p["lon"] + math.degrees(dlon)
 
+
+
+
+
+VIEW_OUT = 2
+def _zoom():
+ return max(2, int(settings_pv.get("map_zoom", 8)) - VIEW_OUT)
+
 def _merc_xy(lat, lon, zoom):
 
  lat = max(min(lat, 85.05112878), -85.05112878)
@@ -962,7 +970,7 @@ def _project(lat, lon):
 
 
 
- zoom = settings_pv.get("map_zoom", 8)
+ zoom = _zoom()
  cx, cy = _merc_xy(settings_pv.get("map_lat", 0), settings_pv.get("map_lon", 0), zoom)
  px, py = _merc_xy(lat, lon, zoom)
  return int(px - cx + DISPLAY_WIDTH / 2), int(py - cy + DISPLAY_HEIGHT / 2)
@@ -992,7 +1000,7 @@ def _viewport_bbox(pad=1.3):
 
 
 
- zoom = settings_pv.get("map_zoom", 8)
+ zoom = _zoom()
  lat0 = settings_pv.get("map_lat", 0)
  lon0 = settings_pv.get("map_lon", 0)
  cx, cy = _merc_xy(lat0, lon0, zoom)
@@ -1678,7 +1686,7 @@ settings_pv.get("opensky_client_secret", ""))
   try: settings_pv["map_lon"] = max(-180.0, min(180.0, float(p["map_lon"]))); changed = True
   except: pass
  if "map_zoom" in p:
-  try: settings_pv["map_zoom"] = max(2, min(14, int(float(p["map_zoom"])))); changed = True
+  try: settings_pv["map_zoom"] = max(2 + VIEW_OUT, min(14, int(float(p["map_zoom"])))); changed = True
   except: pass
  if "map_radius" in p:
   try: settings_pv["map_radius_nm"] = max(5, min(250, int(float(p["map_radius"])))); changed = True
@@ -1736,6 +1744,7 @@ def do_exit(request):
 
 
 
+
 _PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
 "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
@@ -1746,12 +1755,12 @@ def _enc(text):
 def _phone_values():
 
  return dict(settings_pv, map_view={"lat": settings_pv["map_lat"], "lon": settings_pv["map_lon"],
-"zoom": settings_pv["map_zoom"],
+"zoom": _zoom(),
 "width": DISPLAY_WIDTH, "height": DISPLAY_HEIGHT})
 
 def _app_settings_set(key, value):
  if key == "map_view":
-  try: q = {"map_lat": str(float(value["lat"])), "map_lon": str(float(value["lon"])), "map_zoom": str(int(value.get("zoom", settings_pv["map_zoom"])))}
+  try: q = {"map_lat": str(float(value["lat"])), "map_lon": str(float(value["lon"])), "map_zoom": str(int(value.get("zoom", _zoom())) + VIEW_OUT)}
   except Exception: return "Send the map as {lat, lon, zoom}"
  elif key in _PARAM: q = {_PARAM[key]: _enc(int(value) if isinstance(value, bool) else value)}
  else: return "Not a setting of this app"

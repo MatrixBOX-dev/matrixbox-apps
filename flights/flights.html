@@ -33,7 +33,7 @@ body{font-size:14px;line-height:1.5}
     </div>
   </div>
   <div id="loccoords">lat {MAP_LAT}, lon {MAP_LON}, zoom {MAP_ZOOM}</div>
-  <div class="hint">Pan and zoom so the red cross is on your spot. The display shows exactly this view, a moment after you let go.</div>
+  <div class="hint">Pan and zoom so the red cross is on your spot. The display shows about this view, a moment after you let go.</div>
   <label for="map_radius">Aircraft search radius (nm)</label>
   <input type="number" id="map_radius" value="{MAP_RADIUS}" min="5" max="250">
   <label for="refresh">Aircraft update interval</label>
@@ -65,7 +65,7 @@ var locmap=null;
 function $(id){return document.getElementById(id)}
 
 function initMap(){
-  locmap=L.map('locmap',{zoomControl:false,minZoom:2,maxZoom:14}).setView([{MAP_LAT},{MAP_LON}],{MAP_ZOOM});
+  locmap=L.map('locmap',{zoomControl:false,minZoom:4,maxZoom:14}).setView([{MAP_LAT},{MAP_LON}],{MAP_ZOOM});
   $('zoomin').onclick=function(){locmap.zoomIn()};
   $('zoomout').onclick=function(){locmap.zoomOut()};
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{

@@ -14,5 +14,6 @@
   "v0.994": ["Most aircraft on the map: now also 30, 50 or All"],
   "v0.995": ["Updating Flights keeps your settings (before, an update put the place, zoom and other settings back to the standard ones)"],
   "v0.996": ["A new board starts with southern Sweden at zoom 5 and every aircraft shown (Most aircraft: All)", "The OpenSky API key settings are no longer hidden under Advanced"],
-  "v0.997": ["The map is always the grey map: the Grayscale basemap switch is gone"]
+  "v0.997": ["The map is always the grey map: the Grayscale basemap switch is gone"],
+  "v0.998": ["The board shows about the area that the map on the app's page shows again: since 18 December it showed only the middle of it, much more zoomed in", "The planes are in the right places on the map", "In the MatrixBOX phone app the frame still shows exactly what the board shows"]
 }
