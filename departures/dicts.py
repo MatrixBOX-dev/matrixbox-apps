@@ -4,9 +4,15 @@ from font_small import font_small
 from font_mini import font_mini
 
 
+
+
+
+
+
 def _plain_letters():
  for letters, plain in (("\u021b\u0163", "t"), ("\u0219\u015f", "s"), ("\u0103", "a"), ("\u00ee", "i"), ("\u00f1", "n"), ("\u00e7", "c"),
-("\u021a\u0162", "T"), ("\u0218\u015e", "S"), ("\u0102", "A"), ("\u00ce", "I"), ("\u00d1", "N"), ("\u00c7", "C")):
+("\u021a\u0162", "T"), ("\u0218\u015e", "S"), ("\u0102", "A"), ("\u00ce", "I"), ("\u00d1", "N"), ("\u00c7", "C"),
+("\u00e0\u00e2\u00e3\u0101\u00aa", "a"), ("\u00c0\u00c2\u00c3\u0100", "A"), ("\u00e8\u00ea\u0113\u0117", "e"), ("\u00c8\u00ca\u0112", "E"), ("\u00ec\u00ef\u012b\u012f", "i"), ("\u00cc\u00cf\u012a\u012e", "I"), ("\u00f2\u00f5\u00ba\u00b0", "o"), ("\u00b9", "1"), ("\u00d2\u00d5", "O"), ("\u00f9\u00fb\u0173", "u"), ("\u00d9\u00db\u0172", "U"), ("\u0146", "n"), ("\u0145", "N"), ("\u013c\u013e", "l"), ("\u013b\u013d", "L"), ("\u0137", "k"), ("\u0136", "K"), ("\u0123", "g"), ("\u0122", "G"), ("\u0155", "r"), ("\u0154", "R"), ("\u00f0", "d"), ("\u00d0", "D"), ("\u00fe", "t"), ("\u00de", "T"), ("\u00ff", "y"), ("\u00c6", "A"), ("\u0152", "O"), ("\u0153", "o"), ("\u00b7", "."), ("\u2018\u2019\u00b4\u201c\u201d\u201e", "'"), ("\u2013\u2014", "-"), ("\u00a0", " ")):
   for font in (font_large, font_small, font_mini):
    base = plain if plain in font else plain.lower()
    if base not in font: continue
