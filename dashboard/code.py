@@ -1368,7 +1368,10 @@ PAGE_KEYS = ("clock", "weather", "forecast", "calendar")
 
 def _phone_values():
  return dict(cfg, show_pages=[PAGE_KEYS[i] for i in range(4) if cfg["pages"][i]],
-place={"city": cfg["city"], "lat": cfg["lat"], "lon": cfg["lon"], "cc": cfg["cc"]})
+place={"city": cfg["city"], "lat": cfg["lat"], "lon": cfg["lon"], "cc": cfg["cc"]},
+
+
+_options={"scheme": [[k, SCHEMES[k][0], ["#%06x" % c for c in SCHEMES[k][1:]]] for k in SCHEME_ORDER]})
 
 def _app_settings_set(key, value):
  if key == "show_pages":
