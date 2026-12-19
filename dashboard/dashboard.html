@@ -20,7 +20,7 @@
 </div>
 <label style="margin-top:14px">Options</label>
 <label class="opt"><input type="checkbox" id="o_h12"> 12-hour time</label>
-<label class="opt"><input type="checkbox" id="o_seconds"> Show seconds</label>
+<label class="opt" id="l_seconds"><input type="checkbox" id="o_seconds"> Show seconds</label>
 <label class="opt"><input type="checkbox" id="o_blink"> Blinking colon</label>
 <label class="opt"><input type="checkbox" id="o_tenths"> Tenths of a second (stopwatch, countdown)</label>
 <label class="opt"><input type="checkbox" id="o_progress"> Countdown bar along the bottom</label>
@@ -159,6 +159,7 @@ evBox.oninput=function(){document.getElementById("evinfo").textContent="Saved wh
 function loadSettings(){fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
  setOn("secs_",d.secs);setOn("face_",d.face);setOn("fn_",d.clock_fn);br.value=d.brightness;br.oninput();
  OPTS.forEach(function(o){document.getElementById(o[2]).checked=!!d[o[1]]});
+ document.getElementById("l_seconds").style.display=d.seconds_ok===false?"none":"";
  if(document.activeElement.id!=="preset")document.getElementById("preset").value=fmtPreset(d.preset_ms);
  showTimer(d);document.getElementById("tval").textContent=d.timer_text||"";document.getElementById("tstate").textContent=d.timer_state||"";
  document.getElementById("city").value=d.city;evBox.value=evSaved=d.events;
