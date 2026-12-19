@@ -30,7 +30,11 @@
   "lv": "Latvia",
   "gr": "Greece",
   "sk": "Slovakia",
-  "is": "Iceland"
+  "is": "Iceland",
+  "rs": "Serbia",
+  "si": "Slovenia",
+  "cy": "Cyprus",
+  "md": "Moldova"
  },
  "operators": {
   "se": [
@@ -177,6 +181,58 @@
    [
     "rennes",
     "Rennes (STAR)"
+   ],
+   [
+    "grenoble",
+    "Grenoble (M réso)"
+   ],
+   [
+    "toulon",
+    "Toulon (Réseau Mistral)"
+   ],
+   [
+    "rouen",
+    "Rouen (Astuce)"
+   ],
+   [
+    "dijon",
+    "Dijon (Divia)"
+   ],
+   [
+    "angers",
+    "Angers (Irigo)"
+   ],
+   [
+    "reims",
+    "Reims"
+   ],
+   [
+    "tours",
+    "Tours (Fil Bleu)"
+   ],
+   [
+    "clermont",
+    "Clermont-Ferrand (T2C)"
+   ],
+   [
+    "brest",
+    "Brest (Bibus)"
+   ],
+   [
+    "caen",
+    "Caen (Twisto)"
+   ],
+   [
+    "mulhouse",
+    "Mulhouse (Soléa)"
+   ],
+   [
+    "nimes",
+    "Nîmes (Tango)"
+   ],
+   [
+    "lehavre",
+    "Le Havre (LiA)"
    ]
   ],
   "lt": [
@@ -187,6 +243,18 @@
    [
     "kaunas",
     "Kaunas"
+   ],
+   [
+    "klaipeda",
+    "Klaipėda"
+   ],
+   [
+    "siauliai",
+    "Šiauliai"
+   ],
+   [
+    "panevezys",
+    "Panevėžys"
    ]
   ],
   "be": [
@@ -291,6 +359,10 @@
    [
     "brno",
     "Brno (IDS JMK)"
+   ],
+   [
+    "olomouc",
+    "Olomouc"
    ]
   ],
   "it": [
@@ -309,6 +381,26 @@
    [
     "bologna",
     "Bologna (TPER)"
+   ],
+   [
+    "verona",
+    "Verona (ATV)"
+   ],
+   [
+    "catania",
+    "Catania (AMTS)"
+   ],
+   [
+    "trieste",
+    "Trieste and Friuli Venezia Giulia"
+   ],
+   [
+    "venice_bus",
+    "Venice buses and trams (ACTV)"
+   ],
+   [
+    "venice_boat",
+    "Venice water buses (ACTV)"
    ]
   ],
   "pt": [
@@ -323,6 +415,22 @@
    [
     "cp",
     "CP trains (all of Portugal)"
+   ],
+   [
+    "lisbon_area",
+    "Lisbon area buses (Carris Metropolitana)"
+   ],
+   [
+    "braga",
+    "Braga"
+   ],
+   [
+    "funchal",
+    "Funchal (Madeira)"
+   ],
+   [
+    "mts",
+    "Metro Sul do Tejo (Almada)"
    ]
   ],
   "pl": [
@@ -365,6 +473,18 @@
    [
     "poznan",
     "Poznań"
+   ],
+   [
+    "bydgoszcz",
+    "Bydgoszcz"
+   ],
+   [
+    "torun",
+    "Toruń"
+   ],
+   [
+    "bialystok",
+    "Białystok"
    ]
   ],
   "ro": [
@@ -379,6 +499,30 @@
    [
     "timisoara",
     "Timișoara"
+   ],
+   [
+    "constanta",
+    "Constanța"
+   ],
+   [
+    "brasov",
+    "Brașov"
+   ],
+   [
+    "craiova",
+    "Craiova"
+   ],
+   [
+    "oradea",
+    "Oradea"
+   ],
+   [
+    "sibiu",
+    "Sibiu"
+   ],
+   [
+    "ploiesti",
+    "Ploiești"
    ]
   ],
   "at": [
@@ -419,6 +563,22 @@
    [
     "bilbao_metro",
     "Bilbao metro"
+   ],
+   [
+    "madrid_region",
+    "Madrid region buses (interurban)"
+   ],
+   [
+    "alicante_tram",
+    "Alicante tram"
+   ],
+   [
+    "bizkaibus",
+    "Bilbao and Biscay (Bizkaibus)"
+   ],
+   [
+    "vitoria",
+    "Vitoria-Gasteiz"
    ]
   ],
   "ie": [
@@ -493,12 +653,28 @@
    [
     "tallinn",
     "Tallinn"
+   ],
+   [
+    "estonia",
+    "All of Estonia (buses, trains, ferries)"
    ]
   ],
   "lv": [
    [
     "riga",
     "Riga"
+   ],
+   [
+    "liepaja",
+    "Liepāja"
+   ],
+   [
+    "daugavpils",
+    "Daugavpils"
+   ],
+   [
+    "trains",
+    "Trains (Vivi)"
    ]
   ],
   "gr": [
@@ -517,6 +693,34 @@
    [
     "reykjavik",
     "Reykjavik (Strætó)"
+   ]
+  ],
+  "rs": [
+   [
+    "belgrade",
+    "Belgrade"
+   ]
+  ],
+  "si": [
+   [
+    "ljubljana",
+    "Ljubljana"
+   ]
+  ],
+  "cy": [
+   [
+    "nicosia",
+    "Nicosia"
+   ],
+   [
+    "intercity",
+    "Intercity buses"
+   ]
+  ],
+  "md": [
+   [
+    "chisinau",
+    "Chișinău"
    ]
   ]
  }
