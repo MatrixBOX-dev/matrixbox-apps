@@ -494,11 +494,11 @@ settingstxt = {"password": "none",
             "button_mode": 0,
             "show_my_station":0,
             "siteid":"00",
-            "METRO":1,
-            "SHIP":0,
-            "BUS":0,
-            "TRAIN":0,
-            "TRAM":0,
+            "METRO":1,          # a new board lists every kind of traffic (these are copied to
+            "SHIP":1,           # stop 1 at the first start, see varinit): before 1.035 only the
+            "BUS":1,            # metro was ticked, and a city without one showed no departures
+            "TRAIN":1,
+            "TRAM":1,
             "direction": 0,
             "show_msgs": 0,
             "buses_option":0,
