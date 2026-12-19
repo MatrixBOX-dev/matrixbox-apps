@@ -36,8 +36,14 @@ The board keeps its own settings in `dashboardsettings.txt` in the app's folder;
 3. **Forecast**: the next four days (five on the XL): weekday, icon, highest, lowest. On the 2X
    each day also has the chance of rain and the strongest wind.
 4. **Calendar**: the date, then the events of today, then tomorrow's. The time stands still and
-   long titles slide back and forth. All-day events have no time and use the whole width. More
-   events than fit: the list moves down and back up.
+   long titles slide back and forth. More events than fit: the list moves down and back up.
+   - Passed events of today (ended, or without an end begun more than 30 minutes ago) stay on
+     the list in the soft colour; the list opens at the first event that has not passed.
+   - An event's end: X, XL and 2X show `14:00-15:30`; the XS and turned boards show the start
+     and the end (`-15:30`, accent colour) in turns, 3 seconds each.
+   - An all-day event has no time but a mark in the accent colour (a public holiday: highlight):
+     a block in the time column on X, XL and 2X, a short upright bar before the title on the XS
+     and turned boards.
 
 On the board, a quick press on the button goes to the next page. A long press leaves the app.
 
@@ -55,10 +61,10 @@ On the board, a quick press on the button goes to the next page. A long press le
 - **Calendar**: a private iCal link (Google "secret address in iCal format", an iCloud public
   calendar, or an Outlook published ICS link). The board POSTs it to
   `https://data.t-skylt.se/calendar` every 15 minutes and gets back only today's and
-  tomorrow's events.
+  tomorrow's events (with their end times, which the board asks for).
   Own events typed on the settings page are shown as well:
   `16:00 Dentist` (every day), `mon 09:30 Standup` (every Monday), `2026-12-24 15:00 Party`
-  (that day).
+  (that day). A time may have an end: `16:00-17:00 Dentist`.
 
 ## Colours
 

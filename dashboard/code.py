@@ -479,13 +479,14 @@ def turn(t): return (t["s"] // 3) % 2 == 1    # two texts that share a place tak
 
 # -- CALENDAR ------------------------------------------------------------------
 # One event per line:  "16:00 Dentist" (every day), "mon 09:30 Standup" (every week),
-# "2026-12-24 15:00 Party" (that day).
+# "2026-12-24 15:00 Party" (that day). A time may have an end: "16:00-17:00 Dentist".
 _WD = {}
 for _days_ in (TXT["en"]["days"], ("sön", "mån", "tis", "ons", "tor", "fre", "lör")):   # Swedish names still work
     for _i, _d in enumerate(_days_): _WD[_d] = _i
 
 # The linked calendar is read by data.t-skylt.se (a board cannot hold a whole calendar file): it
-# answers with the next two days as lines like "2026-12-10 16:00 Dentist" ("--:--" = all day).
+# answers with the next two days as lines like "2026-12-10 16:00-17:00 Dentist" ("--:--" = all day;
+# the end is there because the board asks for it, and only when the calendar has one).
 CAL_URL = "https://data.t-skylt.se/calendar"
 ical = {"lines": [], "err": "", "at": ""}
 
@@ -493,7 +494,7 @@ def fetch_calendar():
     if not cfg["ical"]:
         ical.update({"lines": [], "err": "", "at": ""}); return
     try:
-        r = requests.post(CAL_URL, json={"url": cfg["ical"], "tz": clock["off"] // 60, "days": 2}, timeout=25)
+        r = requests.post(CAL_URL, json={"url": cfg["ical"], "tz": clock["off"] // 60, "days": 2, "end": 1}, timeout=25)
         j = r.json()
         r.close()
         if j.get("ok"):
@@ -510,9 +511,10 @@ def fetch_calendar():
     gc.collect()
 
 def events_on(t):
+    """The day's events as (start, title, end) in minutes; start -2 = public holiday, -1 = all day; end -1 = none."""
     out = []
     h = holiday(t)
-    if h: out.append((-2, h))                 # first of the day, like an all-day event
+    if h: out.append((-2, h, -1))                 # first of the day, like an all-day event
     for line in cfg["events"].split("\n") + ical["lines"]:
         p = line.strip().split(" ", 1)
         if len(p) < 2: continue
@@ -529,11 +531,17 @@ def events_on(t):
             p = rest.split(" ", 1)
             if len(p) < 2: continue
             first, rest = p[0], p[1].strip()
-        if first == "--:--": out.append((-1, rest)); continue        # all day
-        q = first.replace(".", ":").split(":")
-        try: h, m = int(q[0]), int(q[1])
+        if first == "--:--": out.append((-1, rest, -1)); continue        # all day
+        se = first.replace(".", ":").split("-")
+        try:
+            q = se[0].split(":")
+            h, m = int(q[0]), int(q[1])
+            end = -1
+            if len(se) > 1 and se[1]:
+                q = se[1].split(":")
+                end = (int(q[0]) * 60 + int(q[1])) % 1440
         except: continue
-        out.append((h * 60 + m, rest))
+        out.append((h * 60 + m, rest, end))
     out.sort()
     return out
 
@@ -1113,23 +1121,39 @@ def draw_forecast(t):
 # -- CALENDAR PAGE -------------------------------------------------------------
 # The date on top, centred. Under it a list, one line per event: the time stands still and a title
 # too long for its line slides back and forth. With more lines than fit, the list moves up one line
-# at a time to the bottom, then back down one line at a time to the top.
+# at a time to the bottom, then back down one line at a time to the top. Today's passed events stay
+# on the list in the soft colour; the list starts at the first event that has not passed.
+# An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30"; on a narrow one (XS, a
+# turned board) the start and the end ("-15:30", accent colour) take turns every 3 seconds.
+# An all-day event has a mark in the accent colour (a public holiday: highlight): a block in the
+# time column on a wide board, a short upright bar before the title on a narrow one.
 LIST_Y = 8            # the list's top row
 LINE = 8              # one list line
 TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False}
+WIDE = DISP_W >= 128  # room for "14:00-15:30" before the title
+BAR_W = 4             # the upright all-day bar (2 px) and its gap
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0}
+
+def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
 
 def cal_lines(t):
+    """The list's lines as (time, title, passed, end). Today's events stay on the list all day; one
+    counts as passed when it has ended, or without an end when it began more than 30 minutes ago."""
     nowm = t["h"] * 60 + t["min"]
-    left = [e for e in events_on(t) if e[0] < 0 or e[0] > nowm - 30]   # all-day ones, and those that began < 30 min ago
+    today = events_on(t)
     out = []
-    if not [e for e in left if e[0] >= 0]:      # nothing with a time left today: then tomorrow too
-        for m, title in left: out.append(("hol" if m == -2 else "--:--", title))
-        if not left: out.append((None, tx()["none"]))
+    left = 0                                    # events with a time that have not passed
+    for m, title, end in today:
+        if m < 0: passed = False
+        elif end < 0: passed = m <= nowm - 30
+        else: passed = m <= end <= nowm         # (an end before the start is after midnight: not passed today)
+        if m >= 0 and not passed: left += 1
+        out.append((_tag(m), title, passed, hm(end // 60, end % 60) if end >= 0 else ""))
+    if not left:                                # nothing with a time left today: then tomorrow too
+        if not today: out.append((None, tx()["none"], False, ""))
         ev = events_on(split_time((t["days"] + 1) * 86400))
-        if ev: out.append((None, tx()["tomorrow"]))
-        left = ev
-    for m, title in left: out.append(("hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60), title))
+        if ev: out.append((None, tx()["tomorrow"], False, ""))
+        for m, title, end in ev: out.append((_tag(m), title, False, hm(end // 60, end % 60) if end >= 0 else ""))
     return out
 
 def _line_bmp(s, c, f):
@@ -1138,29 +1162,55 @@ def _line_bmp(s, c, f):
     text(b, s, 0, 0, c, f)
     return b
 
+def _mark_bmp(w, x0, x1, y0, y1, c):
+    b = displayio.Bitmap(w, 7, 16)
+    b.fill(T)
+    for y in range(y0, y1):
+        for x in range(x0, x1): b[x, y] = c
+    return b
+
 def cal_prepare(t):
+    """Makes the list's lines: (left, left2, title, over, x). left stands still at the line's start
+    (a time or an all-day mark; left2 takes turns with it), the title is drawn from x and slides
+    when it is `over` pixels too wide."""
     f = tfont()
     lines = cal_lines(t)
     key = repr(lines) + cfg["scheme"]
     if key == cal["key"]: return
     cal["key"] = key
+    narrow = DISP_W - TITLE_X < 24                # a narrow (turned) board: the time on its own line, the title under it
+    col = TITLE_X                                 # the time column: wider when a time has an end
+    if any(l[3] for l in lines): col = text_w("00:00-00:00" if WIDE else "-00:00", f) + 2
     out = []
-    for tm, title in lines:
-        if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
-        elif tm in ("--:--", "hol"):              # all day: no time, the title has the whole width (a public holiday: highlight)
-            tb = _line_bmp(title, C_HI if tm == "hol" else C_MAIN, f)
-            out.append((None, tb, max(0, tb.width - DISP_W)))
-        elif DISP_W - TITLE_X < 24:               # a narrow (turned) board: the time on its own line, the title under it
-            out.append((None, _line_bmp(tm, C_HI, f), 0))
-            tb = _line_bmp(title, C_MAIN, f)
-            out.append((None, tb, max(0, tb.width - DISP_W)))
+    start = 0                                     # the first line after the passed ones
+    alt = False
+    for tm, title, passed, end in lines:
+        ct, cx = (C_SEC, C_SEC) if passed else (C_HI, C_MAIN)     # a passed event: all in the soft colour
+        if tm is None: out.append((None, None, _line_bmp(title, C_MAIN, f), 0, 0))
+        elif tm in ("--:--", "hol"):              # all day: a mark, no time (a public holiday: highlight)
+            c, cm = (C_HI, C_HI) if tm == "hol" else (C_MAIN, C_ACC)
+            if WIDE: mk, x = _mark_bmp(col, 1, col - 2, 1, 5, cm), col
+            else: mk, x = _mark_bmp(BAR_W, 1, 3, 0, 6, cm), BAR_W
+            tb = _line_bmp(title, c, f)
+            out.append((mk, None, tb, max(0, tb.width - (DISP_W - x)), x))
         else:
-            tb = _line_bmp(title, C_MAIN, f)
-            out.append((_line_bmp(tm, C_HI, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+            t1 = _line_bmp(tm + "-" + end if end and WIDE else tm, ct, f)
+            t2 = _line_bmp("-" + end, C_SEC if passed else C_ACC, f) if end and not WIDE else None
+            if t2: alt = True
+            tb = _line_bmp(title, cx, f)
+            if narrow:
+                out.append((t1, t2, None, 0, DISP_W))
+                out.append((None, None, tb, max(0, tb.width - DISP_W), 0))
+            else: out.append((t1, t2, tb, max(0, tb.width - (DISP_W - col)), col))
+        if passed: start = len(out)
     cal["lines"] = out
-    cal["v"] = cal["vt"] = cal["h"] = 0
-    cal["dir"] = 1
-    cal["moving"] = len(out) * LINE > DISP_H - LIST_Y or any(o[2] for o in out)
+    last = max(0, len(out) * LINE - (DISP_H - LIST_Y))             # how far down the list can go
+    cal["v"] = min(start * LINE, last)            # the list starts at the first event that has not passed
+    cal["vt"] = cal["h"] = 0
+    cal["dir"] = -1 if 0 < last == cal["v"] else 1
+    cal["t0"] = time.monotonic()
+    cal["alt"] = alt
+    cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] for o in out)
 
 def _blit_clip(src, sx, x, y, w, ytop):
     """Part of src (columns sx.. sx+w) at x, y; rows above ytop are left out."""
@@ -1191,16 +1241,15 @@ def cal_draw_list():
     n = len(lines)
     if not n: return
     vis = (DISP_H - LIST_Y) // LINE
+    second = cal["alt"] and int((time.monotonic() - cal["t0"]) / 3) % 2 == 1     # the ends' turn
     first = cal["v"] // LINE
     for k in range(vis + 1):
         i = first + k
         if i >= n: continue
         y = LIST_Y + k * LINE - cal["v"] % LINE
-        tb, xb, over = lines[i]
-        if tb is None: _blit_clip(xb, _pingpong(over, cal["h"]), 0, y, DISP_W, LIST_Y)
-        else:
-            _blit_clip(tb, 0, 0, y, TITLE_X, LIST_Y)
-            _blit_clip(xb, _pingpong(over, cal["h"]), TITLE_X, y, DISP_W - TITLE_X, LIST_Y)
+        tb, tb2, xb, over, x = lines[i]
+        if tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
+        if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
 
 def rect_fill(x0, y0, x1, y1, c=C_BG):
     if bitmaptools: bitmaptools.fill_region(bmp, x0, y0, x1, y1, c)
