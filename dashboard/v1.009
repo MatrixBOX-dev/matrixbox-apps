@@ -39,5 +39,8 @@
   ],
   "v1.008": [
     "MatrixBOX phone app: the colour palettes show their four colours next to the name while Dashboard runs"
+  ],
+  "v1.009": [
+    "XS: the digital clock no longer shows seconds (they do not fit on its 64 pixels), and Show seconds is not offered on the app's page there"
   ]
 }
