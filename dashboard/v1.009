@@ -41,6 +41,8 @@
     "MatrixBOX phone app: the colour palettes show their four colours next to the name while Dashboard runs"
   ],
   "v1.009": [
-    "Calendar: today's events stay on the list after they have passed, in the palette's soft colour. The list opens at the first event that has not passed"
+    "Calendar: today's events stay on the list after they have passed, in the palette's soft colour. The list opens at the first event that has not passed",
+    "Calendar: events show when they end. X, XL and 2X read 14:00-15:30; on the XS the start and the end take turns every 3 seconds. Own events can have an end too: 16:00-17:00 Dentist",
+    "Calendar: an all-day event has a coloured mark: a block where the time would be on X, XL and 2X, a short bar before the title on the XS"
   ]
 }
