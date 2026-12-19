@@ -11,14 +11,14 @@
      "screen": "map",
      "zoom": [
       2,
-      14
+      12
      ],
      "live": true,
      "hint": "The board shows exactly the area in the frame",
      "default": {
       "lat": 59.0406,
       "lon": 15.0293,
-      "zoom": 5
+      "zoom": 3
      }
     },
     {
