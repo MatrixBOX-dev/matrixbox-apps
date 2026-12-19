@@ -1112,23 +1112,24 @@ def draw_forecast(t):
 # -- CALENDAR PAGE -------------------------------------------------------------
 # The date on top, centred. Under it a list, one line per event: the time stands still and a title
 # too long for its line slides back and forth. With more lines than fit, the list moves up one line
-# at a time to the bottom, then back down one line at a time to the top.
+# at a time to the bottom, then back down one line at a time to the top. Today's passed events stay
+# on the list in the soft colour; the list starts at the first event that has not passed.
 LIST_Y = 8            # the list's top row
 LINE = 8              # one list line
 TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
 cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False}
 
 def cal_lines(t):
+    """The list's lines as (time, title, passed). Today's events stay on the list all day; one that
+    began more than 30 minutes ago counts as passed."""
     nowm = t["h"] * 60 + t["min"]
-    left = [e for e in events_on(t) if e[0] < 0 or e[0] > nowm - 30]   # all-day ones, and those that began < 30 min ago
-    out = []
-    if not [e for e in left if e[0] >= 0]:      # nothing with a time left today: then tomorrow too
-        for m, title in left: out.append(("hol" if m == -2 else "--:--", title))
-        if not left: out.append((None, tx()["none"]))
+    today = events_on(t)
+    out = [("hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60), title, 0 <= m <= nowm - 30) for m, title in today]
+    if not [e for e in today if e[0] > nowm - 30]:      # nothing with a time left today: then tomorrow too
+        if not today: out.append((None, tx()["none"], False))
         ev = events_on(split_time((t["days"] + 1) * 86400))
-        if ev: out.append((None, tx()["tomorrow"]))
-        left = ev
-    for m, title in left: out.append(("hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60), title))
+        if ev: out.append((None, tx()["tomorrow"], False))
+        for m, title in ev: out.append(("hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60), title, False))
     return out
 
 def _line_bmp(s, c, f):
@@ -1144,21 +1145,26 @@ def cal_prepare(t):
     if key == cal["key"]: return
     cal["key"] = key
     out = []
-    for tm, title in lines:
+    start = 0                                     # the first line after the passed ones
+    for tm, title, passed in lines:
+        ct, cx = (C_SEC, C_SEC) if passed else (C_HI, C_MAIN)     # a passed event: all in the soft colour
         if tm is None: out.append((None, _line_bmp(title, C_MAIN, f), 0))
         elif tm in ("--:--", "hol"):              # all day: no time, the title has the whole width (a public holiday: highlight)
             tb = _line_bmp(title, C_HI if tm == "hol" else C_MAIN, f)
             out.append((None, tb, max(0, tb.width - DISP_W)))
         elif DISP_W - TITLE_X < 24:               # a narrow (turned) board: the time on its own line, the title under it
-            out.append((None, _line_bmp(tm, C_HI, f), 0))
-            tb = _line_bmp(title, C_MAIN, f)
+            out.append((None, _line_bmp(tm, ct, f), 0))
+            tb = _line_bmp(title, cx, f)
             out.append((None, tb, max(0, tb.width - DISP_W)))
         else:
-            tb = _line_bmp(title, C_MAIN, f)
-            out.append((_line_bmp(tm, C_HI, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+            tb = _line_bmp(title, cx, f)
+            out.append((_line_bmp(tm, ct, f), tb, max(0, tb.width - (DISP_W - TITLE_X))))
+        if passed: start = len(out)
     cal["lines"] = out
-    cal["v"] = cal["vt"] = cal["h"] = 0
-    cal["dir"] = 1
+    last = max(0, len(out) * LINE - (DISP_H - LIST_Y))             # how far down the list can go
+    cal["v"] = min(start * LINE, last)            # the list starts at the first event that has not passed
+    cal["vt"] = cal["h"] = 0
+    cal["dir"] = -1 if 0 < last == cal["v"] else 1
     cal["moving"] = len(out) * LINE > DISP_H - LIST_Y or any(o[2] for o in out)
 
 def _blit_clip(src, sx, x, y, w, ytop):

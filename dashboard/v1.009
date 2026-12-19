@@ -39,5 +39,8 @@
   ],
   "v1.008": [
     "MatrixBOX phone app: the colour palettes show their four colours next to the name while Dashboard runs"
+  ],
+  "v1.009": [
+    "Calendar: today's events stay on the list after they have passed, in the palette's soft colour. The list opens at the first event that has not passed"
   ]
 }

@@ -37,7 +37,9 @@ The board keeps its own settings in `dashboardsettings.txt` in the app's folder;
    each day also has the chance of rain and the strongest wind.
 4. **Calendar**: the date, then the events of today, then tomorrow's. The time stands still and
    long titles slide back and forth. All-day events have no time and use the whole width. More
-   events than fit: the list moves down and back up.
+   events than fit: the list moves down and back up. Today's passed events (begun more than 30
+   minutes ago) stay on the list in the soft colour; the list opens at the first event that has
+   not passed.
 
 On the board, a quick press on the button goes to the next page. A long press leaves the app.
 
