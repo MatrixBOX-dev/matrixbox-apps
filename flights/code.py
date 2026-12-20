@@ -104,7 +104,7 @@ palette[6] = (32, 32, 32)
 
 
 
-_ROADS_GREY = (10, 10, 10)
+_ROADS_GREY = (16, 16, 16)
 
 
 
@@ -133,7 +133,7 @@ DEFAULT_SETTINGS = {
 "mode": "map",
 "country": "se",
 "airport": "ARN",
-"refresh": 60,
+"refresh": 600,
 "max_planes": 0,
 "api_key": "",
 "font": "small",
@@ -234,7 +234,7 @@ def load_pv_settings():
  print("flights:", settings_note, "mode =", settings_pv["mode"])
 
  settings_pv["mode"] = "map"
- settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
+ settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
  settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
 
  for k in ("api_key", "airport"):
@@ -299,116 +299,6 @@ def _render_row(string, y_px, color="white", font=None):
   px += gw
   if px >= window.width:
    break
-
-
-
-
-
-
-
-_SPLASH_BASE, _SPLASH_1, _SPLASH_2, _SPLASH_PEAK = 10, 13, 14, 15
-
-def splash():
-
-
-
-
-
- flight_text = "Flights"
- mini_fh = font_mini["fontheight"]
- gap = 2
-
-
-
- logo_lines = ["MATRIXBOX"]
- if strlen("MATRIXBOX", font_mini) > DISPLAY_WIDTH: logo_lines = ["MATRIX", "BOX"]
- big = font_large
- for f in (font_large, font_small):
-  big = f
-  if strlen(flight_text, f) <= DISPLAY_WIDTH: break
- large_fh = big["fontheight"]
- logo_h = len(logo_lines) * (mini_fh + 1) - 1
- flight_w = strlen(flight_text, big)
- y_top = (DISPLAY_HEIGHT - (logo_h + gap + large_fh)) // 2
- flight_x, flight_y = max(0, (DISPLAY_WIDTH - flight_w) // 2), y_top + logo_h + gap
-
- palette[_SPLASH_BASE] = (15, 15, 15)
- palette[_SPLASH_1]    = (35, 35, 35)
- palette[_SPLASH_2]    = (55, 55, 55)
- palette[_SPLASH_PEAK] = (80, 80, 80)
-
- window.fill(0)
-
-
-
- for i, logo_text in enumerate(logo_lines):
-  px = max(0, (DISPLAY_WIDTH - strlen(logo_text, font_mini)) // 2)
-  logo_y = y_top + i * (mini_fh + 1)
-  for ch in logo_text.lower():
-   if ch not in font_mini:
-    px += 3
-    continue
-   glyph = font_mini[ch]
-   gw = glyph[0]
-   for w in range(gw):
-    sx = px + w
-    if sx >= DISPLAY_WIDTH: break
-    inv_w = gw - w
-    for h in range(mini_fh):
-     if (glyph[h + 1] >> inv_w) & 1:
-      window[sx, logo_y + h] = _COLOR_MAP["orange"]
-   px += gw
-
-
-
- pixels = []
- px = flight_x
- for ch in flight_text:
-  if ch not in big:
-   px += 6
-   continue
-  glyph = big[ch]
-  gw = glyph[0]
-  for w in range(gw):
-   sx = px + w
-   if sx >= DISPLAY_WIDTH: break
-   inv_w = gw - w
-   for h in range(large_fh):
-    if (glyph[h + 1] >> inv_w) & 1:
-     sy = flight_y + h
-     window[sx, sy] = _SPLASH_BASE
-     pixels.append((sx, sy))
-  px += gw
- display.refresh()
-
- time.sleep(0.2)
-
-
-
-
-
-
- shades = (_SPLASH_1, _SPLASH_2, _SPLASH_PEAK, _SPLASH_2, _SPLASH_1)
- half = len(shades) // 2
- diag = [x - y for x, y in pixels]
- d_min, d_max = min(diag), max(diag)
- for center in range(d_min - half, d_max + half + 1):
-  for (x, y), d in zip(pixels, diag):
-   offset = d - center
-   window[x, y] = shades[offset + half] if -half <= offset <= half else _SPLASH_BASE
-  display.refresh()
-  time.sleep(0.03)
-
-
-
-
-
-
-
- for x, y in pixels:
-  window[x, y] = _SPLASH_BASE
- display.refresh()
-
 
 
 
@@ -1663,7 +1553,7 @@ settings_pv.get("opensky_client_secret", ""))
  if "mode" in p and p["mode"] == "map":
   settings_pv["mode"] = "map"; changed = True
  if "refresh" in p:
-  try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 60); changed = True
+  try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
   except: pass
  if "max_planes" in p:
   try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
@@ -1784,7 +1674,9 @@ def _leaving():
    load_settings.app_running = False
  return not load_settings.app_running
 
-splash()
+
+window.fill(0)
+display.refresh()
 
 if _leaving():
  pass
