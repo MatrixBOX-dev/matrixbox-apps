@@ -575,14 +575,48 @@ def _style_offered():
 
  return functions.skins_allowed() and varinit.display.height <= 64 and not varinit.rotated
 
+_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+def _colour_of(key, old_key):
+
+ v = varinit.settings.get(key)
+ if v in ("white", "gray", "orange", "amber"): return v
+ return "gray" if int(varinit.settings.get(old_key, 0)) else "orange"
+
+def _day_text(v):
+
+ if isinstance(v, (list, tuple)) and len(v) == 2 and v[0] != v[1]: return str(v[0]) + "-" + str(v[1])
+ if isinstance(v, dict) and v.get("start") and v.get("start") != v.get("end"): return str(v["start"]) + "-" + str(v["end"])
+ return ""
+
 def _phone_values():
 
 
  s = varinit.settings
+ skin = functions.get_skin()
  hidden = [] if _style_offered() else ["skin"]
  if not _font_offered(): hidden.append("font_size")
- return dict(s, stations={n: s["stations"][n] for n in _stop_slots()}, skin=functions.get_skin(),
-font_size=_font_size(), _hidden=hidden)
+ if varinit.if_long <= 64 or varinit.rotated: hidden.append("merged_list")
+ if varinit.if_long <= 128: hidden.append("long")
+ if not (varinit.if_long > 64 and varinit.display.height <= 32): hidden.append("button_mode")
+ if skin in ("tfl_dlr", "ubahn"): hidden += ["show_clock_row", "clock_row_align", "clock_row_color"]
+ if not any(st.get("country") == "dk" and str(st.get("operator", "")).lower() == "dk_rt"
+for n, st in s["stations"].items() if n in _stop_slots()): hidden.append("dk_api_key")
+ skins = [["list", "List"], ["scroll", "SL Scroll (Stockholm)"]]
+ try:
+  import skinloader
+  skins += [[k, v["label"]] for k, v in skinloader.PLUGIN_SKINS.items()]
+ except Exception: pass
+ v = dict(s, stations={n: s["stations"][n] for n in _stop_slots()}, skin=skin,
+font_size=_font_size(), _hidden=hidden, _options={"skin": skins},
+long=1 if int(s.get("long", 0)) == 1 else 0,
+scroll=3 if str(s.get("scroll", 0)) == "2" else int(s.get("scroll", 0)),
+line_color=_colour_of("line_color", "listcolor"), mins_color=_colour_of("mins_color", "listcolor_time"),
+dest_abbrev=[str(p[0]) + "=" + str(p[1]) for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2],
+clock_row_color="orange" if s.get("clock_row_color") == "yellow" else s.get("clock_row_color", "white"))
+ t = s.get("timer") if isinstance(s.get("timer"), dict) else {}
+ for d in _DAYS: v["timer_" + d] = _day_text(t.get(d))
+ return v
 
 def _font_size():
  s = varinit.settings
@@ -611,7 +645,8 @@ def _set_style(value):
 
 
  if not _style_offered(): return "This board has no display style to choose"
- if value not in ("list", "scroll"): return "Choose list or scroll"
+ import skinloader
+ if value not in ("list", "scroll") and value not in skinloader.PLUGIN_SKINS: return "Unknown display style"
  if value == functions.get_skin(): return None
  varinit.on_off_counter = 0
  functions.nightcheck()
@@ -673,7 +708,56 @@ def _set_stations(value):
  functions.switch(_screen=False)
  return None
 
+
+
+_SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~ "
+
+def _enc(v):
+
+ return "".join(c if c in _SAFE else "".join("%%%02X" % b for b in c.encode()) for c in str(v))
+
+def _texts(v):
+ if not isinstance(v, list): raise ValueError("Send a list")
+ return [str(x).strip() for x in v if str(x).strip()]
+
+def _day_params(day, v):
+ v = str(v).strip().replace(" ", "")
+ if not v: start = end = "00:00"
+ else:
+  if "-" not in v: raise ValueError("Write the hours as 07:00-22:00")
+  start, end = v.split("-", 1)
+  for t in (start, end):
+   if len(t) != 5 or t[2] != ":" or not (t[:2] + t[3:]).isdigit() or int(t[:2]) > 23 or int(t[3:]) > 59:
+    raise ValueError("Write the hours as 07:00-22:00")
+ return {"set_timer": day, "start": start + "to%3D" + end.replace(":", "%3A")}
+
+_VIA_PAGE = {
+"mins": lambda v: {"mins": _enc(str(v)[:5])},
+"line_color": lambda v: {"line_color": str(v)},
+"mins_color": lambda v: {"mins_color": str(v)},
+"button_mode": lambda v: {"button_mode": str(int(v))},
+"long": lambda v: {"width": "xl" if int(v) == 1 else "x"},
+"show_lines": lambda v: {"show_lines": ",".join(_texts(v))},
+"strip_dest": lambda v: {"strip_dest": ",".join(_enc(x) for x in _texts(v))},
+"dest_abbrev": lambda v: {"dest_abbrev": ",".join(_enc(x) for x in _texts(v) if "=" in x)},
+"dk_api_key": lambda v: {"dk_api_key": _enc(str(v)[:64])},
+"custom_scroll_text": lambda v: {"custom_scroll_text": _enc(str(v)[:200])},
+}
+for _d in _DAYS: _VIA_PAGE["timer_" + _d] = (lambda d: lambda v: _day_params(d, v))(_d)
+
+class _PhoneRequest:
+ headers = {}
+ def __init__(self, params): self.params = params
+
 def _app_settings_set(key, value):
+ if key in _VIA_PAGE:
+  try: params = _VIA_PAGE[key](value)
+  except (ValueError, TypeError) as e: return str(e) or "Not accepted"
+  if functions._saved_text is None: functions._saved_text = functions.settings_text()
+  answer = _page_get(_PhoneRequest(params))
+  if isinstance(answer, tuple) and answer[2] == "invalid": return "The off time must be later than the on time"
+  if not functions.autosave(): return "Could not save"
+  return None
  if key in ("stations", "skin", "font_size"):
   if functions._saved_text is None: functions._saved_text = functions.settings_text()
   why = {"stations": _set_stations, "skin": _set_style, "font_size": _set_font}[key](value)

@@ -1417,8 +1417,19 @@ def post_events(request):
 
 PAGE_KEYS = ("clock", "weather", "forecast", "calendar")
 
+
+_CLOCK_SWITCHES = {"h12": "h12", "show_seconds": "seconds", "blink": "blink", "tenths": "tenths", "progress": "progress",
+"show_date": "date", "show_weather": "weather", "show_border": "border", "show_dots": "dots"}
+
+def _preset_text():
+
+ t = int(cfg["preset_ms"]) // 1000
+ h, m, sec = t // 3600, t // 60 % 60, t % 60
+ return (str(h) + ":" + two(m) if h else two(m)) + ":" + two(sec)
+
 def _phone_values():
  return dict(cfg, show_pages=[PAGE_KEYS[i] for i in range(4) if cfg["pages"][i]],
+preset=_preset_text(), _hidden=[] if SECS_OK else ["show_seconds"],
 place={"city": cfg["city"], "lat": cfg["lat"], "lon": cfg["lon"], "cc": cfg["cc"]},
 
 
@@ -1452,6 +1463,16 @@ def _app_settings_set(key, value):
   cfg["events"] = value[:1500]
   save_cfg()
   redraw(True); display.refresh()
+ elif key == "clock_fn":
+  if value not in ("clock", "stopwatch", "countdown"): return "Choose clock, stopwatch or countdown"
+  _apply({"fn": value})
+ elif key == "preset":
+  try: ok = 1 <= len([int(x) for x in str(value).strip().split(":")]) <= 3
+  except ValueError: ok = False
+  if not ok: return "Write it as 05:00 (minutes:seconds) or 1:30:00"
+  _apply({"preset": str(value).strip()})
+ elif key in _CLOCK_SWITCHES:
+  _apply({_CLOCK_SWITCHES[key]: "1" if value else "0"})
  elif key in ("scheme", "brightness", "face", "secs"):
   answer = _apply({key: str(value)})
   if "error" in answer: return answer["error"]
