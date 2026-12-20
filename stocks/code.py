@@ -64,6 +64,9 @@ def _dim(rgb):
     out = [int(v * b) for v in rgb]
     m = max(out)
     if 0 < m < 16: out = [v * 16 // m for v in out]
+    # At bit depth 4 (a 2X since system 1.049) every channel below 16 is off, so a dark grey
+    # would lose its red and green and turn blue: lift every lit channel to 16 there.
+    if getattr(load_screen, "_bit_depth", 5) <= 4: out = [v if v == 0 else max(v, 16) for v in out]
     return tuple(out)
 
 def _setup_palette():
