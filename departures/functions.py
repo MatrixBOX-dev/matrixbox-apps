@@ -1914,7 +1914,7 @@ GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 start
 _sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
        "prep_due": None, "prep_left": 0, "hold": False, "intro_until": None, "refresh8": 22 * 8,
        "s2_at": None, "s2_data": None, "msg4": None, "show4": None,
-       "page": {}, "pages": {}, "pdata": {}}       # (pages of the moving line, per row: see _page)
+       "page": {}, "pages": {}, "pdata": {}, "top_shown": {}, "top_next": {}, "live_at": {}}       # (pages of the moving line, per row: see _page)
 
 # The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
 # for the memory's clean-up, as time.monotonic_ns() does). It wraps after 2**29 ms.
@@ -2021,17 +2021,12 @@ def _compose(r, kind, data):
         text = varinit.text[6]; ops = []
         _sf["pages"][r] = 1
     else:
-        _sf["pdata"][r] = _rows_copy(data)             # (the next page is made from the same rows)
-        pick = _sf["page"].get(r, 0)
-        _page["pick"] = pick; _page["n"] = 1
         _top_defer = []
-        try: text = reformat_data(data, colored=True)
-        finally: ops = _top_defer; _top_defer = None; _page["pick"] = 0
-        n = _page["n"]; _page["n"] = 1
-        _sf["pages"][r] = n
-        _sf["page"][r] = (pick + 1) % n if n > 1 else 0     # the next pass: the next page
+        try: text = _dep_line(data, r, deferred=True)
+        finally: ops = _top_defer; _top_defer = None
         if r == "1" and not ops: ops = None            # a status text: row 1 stays as it is
     if ops is not None: _sf["jobs"][r + "t"] = (_ops_iter(ops, _spare(r)), None)
+    else: _sf["top_next"].pop(r, None)
     return text, ops is not None
 
 def _frame_due(now, period):
@@ -2051,8 +2046,12 @@ def scroll_timed():
     while _tdiff(nxt, _ticks()) > 0: pass
     _sf["next"] = _tadd(nxt, period)
     _scroll_step()
+    # The line runs to its end before new departures come in (it used to start over when the wait
+    # was up, wherever it was: only 500-750 px of it were ever shown). Meanwhile the top row's time
+    # counts down (_live_top). The start-up pages still end on the wait.
     if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
-    elif time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay and varinit.shared["loop_counter"] >= 0: scroll_mode()
+    elif varinit.shared["loop_counter"] == 0 and time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay: scroll_mode()
+    elif varinit.shared["loop_counter"] > 0: _live_top("1")
 
 def scroll_frame():
     # One turn of the main loop in the scroll view (code.py): waits for the next frame, drawing
@@ -2154,6 +2153,7 @@ def _scroll_rows(prep):
         _row_end("2")
 
 def _row_logic(r, prep):
+    _live_top(r)
     if r in _sf["jobs"]: return
     left = _row_tg(r).x + _row_sum(r)      # pixels until the row is empty
     if left < 0:
@@ -2185,6 +2185,80 @@ def _rows_copy(data):
     except Exception: return data
 
 MSG_EVERY = 3        # scroll view: a traffic message every third pass (two passes of departures between)
+
+def _top_key(data):
+    # What a departure on the top row shows (None for a status text).
+    try:
+        a = data[0]
+        if str(a[0]) == "1" or len(a) < 13: return None
+        return (a[1], a[2], a[3], a[12])
+    except Exception: return None
+
+def _dep_line(data, r="1", deferred=False):
+    # The moving line for these departures, page by page (the top row is drawn by reformat_data,
+    # or put in _top_defer when deferred). Remembers the rows for the next page, the countdown
+    # and the live top row (_live_top).
+    _sf["pdata"][r] = _rows_copy(data)
+    pick = _sf["page"].get(r, 0)
+    _page["pick"] = pick; _page["n"] = 1
+    try: text = reformat_data(data, colored=True)
+    finally: _page["pick"] = 0
+    n = _page["n"]; _page["n"] = 1
+    _sf["pages"][r] = n
+    _sf["page"][r] = (pick + 1) % n if n > 1 else 0     # the next pass: the next page
+    key = _top_key(_sf["pdata"][r])
+    if deferred: _sf["top_next"][r] = key               # (on screen when the row starts over)
+    else: _sf["top_shown"][r] = key
+    return text
+
+LIVE_EVERY = 1        # seconds between two looks at the top row's time during a pass
+
+def _top_now(r):
+    # The departure the top row should show now, counted down against the board's clock: a row,
+    # False when every loaded departure has left, None when there is nothing to count down.
+    rows = _sf["pdata"].get(r)
+    st = varinit.server_time
+    if not rows or not st: return None
+    now = st[1] + int(time.monotonic() - st[0])
+    try: offset = int(varinit.settings["stations"][r]["offset"])
+    except Exception: offset = 0
+    for row in rows:
+        if not isinstance(row, list) or str(row[0]) == "1" or len(row) < 13: return None
+        diff = row[12] - now
+        if diff < 0: continue
+        m = round(diff / 60)
+        if m <= offset: continue
+        row = list(row)
+        if not varinit.settings["clocktime"]: row[3] = str(m)
+        return row
+    return False
+
+def _live_top(r):
+    # During a pass: the top row's minutes count down, and when its departure leaves (or comes
+    # within "Hide within") the next one takes its place at once. Drawn straight into the row's
+    # bitmap, only when something changed (about once a minute).
+    try:
+        now = time.monotonic()
+        if now < _sf["live_at"].get(r, 0): return
+        _sf["live_at"][r] = now + LIVE_EVERY
+        shown = _sf["top_shown"].get(r)
+        if shown is None or _sf["busy"] or _top_defer is not None or intro_active(): return
+        row = _top_now(r)
+        if row is None: return
+        key = None if row is False else (row[1], row[2], row[3], row[12])
+        if key == shown: return
+        if row is False:
+            _sf["top_shown"][r] = None
+            cls(_top_bmp(r))                       # every loaded departure has left
+            return
+        _sf["top_shown"][r] = key
+        if r == "2": varinit.scroll_target = (varinit.top2, varinit.bottom2)
+        pick, n = _page["pick"], _page["n"]
+        try: reformat_data([row], colored=True)        # (one departure: only its top row is drawn)
+        finally:
+            _page["pick"], _page["n"] = pick, n
+            if r == "2": varinit.scroll_target = None
+    except Exception as e: print("Live top row:", e)
 
 def _rows_now(r):
     # The row's departures as last drawn, counted down against the board's own clock (no call to
@@ -2300,6 +2374,7 @@ def _row_end(r):
     if has_top:
         while r + "t" in _sf["jobs"]: _job_step(r + "t")          # (drawn long before, as a rule)
         _copy_window(_top_bmp(r), _spare(r), 0, 0, 0, top.width)
+        if r in _sf["top_next"]: _sf["top_shown"][r] = _sf["top_next"].pop(r)
     if r == "2":
         _sf["show4"] = kind
         _job_start("2", text, varinit.bottom2)
@@ -2353,6 +2428,7 @@ def intro_names():
     # X or XL: on one line in the middle, with dots between, moving once through when they don't fit.
     names = [str(varinit.settings["stations"][n]["mystation"]).strip() for n in _intro_stations()]
     names = [n for n in names if n] or [""]
+    _sf["top_shown"].clear()                 # (the names are on the top row now)
     _h = varinit.display.height; _w = varinit.display.width
     cls(top); cls(bottom)
     varinit.scrollsum = 0
@@ -2398,7 +2474,9 @@ def intro_end():
 
 def scroll_mode():
     # The start-up pages, and the first departures after a change of the settings (at once). In
-    # between, rows 1 and 2 start over through the frame clock (_row_end).
+    # between, rows 1 and 2 start over through the frame clock (_row_end). On X and XL (scroll_timed)
+    # this also starts each new pass: new departures when the wait is up, else the next page or the
+    # same departures counted down.
     for k in ("1", "1t"): _sf["jobs"].pop(k, None)
     _sf["pending"].pop("1", None); _sf["prepped"]["1"] = False
     _full_speed()
@@ -2409,6 +2487,7 @@ def scroll_mode():
     if intro_active(): intro_end()
     lc = varinit.shared["loop_counter"]
     _intro = False
+    if lc <= 0: _sf["top_shown"].clear(); _sf["page"].pop("1", None)
     if lc == -7: reset()
     elif lc == -5:
         varinit.font = varinit.fonts[0]
@@ -2449,12 +2528,12 @@ def scroll_mode():
                     ad = ad_message() 
                     if ad and scroll_two():
                         scroll_second(message=ad)
-                        varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+                        varinit.scrollsum = renderstring(_dep_line(get_departure()), large=True)
                     elif ad:
                         varinit.scrollsum = renderstring(_msg_colour() + reformat_data([["1", ad,"***","",""]]), large=True, _cls=bottom)
                         varinit.active_message = True
-                    else: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
-                except: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+                    else: varinit.scrollsum = renderstring(_dep_line(get_departure()), large=True)
+                except: varinit.scrollsum = renderstring(_dep_line(get_departure()), large=True)
             
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2 \
@@ -2463,18 +2542,24 @@ def scroll_mode():
                 try: scroll_second(message=get_deviations())
                 except Exception as e: print("Scroll, message:", e)
                 varinit.deviations_timer = time.monotonic()
-                varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+                varinit.scrollsum = renderstring(_dep_line(get_departure()), large=True)
             elif time.monotonic() > varinit.deviations_timer + (varinit.deviations_delay * 60) \
                 and int(varinit.settings["show_msgs"]) and varinit.shared["nightcount"] < 2:
                 try: varinit.scrollsum = renderstring(_msg_colour() + reformat_data([["1", get_deviations(),"***","",""]]), large=True, _cls=bottom)
                 except: varinit.scrollsum = renderstring(reformat_data([["1", " ","***","",""]]), large=True, _cls=bottom)
                 varinit.deviations_timer = time.monotonic()
                 varinit.active_message = True
-            else: varinit.scrollsum = renderstring(reformat_data(get_departure(), colored=True), large=True)
+            else: varinit.scrollsum = renderstring(_dep_line(get_departure()), large=True)
             rnd = random.randint(0, 10)
             varinit.shared["scroll_timer"] = time.monotonic() + rnd
             print("RND: ", rnd)
             if varinit.scroll_name_due: scroll_name_show()
+        else:
+            # not time to fetch: the next page, or the same departures counted down
+            rows = _rows_next("1")
+            if rows is not None:
+                cls(bottom)
+                varinit.scrollsum = renderstring(_dep_line(rows), large=True)
 
 CLOCK_ROW_MARK = "__clock__"
 MSG_ROW_MARK = "__msg__"
