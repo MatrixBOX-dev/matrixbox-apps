@@ -64,6 +64,9 @@ def _dim(rgb):
  out = [int(v * b) for v in rgb]
  m = max(out)
  if 0 < m < 16: out = [v * 16 // m for v in out]
+
+
+ if getattr(load_screen, "_bit_depth", 5) <= 4: out = [v if v == 0 else max(v, 16) for v in out]
  return tuple(out)
 
 def _setup_palette():
