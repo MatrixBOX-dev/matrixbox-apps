@@ -21,7 +21,7 @@ COLOR_NAMES = [name for name, _ in COLORS]
 SETTINGS_FRAGMENT = """<div class="card">
 <div class="section-title">Fire</div>
 <label>Color</label>
-<div class="field-help">You can change color by clicking the button</div>
+<div class="field-help">You can also change the color with a short press on the button on the device</div>
 <div class="seg" id="fireColor">
 <button data-v="red" onclick="fireSet(this.dataset.v)">Red</button>
 <button data-v="blue" onclick="fireSet(this.dataset.v)">Blue</button>
