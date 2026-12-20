@@ -41,6 +41,11 @@
     <button type="button" data-v="fit">Whole picture</button>
     <button type="button" data-v="fill">Fill the panel</button>
   </div>
+  <p class="field-help" style="margin-top:12px">Smooth shades: soft fades (a sky, a face) as a fine pattern of the panel's own colour steps, instead of hard bands. Best for photos; pixel art looks sharper with Off. On a 2X it is on unless you switch it off.</p>
+  <div class="seg" id="smooth-seg">
+    <button type="button" data-v="1">On</button>
+    <button type="button" data-v="0">Off</button>
+  </div>
 </div>
 
 <div class="card">
@@ -383,8 +388,44 @@
       return {w: Math.min(g.w, W), h: Math.min(g.h, H), ow: g.w, oh: g.h, frames: frames};
     });
   }
-  // The shown image, made from the copy in the chosen shape.
-  function fromCopy(copy, W, H, mode){
+  // ---- Smooth shades (ordered dithering) ---------------------------------------------------------
+  // The board tells, per colour, which 8-bit values give the same step on its LEDs at the present
+  // brightness (/state "steps"). Each pixel gets the step below or above its value, by a fixed 4x4
+  // pattern, so the steps mix to the shade in between. The pattern stays put from frame to frame.
+  var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  var smoothPref = localStorage.getItem("images_smooth");   // "1", "0", or none: on for a 2X (bit depth 4)
+  function smoothOn(st){ return smoothPref === null ? (st.depth || 5) <= 4 : smoothPref === "1"; }
+  function markSmooth(st){
+    var on = smoothOn(st);
+    document.querySelectorAll("#smooth-seg button").forEach(function(b){ b.classList.toggle("on", (b.getAttribute("data-v") === "1") === on); });
+  }
+  function ditherTable(steps){
+    var lev = new Uint8Array(256), frac = new Float32Array(256), rep = [];
+    steps.forEach(function(st, k){
+      rep.push(k === 0 ? 0 : Math.min(255, Math.round((st[0] + st[1]) / 2)));
+      var next = k + 1 < steps.length ? steps[k + 1][0] : -1;
+      for(var v = st[0]; v <= Math.min(255, st[1]); v++){
+        lev[v] = k;
+        frac[v] = next > 0 ? (v - st[0]) / (next - st[0]) : 0;
+      }
+    });
+    return {lev: lev, frac: frac, rep: rep};
+  }
+  function dither(px, W, H, st){
+    if(!st || !st.steps || !st.steps.r) return px;
+    var t = [ditherTable(st.steps.r), ditherTable(st.steps.g), ditherTable(st.steps.b)];
+    for(var y = 0; y < H; y++) for(var x = 0; x < W; x++){
+      var i = (y * W + x) * 4, th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+      for(var c = 0; c < 3; c++){
+        var v = px[i + c], d = t[c], k = d.lev[v];
+        px[i + c] = d.frac[v] > th ? d.rep[k + 1] : d.rep[k];
+      }
+    }
+    return px;
+  }
+
+  // The shown image, made from the copy in the chosen shape (with Smooth shades when st says so).
+  function fromCopy(copy, W, H, mode, st){
     var k = Math.min(W / copy.ow, H / copy.oh);
     var dw = mode === "fill" ? W : Math.max(1, Math.round(copy.ow * k));
     var dh = mode === "fill" ? H : Math.max(1, Math.round(copy.oh * k));
@@ -392,7 +433,8 @@
     var fx = fc.getContext("2d");
     return encode(W, H, copy.frames.map(function(fr){
       fx.putImageData(new ImageData(new Uint8ClampedArray(fr.px), copy.w, copy.h), 0, 0);
-      return {px: draw(fc, copy.w, copy.h, W, H, dw, dh), delay: fr.delay};
+      var px = draw(fc, copy.w, copy.h, W, H, dw, dh);
+      return {px: st && smoothOn(st) ? dither(px, W, H, st) : px, delay: fr.delay};
     }));
   }
   function readCopy(name){
@@ -424,7 +466,7 @@
     setStatus(fitMode === "fill" ? "Filling the panel…" : "Showing the whole picture…");
     fill.style.width = "0%"; bar.style.display = "block";
     Promise.all([fetch("/state").then(json), readCopy(name)])
-      .then(function(r){ return send(fromCopy(r[1], r[0].width || 64, r[0].height || 32, fitMode), name, false, fitMode); })
+      .then(function(r){ return send(fromCopy(r[1], r[0].width || 64, r[0].height || 32, fitMode, r[0]), name, false, fitMode); })
       .then(function(d){ done("Shown now: " + name, d); })
       .catch(function(e){ setStatus("Could not change the shape: " + e.message, "error"); })
       .then(function(){ busy = false; bar.style.display = "none"; });
@@ -462,7 +504,7 @@
         setStatus("Uploading " + shown + "…");
         var after = function(d){ current = {name: shown, src: !!copy}; return d; };
         if(!copy) return send(f, shown, false, null).then(after);
-        var image = fromCopy(copy, W, H, mode);
+        var image = fromCopy(copy, W, H, mode, st);
         return send(encode(copy.w, copy.h, copy.frames, copy.ow + "x" + copy.oh), shown, true, null)
           .then(function(){ fill.style.width = "0%"; return send(image, shown, false, mode); }).then(after);
       });
@@ -483,7 +525,23 @@
     b.addEventListener("click", function(){
       markBrightness(parseFloat(b.getAttribute("data-v")));
       fetch("/?brightness=" + b.getAttribute("data-v"), {method: "POST"})
-        .then(json).then(function(d){ showWarning(d.warning); loadImages(); }).catch(function(){});
+        .then(json).then(function(d){ showWarning(d.warning); loadImages(); remakeIfSmooth(); }).catch(function(){});
+    });
+  });
+  // Smooth shades are made for the present brightness: after a change the image on the panel is made again
+  // (other images get it when they are uploaded again or their shape is switched)
+  function remakeIfSmooth(){
+    if(busy || !current.name || !current.src) return;
+    fetch("/state").then(json).then(function(st){ if(smoothOn(st)) reshape(current.name); }).catch(function(){});
+  }
+  document.querySelectorAll("#smooth-seg button").forEach(function(b){
+    b.addEventListener("click", function(){
+      smoothPref = b.getAttribute("data-v"); localStorage.setItem("images_smooth", smoothPref);
+      fetch("/state").then(json).then(function(st){
+        markSmooth(st);
+        if(current.name && current.src && !busy) reshape(current.name);
+        else setStatus("The next picture you upload gets this.");
+      }).catch(function(){});
     });
   });
   function markSlide(v){
@@ -610,7 +668,7 @@
       .catch(function(){ alert("Delete failed"); });
   }
 
-  fetch("/state").then(json).then(function(d){ markBrightness(d.brightness); markSlide(d.slideshow || 0); }).catch(function(){});
+  fetch("/state").then(json).then(function(d){ markBrightness(d.brightness); markSlide(d.slideshow || 0); markSmooth(d); }).catch(function(){});
   loadImages();
 })();
 </script>

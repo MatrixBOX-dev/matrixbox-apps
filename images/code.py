@@ -135,7 +135,9 @@ def webinterface_state(request):
                                  "fit": fits.get(selected_gif, "fit"), "src": bool(selected_gif) and has_src(selected_gif),
                                  "width": display.width, "height": display.height,
                                  # how bright the panel is compared with Full, for the page's preview
-                                 "level": brightness_factor() / MAX_GIF_BRIGHTNESS}))
+                                 "level": brightness_factor() / MAX_GIF_BRIGHTNESS,
+                                 # bit depth and the panel's colour steps, for Smooth shades
+                                 "depth": panel_steps()[0], "steps": panel_steps()[1]}))
 
 @ampule.route("/gifs/file", method="GET")
 def webinterface_image_file(request):
@@ -389,6 +391,44 @@ try:
                          "upload": _phone_upload, "action": _phone_action, "file": _phone_file}
 except ImportError: pass      # a system before 1.031
 
+
+# The steps the panel really shows for each colour at the present brightness and bit depth, for
+# the page's "Smooth shades" (dithering). Measured by running the same alphablend the board uses
+# on a test strip, because its scaling is not simply value * factor. Per channel: one [lowest,
+# highest] 8-bit value per step, dark to light. Kept until brightness or bit depth changes.
+_steps_cache = None
+
+def panel_steps():
+    global _steps_cache
+    import load_screen
+    depth = getattr(load_screen, "_bit_depth", 5)
+    key = (brightness_factor(), depth)
+    if _steps_cache and _steps_cache[0] == key:
+        return _steps_cache[1]
+    sw = lambda v: ((v & 255) << 8) | (v >> 8)          # RGB565_SWAPPED byte order
+    src = displayio.Bitmap(64, 1, 65536)
+    dst = displayio.Bitmap(64, 1, 65536)
+    blk = displayio.Bitmap(64, 1, 65536)
+    for i in range(64):
+        src[i, 0] = sw((i >> 1) << 11 | i << 5 | (i >> 1))
+    bitmaptools.alphablend(dst, src, blk, displayio.Colorspace.RGB565_SWAPPED, factor_1=key[0])
+    out = {}
+    for ch, bits, shift in (("r", 5, 11), ("g", 6, 5), ("b", 5, 0)):
+        drop = max(0, bits - depth)                      # the panel keeps the top `depth` bits
+        steps, last = [], None
+        for i in range(64 if bits == 6 else 32):
+            c = i if bits == 6 else i * 2                # pixel i holds g = i, r = b = i >> 1
+            level = ((sw(dst[c, 0]) >> shift) & ((1 << bits) - 1)) >> drop
+            lo = i << (8 - bits)
+            if level != last:
+                steps.append([lo, lo + (1 << (8 - bits)) - 1])
+                last = level
+            else:
+                steps[-1][1] = lo + (1 << (8 - bits)) - 1
+        out[ch] = steps
+    del src, dst, blk
+    _steps_cache = (key, (depth, out))
+    return _steps_cache[1]
 
 def brightness_factor():
     # The square root keeps the lower presets visible.
