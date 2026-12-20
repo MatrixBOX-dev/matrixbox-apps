@@ -9,7 +9,7 @@ from web_interface import navbar as web_navbar, css as web_css, _html_cls
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
 # one-time snapshot, not a live reference. flights/__init__.py just rebuilt
-# all of these (init_display(bit_depth=5)) before importing this file, so
+# all of these (init_display(bit_depth=4)) before importing this file, so
 # normally the snapshot above would already be current -- but relying on
 # that cross-module propagation having landed correctly turned out to be
 # fragile (unlike pprint()/clearscreen()/refresh(), which are always safe
@@ -104,7 +104,7 @@ palette[6] = (32, 32, 32)
 # Index 5 is the grey map's other shade (roads and coastlines, darker than land) and the colour
 # map's dark grey. It must differ clearly from land (index 6), or the map shows one grey only.
 # Set again in _draw_basemap(), because the shared palette can change while the app runs.
-_ROADS_GREY = (10, 10, 10)
+_ROADS_GREY = (16, 16, 16)   # 16 = the darkest grey bit depth 4 can show (10 was dark at depth 5 only)
 
 
 # ── Settings ────────────────────────────────────────────────────────────────
@@ -133,7 +133,7 @@ DEFAULT_SETTINGS = {
     "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
     "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "refresh": 60,          # seconds between API calls: one of REFRESH_CHOICES
+    "refresh": 600,         # seconds between API calls: one of REFRESH_CHOICES (standard 10 min since 0.999)
     "max_planes": 0,        # at most this many aircraft on the map: one of MAX_PLANES_CHOICES
     "api_key": "",          # the user's own key for the airport-board API; none is built in
     "font": "small",        # "mini", "small", or "large"
@@ -234,7 +234,7 @@ def load_pv_settings():
     print("flights:", settings_note, "mode =", settings_pv["mode"])
     # Map only (see the settings route): ignore a saved airport-board mode.
     settings_pv["mode"] = "map"
-    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
+    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
     settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
@@ -299,116 +299,6 @@ def _render_row(string, y_px, color="white", font=None):
         px += gw
         if px >= window.width:
             break
-
-# Dedicated palette slots for the startup splash below -- distinct from the
-# dimmed app palette (indices 0-12, see _ORIGINAL_PALETTE above) so the
-# shimmer's brighter greys aren't fighting over the same entries. Must stay
-# within 0-15: the shared `window` Bitmap was created with a value count of
-# 16 (see load_screen.py), so pixel values of 16+ are out of range even
-# though the Palette itself has 20 slots.
-_SPLASH_BASE, _SPLASH_1, _SPLASH_2, _SPLASH_PEAK = 10, 13, 14, 15
-
-def splash():
-    """Startup splash: 'MATRIXBOX' (font_mini, orange) centered above
-    'Flights' (font_large, dark grey) -- both centered horizontally, the
-    pair centered as one block vertically. Flights' letters get a one-shot
-    diagonal shimmer (a 5px-wide band of brighter greys) sweeping across
-    them half a second later."""
-    flight_text = "Flights"
-    mini_fh = font_mini["fontheight"]
-    gap = 2  # px between the two lines
-
-    # A board turned on its side (32 px wide) has no room for "MATRIXBOX" on one line or for
-    # "Flights" in Large: the logo goes on two lines and the name in the largest font that fits.
-    logo_lines = ["MATRIXBOX"]
-    if strlen("MATRIXBOX", font_mini) > DISPLAY_WIDTH: logo_lines = ["MATRIX", "BOX"]
-    big = font_large
-    for f in (font_large, font_small):
-        big = f
-        if strlen(flight_text, f) <= DISPLAY_WIDTH: break
-    large_fh = big["fontheight"]
-    logo_h = len(logo_lines) * (mini_fh + 1) - 1
-    flight_w = strlen(flight_text, big)
-    y_top = (DISPLAY_HEIGHT - (logo_h + gap + large_fh)) // 2
-    flight_x, flight_y = max(0, (DISPLAY_WIDTH - flight_w) // 2), y_top + logo_h + gap
-
-    palette[_SPLASH_BASE] = (15, 15, 15)
-    palette[_SPLASH_1]    = (35, 35, 35)
-    palette[_SPLASH_2]    = (55, 55, 55)
-    palette[_SPLASH_PEAK] = (80, 80, 80)
-
-    window.fill(0)
-
-    # "MATRIXBOX", orange, font_mini -- its keys are lowercase only (same
-    # convention pprint() in lib/load_screen.py uses for this font).
-    for i, logo_text in enumerate(logo_lines):
-        px = max(0, (DISPLAY_WIDTH - strlen(logo_text, font_mini)) // 2)
-        logo_y = y_top + i * (mini_fh + 1)
-        for ch in logo_text.lower():
-            if ch not in font_mini:
-                px += 3
-                continue
-            glyph = font_mini[ch]
-            gw = glyph[0]
-            for w in range(gw):
-                sx = px + w
-                if sx >= DISPLAY_WIDTH: break
-                inv_w = gw - w
-                for h in range(mini_fh):
-                    if (glyph[h + 1] >> inv_w) & 1:
-                        window[sx, logo_y + h] = _COLOR_MAP["orange"]
-            px += gw
-
-    # "Flights", dark grey, font_large (or the font that fits) -- pixel positions recorded so the
-    # shimmer below only has to touch these, not scan the whole screen.
-    pixels = []
-    px = flight_x
-    for ch in flight_text:
-        if ch not in big:
-            px += 6
-            continue
-        glyph = big[ch]
-        gw = glyph[0]
-        for w in range(gw):
-            sx = px + w
-            if sx >= DISPLAY_WIDTH: break
-            inv_w = gw - w
-            for h in range(large_fh):
-                if (glyph[h + 1] >> inv_w) & 1:
-                    sy = flight_y + h
-                    window[sx, sy] = _SPLASH_BASE
-                    pixels.append((sx, sy))
-        px += gw
-    display.refresh()
-
-    time.sleep(0.2)
-
-    # The band is 5 shades wide (brightest in the middle, tapering at each
-    # edge) and sweeps once along lines of constant (x - y) -- a diagonal
-    # line of pixels all at the same x-y value lights up together, and
-    # incrementing `center` moves that diagonal line left-to-right across
-    # the text, like a reflection of light passing over the letters.
-    shades = (_SPLASH_1, _SPLASH_2, _SPLASH_PEAK, _SPLASH_2, _SPLASH_1)
-    half = len(shades) // 2
-    diag = [x - y for x, y in pixels]
-    d_min, d_max = min(diag), max(diag)
-    for center in range(d_min - half, d_max + half + 1):
-        for (x, y), d in zip(pixels, diag):
-            offset = d - center
-            window[x, y] = shades[offset + half] if -half <= offset <= half else _SPLASH_BASE
-        display.refresh()
-        time.sleep(0.03)
-
-    # The loop above only resets a pixel once the band has swept all the way
-    # past it -- for the pixels at the trailing edge (d == d_max) that only
-    # happens on the very last iteration, which *lights* them one final
-    # time rather than clearing them, leaving a couple of stray bright
-    # pixels after the sweep "finishes". Force every pixel back to the base
-    # grey explicitly so the end state is always clean.
-    for x, y in pixels:
-        window[x, y] = _SPLASH_BASE
-    display.refresh()
-
 
 # ── Flight data ──────────────────────────────────────────────────────────────
 # IATA → short city name (used when font is mini for wider columns)
@@ -1663,7 +1553,7 @@ def _apply(p):
     if "mode" in p and p["mode"] == "map":
         settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
-        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 60); changed = True
+        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
         except: pass
     if "max_planes" in p:
         try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
@@ -1784,7 +1674,9 @@ def _leaving():
             load_settings.app_running = False
     return not load_settings.app_running
 
-splash()
+# No start screen (removed in 0.999): a black screen until the first map or board is drawn.
+window.fill(0)
+display.refresh()
 # Initial fetch + render
 if _leaving():
     pass

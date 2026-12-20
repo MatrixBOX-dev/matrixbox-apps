@@ -1,11 +1,11 @@
 from __main__ import *
-init_display(bit_depth=5)
+init_display(bit_depth=4)
 ampule.routes.clear()
-# Needs bit_depth=5 for smoother map-mode gradients (vs. the shared default
-# of 4); 6 overflows available RAM for the framebuffer at this resolution.
+# Bit depth 4 like the other apps (it was 5 until 0.999): the grey map needs only a few
+# shades, and every extra bit makes the panel sweep its rows about half as often, which a
+# camera shows as rolling bands. A 2X (128x64) stays at 5: the system keeps it there.
 # This rebuilds the matrix/display, so it has to happen before code.py
-# (imported below) touches display/window/palette. Restored back to 4 by
-# main.py's initialize_app() when this app exits (also here, for clarity).
+# (imported below) touches display/window/palette.
 
 import code
 init_display(bit_depth=4)
