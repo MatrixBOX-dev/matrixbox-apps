@@ -17,6 +17,19 @@ del _ops
 DK_REGISTER_URL = "https://labs.rejseplan.dk/hc/da"
 
 
+def _ascii_json(text):
+    """The text with every letter outside ASCII written as \\uXXXX, built from the pieces
+    between such letters (not letter by letter, which takes a lot of memory)."""
+    out = []
+    start = 0
+    for i, ch in enumerate(text):
+        if ord(ch) > 127:
+            out.append(text[start:i])
+            out.append("\\u{:04x}".format(ord(ch)))
+            start = i + 1
+    out.append(text[start:])
+    return "".join(out)
+
 def _opt(val, cur, label):
     s = " selected" if str(val) == str(cur) else ""
     return "<option value='" + str(val) + "'" + s + ">" + label + "</option>"
@@ -385,7 +398,9 @@ def html():
 
     # operator data JSON for client-side
     import json
-    ops_json = "".join(c if ord(c) < 128 else "\\u{:04x}".format(ord(c)) for c in json.dumps(country_and_operators))
+    # (one country at a time: the whole list in one go needed one block of memory too big for
+    # a board once the list passed 200 cities, and the settings page answered "short of memory")
+    ops_json = "{" + ",".join(['"' + c + '":' + _ascii_json(json.dumps(country_and_operators[c])) for c in country_and_operators]) + "}"
 
     # station settings JSON for client-side screen switching
     _stn_data = {}
