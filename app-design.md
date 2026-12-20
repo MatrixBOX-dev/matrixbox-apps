@@ -268,7 +268,9 @@ the file in coming releases; write it now so every app is ready.)
 - Every setting has `key`, `type` and `label`; `hint` (one line) and
   `default` are optional.
 - `"show_if": {"key": "mode", "equals": "ticker"}` shows a setting only
-  when another one has that value.
+  when another one has that value. `"in": ["a", "b"]` instead of `equals`:
+  when it has one of these values; `"not": "s"`: any value but that one
+  (phone app from version 1.0.0 build 9).
 - Use `custom` only for what the types above cannot do (searching for a
   stop, a place, drawing). The phone app shows the app's web page for it
   until it has its own screen.
