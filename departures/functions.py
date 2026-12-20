@@ -1553,7 +1553,47 @@ def reformat_data(trainlist, colored=False):
         for a in top_screen_filter(trainlist[0]):
             _bg_tick()
             _parts.append("  ".join([_lc + a[1][:line_len()] + (spacing * 2), _dc + a[2] + (6 * spacing), _mc + (a[7] if len(a) > 7 else "") + a[3] + (varinit.settings["mins"] if not varinit.settings["clocktime"] else "") + (spacing * 10)]))
-        return long_buffer + "         ".join(_parts)
+        # The moving line is drawn into a bitmap of fixed width: as many whole departures as fit
+        # make one page, the rest go on the next pages (shown on the next passes, see _compose).
+        pages = _scroll_pages(_parts, long_buffer, "         ")
+        _page["n"] = len(pages)
+        return long_buffer + pages[_page["pick"] % len(pages)]
+
+# ── Pages of the scroll view's moving line ───────────────────────────────────────────────
+# The line is drawn into `bottom` (bottom2 for station 2), whose width is fixed: what goes past
+# its end is not drawn. A line with more departures than fit is cut into pages of whole
+# departures; each pass of the row shows the next page. pick: the page reformat_data() returns,
+# n: how many pages the last line it made had.
+_page = {"pick": 0, "n": 1}
+
+def _draw_width(text):
+    # The width renderstring() gives the text in the scroll view's (large or mini) font.
+    mini = varinit.settings["long"] == -1 or varinit.rotated or varinit.display.width <= 64
+    font = fonts[2] if mini and len(fonts) > 2 else fonts[0]
+    total = 0
+    for c in text:
+        if c in _SEG_CHARS: continue
+        if mini: c = c.lower()
+        if c == LOGO_CHAR and LOGO_CHAR not in font: c = "%"
+        if c not in font: c = "_"
+        g = font[c]
+        total += g[0] if isinstance(g[1], int) else len(g[1])
+    return total
+
+def _scroll_pages(parts, lead, sep):
+    # The departures' texts joined with sep, as many to a page as fit after lead in the bitmap.
+    limit = bottom.width - _draw_width(lead)
+    sw = _draw_width(sep)
+    pages, cur, w = [], [], 0
+    for p in parts:
+        _bg_tick()
+        pw = _draw_width(p)
+        if cur and w + sw + pw > limit:
+            pages.append(sep.join(cur)); cur, w = [], 0
+        w = pw if not cur else w + sw + pw
+        cur.append(p)
+    if cur or not pages: pages.append(sep.join(cur))
+    return pages
 
 def renderstring(_string, *args, **kwargs):
     # Draws the text at once and returns its width in pixels.
@@ -1871,7 +1911,8 @@ SCROLL_PREP = 10
 GC_EVERY = 20             # seconds: the memory's clean-up runs when row 1 starts over (every pass, as a rule)
 _sf = {"next": None, "jobs": {}, "pending": {}, "prepped": {}, "busy": False, "gc_at": 0, "spare": {},
        "prep_due": None, "prep_left": 0, "hold": False, "intro_until": None, "refresh8": 22 * 8,
-       "s2_at": None, "s2_data": None, "msg4": None, "show4": None}
+       "s2_at": None, "s2_data": None, "msg4": None, "show4": None,
+       "page": {}, "pages": {}, "pdata": {}}       # (pages of the moving line, per row: see _page)
 
 # The frame clock counts in the board's milliseconds (a small number: reading it leaves nothing
 # for the memory's clean-up, as time.monotonic_ns() does). It wraps after 2**29 ms.
@@ -1976,10 +2017,17 @@ def _compose(r, kind, data):
         if kind == "dev": text = _msg_colour() + text
     elif r == "2" and not data:
         text = varinit.text[6]; ops = []
+        _sf["pages"][r] = 1
     else:
+        _sf["pdata"][r] = _rows_copy(data)             # (the next page is made from the same rows)
+        pick = _sf["page"].get(r, 0)
+        _page["pick"] = pick; _page["n"] = 1
         _top_defer = []
         try: text = reformat_data(data, colored=True)
-        finally: ops = _top_defer; _top_defer = None
+        finally: ops = _top_defer; _top_defer = None; _page["pick"] = 0
+        n = _page["n"]; _page["n"] = 1
+        _sf["pages"][r] = n
+        _sf["page"][r] = (pick + 1) % n if n > 1 else 0     # the next pass: the next page
         if r == "1" and not ops: ops = None            # a status text: row 1 stays as it is
     if ops is not None: _sf["jobs"][r + "t"] = (_ops_iter(ops, _spare(r)), None)
     return text, ops is not None
@@ -2080,6 +2128,7 @@ def _scroll_rows(prep):
             varinit.shared["loop_counter"] = 1
             for k in ("1", "1t"): _sf["jobs"].pop(k, None)
             _sf["pending"].pop("1", None); _sf["prepped"]["1"] = True
+            _sf["page"].pop("1", None); _sf["pages"].pop("1", None)
             varinit.shared["scroll_timer"] = 0
             _prep_guarded("1", 0)
             if _intro: intro_end()
@@ -2097,6 +2146,7 @@ def _scroll_rows(prep):
         _scroll2_layers()
         _sf["s2_at"] = None; _sf["show4"] = None
         _sf["jobs"].pop("2", None); _sf["pending"].pop("2", None)
+        _sf["page"].pop("2", None); _sf["pages"].pop("2", None)
         _prep_guarded("2", 0)
         varinit.scroll2_on = True
         _row_end("2")
@@ -2150,6 +2200,7 @@ def _prep(r, left):
             _sf["s2_at"] = None if status else time.monotonic()
             _sf["s2_data"] = _rows_copy(data)
         elif _sf["show4"] in ("msg", "dev"): data, status = _rows_copy(_sf["s2_data"]), False
+        elif _sf["pages"].get("2", 1) > 1: data, status = _rows_copy(_sf["pdata"]["2"]), False   # their next page
         else: return None                               # the same departures once more
         return ("dep", data, status, False)
     after_msg = varinit.active_message
@@ -2161,7 +2212,9 @@ def _prep(r, left):
     # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
     _pass = (varinit.if_long + varinit.scrollsum) * _px_secs()
     if not _dev and not after_msg and now + (left * _px_secs()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
-        return None                                     # not due: the same departures once more
+        # not due: the same departures once more (their next page, when they have more than one)
+        if _sf["pages"].get("1", 1) > 1: return ("dep", _rows_copy(_sf["pdata"]["1"]), False, False)
+        return None
     if not after_msg:
         if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
             # an ad goes where the traffic messages go, in their colour
