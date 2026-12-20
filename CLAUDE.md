@@ -19,3 +19,7 @@ notes here. (Team members: the company-wide rules are in the private repo `matri
   file's existing line endings.
 - App names stay in English everywhere. An app is not named after a Python module, nor apps,
   fonts or lib.
+- Departures: the operators under each country in `departures/operators.json` are in alphabetical
+  order by their shown name (accents ignored, not case-sensitive). Put a new operator in its place,
+  not at the end. The shop's live demo has a copy of the list (`demo/operators.py` in
+  `matrixbox/departures-server`): copy it again in the same order.

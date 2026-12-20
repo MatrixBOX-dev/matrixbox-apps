@@ -15,5 +15,7 @@
   "v0.937": ["Fixed: the Scale setting did nothing on boards that are 32 pixels high. It now works there too, up to 2\u00d7, and higher on the taller board"],
   "v0.938": ["The Scale setting now goes from 1\u00d7 to 3\u00d7 and is not used in the graph: the graph always has normal size, the ticker and the list use the scale"],
   "v0.939": ["Works on a turned board (90 or 270 degrees): in the list each stock gets two or three lines (symbol, price, change) when one is too narrow, prices and changes are shortened to fit, the chart's label is stacked, and the start animation stacks the trend line above the name"],
-  "v0.940": ["The list never covers a name: when a row is too narrow for name, price and change (an XS, or Scale 2 or 3) each stock gets two lines, or the change is shortened; Large switches to Small where it cannot fit", "Scale in the list goes only as high as leaves room for a name and its change side by side"]
+  "v0.940": ["The list never covers a name: when a row is too narrow for name, price and change (an XS, or Scale 2 or 3) each stock gets two lines, or the change is shortened; Large switches to Small where it cannot fit", "Scale in the list goes only as high as leaves room for a name and its change side by side"],
+  "v0.941": ["Large now works at Scale 2 in the list on boards 32 pixels high (X and XL): the rows are a little tighter there, so the bigger letters fit", "New setting Time per stock for the graph: 5, 8, 15 or 30 seconds before the next stock (8 s as before)"],
+  "v0.942": ["No more flicker on the 2X: the board runs faster while Stocks is on the screen, and back at its normal speed when you leave the app"]
 }
