@@ -84,6 +84,35 @@
      }
     },
     {
+     "key": "graph_dwell",
+     "type": "choice",
+     "label": "Time per stock",
+     "default": 8,
+     "options": [
+      [
+       5,
+       "5 s"
+      ],
+      [
+       8,
+       "8 s"
+      ],
+      [
+       15,
+       "15 s"
+      ],
+      [
+       30,
+       "30 s"
+      ]
+     ],
+     "hint": "How long the graph shows each stock before the next one.",
+     "show_if": {
+      "key": "mode",
+      "equals": "graph"
+     }
+    },
+    {
      "key": "font",
      "type": "choice",
      "label": "Font size",
