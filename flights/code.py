@@ -9,7 +9,7 @@ from web_interface import navbar as web_navbar, css as web_css, _html_cls
 # `from __main__ import *` above only copies whatever window/display/palette
 # etc. objects existed in __main__'s namespace at this exact moment -- it's a
 # one-time snapshot, not a live reference. flights/__init__.py just rebuilt
-# all of these (init_display(bit_depth=5)) before importing this file, so
+# all of these (init_display(bit_depth=4)) before importing this file, so
 # normally the snapshot above would already be current -- but relying on
 # that cross-module propagation having landed correctly turned out to be
 # fragile (unlike pprint()/clearscreen()/refresh(), which are always safe
@@ -104,7 +104,7 @@ palette[6] = (32, 32, 32)
 # Index 5 is the grey map's other shade (roads and coastlines, darker than land) and the colour
 # map's dark grey. It must differ clearly from land (index 6), or the map shows one grey only.
 # Set again in _draw_basemap(), because the shared palette can change while the app runs.
-_ROADS_GREY = (10, 10, 10)
+_ROADS_GREY = (16, 16, 16)   # 16 = the darkest grey bit depth 4 can show (10 was dark at depth 5 only)
 
 
 # ── Settings ────────────────────────────────────────────────────────────────
@@ -332,7 +332,7 @@ def splash():
     y_top = (DISPLAY_HEIGHT - (logo_h + gap + large_fh)) // 2
     flight_x, flight_y = max(0, (DISPLAY_WIDTH - flight_w) // 2), y_top + logo_h + gap
 
-    palette[_SPLASH_BASE] = (15, 15, 15)
+    palette[_SPLASH_BASE] = (16, 16, 16)   # 15 shows nothing at bit depth 4
     palette[_SPLASH_1]    = (35, 35, 35)
     palette[_SPLASH_2]    = (55, 55, 55)
     palette[_SPLASH_PEAK] = (80, 80, 80)
