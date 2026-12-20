@@ -65,91 +65,12 @@
    "settings": [
     {
      "key": "maxdest",
-     "type": "choice",
+     "type": "range",
      "label": "Number of departures",
      "default": 8,
-     "options": [
-      [
-       1,
-       "1"
-      ],
-      [
-       2,
-       "2"
-      ],
-      [
-       3,
-       "3"
-      ],
-      [
-       4,
-       "4"
-      ],
-      [
-       5,
-       "5"
-      ],
-      [
-       6,
-       "6"
-      ],
-      [
-       7,
-       "7"
-      ],
-      [
-       8,
-       "8"
-      ],
-      [
-       9,
-       "9"
-      ],
-      [
-       10,
-       "10"
-      ],
-      [
-       11,
-       "11"
-      ],
-      [
-       12,
-       "12"
-      ],
-      [
-       13,
-       "13"
-      ],
-      [
-       14,
-       "14"
-      ],
-      [
-       15,
-       "15"
-      ],
-      [
-       16,
-       "16"
-      ],
-      [
-       17,
-       "17"
-      ],
-      [
-       18,
-       "18"
-      ],
-      [
-       19,
-       "19"
-      ],
-      [
-       20,
-       "20"
-      ]
-     ]
+     "min": 1,
+     "max": 20,
+     "step": 1
     },
     {
      "key": "skin",
@@ -560,10 +481,11 @@
    "settings": [
     {
      "key": "line_length",
-     "type": "number",
+     "type": "range",
      "label": "Line ID length",
      "min": 0,
      "max": 8,
+     "step": 1,
      "default": 3,
      "hint": "How many characters of the line ID are shown (0-8)."
     },
