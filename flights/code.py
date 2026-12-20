@@ -300,116 +300,6 @@ def _render_row(string, y_px, color="white", font=None):
         if px >= window.width:
             break
 
-# Dedicated palette slots for the startup splash below -- distinct from the
-# dimmed app palette (indices 0-12, see _ORIGINAL_PALETTE above) so the
-# shimmer's brighter greys aren't fighting over the same entries. Must stay
-# within 0-15: the shared `window` Bitmap was created with a value count of
-# 16 (see load_screen.py), so pixel values of 16+ are out of range even
-# though the Palette itself has 20 slots.
-_SPLASH_BASE, _SPLASH_1, _SPLASH_2, _SPLASH_PEAK = 10, 13, 14, 15
-
-def splash():
-    """Startup splash: 'MATRIXBOX' (font_mini, orange) centered above
-    'Flights' (font_large, dark grey) -- both centered horizontally, the
-    pair centered as one block vertically. Flights' letters get a one-shot
-    diagonal shimmer (a 5px-wide band of brighter greys) sweeping across
-    them half a second later."""
-    flight_text = "Flights"
-    mini_fh = font_mini["fontheight"]
-    gap = 2  # px between the two lines
-
-    # A board turned on its side (32 px wide) has no room for "MATRIXBOX" on one line or for
-    # "Flights" in Large: the logo goes on two lines and the name in the largest font that fits.
-    logo_lines = ["MATRIXBOX"]
-    if strlen("MATRIXBOX", font_mini) > DISPLAY_WIDTH: logo_lines = ["MATRIX", "BOX"]
-    big = font_large
-    for f in (font_large, font_small):
-        big = f
-        if strlen(flight_text, f) <= DISPLAY_WIDTH: break
-    large_fh = big["fontheight"]
-    logo_h = len(logo_lines) * (mini_fh + 1) - 1
-    flight_w = strlen(flight_text, big)
-    y_top = (DISPLAY_HEIGHT - (logo_h + gap + large_fh)) // 2
-    flight_x, flight_y = max(0, (DISPLAY_WIDTH - flight_w) // 2), y_top + logo_h + gap
-
-    palette[_SPLASH_BASE] = (16, 16, 16)   # 15 shows nothing at bit depth 4
-    palette[_SPLASH_1]    = (35, 35, 35)
-    palette[_SPLASH_2]    = (55, 55, 55)
-    palette[_SPLASH_PEAK] = (80, 80, 80)
-
-    window.fill(0)
-
-    # "MATRIXBOX", orange, font_mini -- its keys are lowercase only (same
-    # convention pprint() in lib/load_screen.py uses for this font).
-    for i, logo_text in enumerate(logo_lines):
-        px = max(0, (DISPLAY_WIDTH - strlen(logo_text, font_mini)) // 2)
-        logo_y = y_top + i * (mini_fh + 1)
-        for ch in logo_text.lower():
-            if ch not in font_mini:
-                px += 3
-                continue
-            glyph = font_mini[ch]
-            gw = glyph[0]
-            for w in range(gw):
-                sx = px + w
-                if sx >= DISPLAY_WIDTH: break
-                inv_w = gw - w
-                for h in range(mini_fh):
-                    if (glyph[h + 1] >> inv_w) & 1:
-                        window[sx, logo_y + h] = _COLOR_MAP["orange"]
-            px += gw
-
-    # "Flights", dark grey, font_large (or the font that fits) -- pixel positions recorded so the
-    # shimmer below only has to touch these, not scan the whole screen.
-    pixels = []
-    px = flight_x
-    for ch in flight_text:
-        if ch not in big:
-            px += 6
-            continue
-        glyph = big[ch]
-        gw = glyph[0]
-        for w in range(gw):
-            sx = px + w
-            if sx >= DISPLAY_WIDTH: break
-            inv_w = gw - w
-            for h in range(large_fh):
-                if (glyph[h + 1] >> inv_w) & 1:
-                    sy = flight_y + h
-                    window[sx, sy] = _SPLASH_BASE
-                    pixels.append((sx, sy))
-        px += gw
-    display.refresh()
-
-    time.sleep(0.2)
-
-    # The band is 5 shades wide (brightest in the middle, tapering at each
-    # edge) and sweeps once along lines of constant (x - y) -- a diagonal
-    # line of pixels all at the same x-y value lights up together, and
-    # incrementing `center` moves that diagonal line left-to-right across
-    # the text, like a reflection of light passing over the letters.
-    shades = (_SPLASH_1, _SPLASH_2, _SPLASH_PEAK, _SPLASH_2, _SPLASH_1)
-    half = len(shades) // 2
-    diag = [x - y for x, y in pixels]
-    d_min, d_max = min(diag), max(diag)
-    for center in range(d_min - half, d_max + half + 1):
-        for (x, y), d in zip(pixels, diag):
-            offset = d - center
-            window[x, y] = shades[offset + half] if -half <= offset <= half else _SPLASH_BASE
-        display.refresh()
-        time.sleep(0.03)
-
-    # The loop above only resets a pixel once the band has swept all the way
-    # past it -- for the pixels at the trailing edge (d == d_max) that only
-    # happens on the very last iteration, which *lights* them one final
-    # time rather than clearing them, leaving a couple of stray bright
-    # pixels after the sweep "finishes". Force every pixel back to the base
-    # grey explicitly so the end state is always clean.
-    for x, y in pixels:
-        window[x, y] = _SPLASH_BASE
-    display.refresh()
-
-
 # ── Flight data ──────────────────────────────────────────────────────────────
 # IATA → short city name (used when font is mini for wider columns)
 _CITY = {
@@ -1784,7 +1674,9 @@ def _leaving():
             load_settings.app_running = False
     return not load_settings.app_running
 
-splash()
+# No start screen (removed in 0.999): a black screen until the first map or board is drawn.
+window.fill(0)
+display.refresh()
 # Initial fetch + render
 if _leaving():
     pass
