@@ -1210,7 +1210,9 @@ def traffic_parser(data, traffic_type, num="1"):
                        # the transport mode, for the vehicle icon in the list
                        str(line["transport_mode"]),
                        # how full it is: "1" few, "2" some, "3" many people ("" when the operator sends none)
-                       str(all.get("crowding") or "")]
+                       str(all.get("crowding") or ""),
+                       # when it leaves, in the board clock's seconds (the scroll view counts down with it)
+                       _converttime(all["expected"])]
                 _strip_dest = varinit.settings.get("strip_dest", [])
                 if isinstance(_strip_dest, list):
                     for _sd in sorted(_strip_dest, key=lambda p: -len(str(p))):
@@ -2184,6 +2186,46 @@ def _rows_copy(data):
 
 MSG_EVERY = 3        # scroll view: a traffic message every third pass (two passes of departures between)
 
+def _rows_now(r):
+    # The row's departures as last drawn, counted down against the board's own clock (no call to
+    # the server): minutes from each departure's own time, departures that have left (or come
+    # within "Hide within") taken out. None when there is nothing to count down.
+    rows = _sf["pdata"].get(r)
+    if not rows: return None
+    rows = _rows_copy(rows)
+    st = varinit.server_time
+    if not st or not isinstance(rows[0], list) or str(rows[0][0]) == "1": return rows   # (a status text)
+    now = st[1] + int(time.monotonic() - st[0])
+    try: offset = int(varinit.settings["stations"][r]["offset"])
+    except Exception: offset = 0
+    clock = varinit.settings["clocktime"]
+    out = []
+    for row in rows:
+        if len(row) < 13: out.append(row); continue
+        diff = row[12] - now
+        if diff < 0: continue
+        m = round(diff / 60)
+        if m <= offset: continue
+        if not clock: row[3] = str(m)
+        out.append(row)
+    return out
+
+def _rows_changed(rows, r):
+    # True when the counted-down rows differ from what the row shows (a minute less, one gone).
+    old = _sf["pdata"].get(r) or []
+    if len(rows) != len(old): return True
+    for a, b in zip(rows, old):
+        if a[3] != b[3]: return True
+    return False
+
+def _rows_next(r):
+    # Not time to fetch: the row's next text from the departures it has. Their next page, or the
+    # same page with the times counted down when a minute has passed; None for the same text.
+    rows = _rows_now(r)
+    if not rows: return None
+    if _sf["pages"].get(r, 1) > 1 or _rows_changed(rows, r): return rows
+    return None
+
 def _prep(r, left):
     # What the row shows on its next pass: (kind, data, status text, after a message), or None
     # for the same text once more.
@@ -2200,8 +2242,11 @@ def _prep(r, left):
             _sf["s2_at"] = None if status else time.monotonic()
             _sf["s2_data"] = _rows_copy(data)
         elif _sf["show4"] in ("msg", "dev"): data, status = _rows_copy(_sf["s2_data"]), False
-        elif _sf["pages"].get("2", 1) > 1: data, status = _rows_copy(_sf["pdata"]["2"]), False   # their next page
-        else: return None                               # the same departures once more
+        else:
+            # the same departures once more: their next page, counted down
+            data = _rows_next("2")
+            if data is None: return None
+            status = False
         return ("dep", data, status, False)
     after_msg = varinit.active_message
     # Traffic messages: every MSG_EVERY-th pass of row 1 (counted here: one call per pass).
@@ -2212,9 +2257,9 @@ def _prep(r, left):
     # pass (a row does not change in the middle of a pass, so waiting would mean a whole pass more).
     _pass = (varinit.if_long + varinit.scrollsum) * _px_secs()
     if not _dev and not after_msg and now + (left * _px_secs()) + _pass / 2 <= varinit.shared["scroll_timer"] + varinit.updatedelay:
-        # not due: the same departures once more (their next page, when they have more than one)
-        if _sf["pages"].get("1", 1) > 1: return ("dep", _rows_copy(_sf["pdata"]["1"]), False, False)
-        return None
+        # not due: the same departures once more (their next page, counted down)
+        rows = _rows_next("1")
+        return None if rows is None else ("dep", rows, False, False)
     if not after_msg:
         if now > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
             # an ad goes where the traffic messages go, in their colour
