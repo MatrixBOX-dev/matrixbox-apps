@@ -1,5 +1,5 @@
 from __main__ import *
-import displayio, os, sys, time
+import displayio, os, supervisor, sys, time
 from check_button import check_if_button_pressed
 from load_screen import *
 
@@ -7,7 +7,9 @@ microcontroller.cpu.frequency = 240000000
 
 # The fire is worked out in blocks, since every pixel would take too much time
 BLOCK_SIZE = 2
-STEP_NANOSECONDS = 50000000
+STEP_MILLISECONDS = 50
+# The millisecond count wraps at this, and small numbers like it need no memory
+TICKS_MASK = (1 << 29) - 1
 SHADES = 64
 
 # Where red, green and blue come from in (strong, light, white)
@@ -47,39 +49,48 @@ class Fire:
         self.color_order = (self.color_order + 1) % len(COLOR_ORDERS)
         self.set_colors()
 
-    def feed(self):
+    def feed(self, noise, offset):
         fuel = self.heat[self.rows]
 
         # Changing only some of the fuel at a time lets a flame live for a few steps
-        for x, noise in enumerate(os.urandom(self.columns)):
-            if noise % 4 == 0:
-                fuel[x] = 255 if (noise >> 2) % 5 < 3 else 40
+        for x in range(self.columns):
+            random = noise[offset + x]
+
+            if random % 4 == 0:
+                fuel[x] = 255 if (random >> 2) % 5 < 3 else 40
 
         fuel[self.columns] = fuel[self.columns - 1]
 
-    # Each block takes the average of the heat below it, a little cooler
+    # Each block takes the average of the heat below it, a little cooler. Nothing
+    # here makes new objects per block, since freeing them pauses the board visibly
     def burn(self):
-        self.feed()
+        # One call for the whole step, the fuel's share at the end
+        noise = os.urandom(self.columns * (self.rows + 1))
+        self.feed(noise, self.columns * self.rows)
         # Local names are much faster than attributes in the loop below
         bitmap = self.bitmap
         columns = self.columns
         cooling_range = self.cooling_range
+        # The bitmap is as wide as a row, so one index walks both it and the noise
+        index = 0
 
         for y in range(self.rows):
             row = self.heat[y]
             below = self.heat[y + 1]
-            noise = os.urandom(columns)
             left = middle = below[0]
 
             for x in range(columns):
                 right = below[x + 1]
-                level = ((left + 2 * middle + right) >> 2) - noise[x] % cooling_range
+                loss = noise[index] % cooling_range
+                level = ((left + 2 * middle + right) >> 2) - loss
 
                 if level < 0:
                     level = 0
 
                 row[x] = level
-                bitmap[x, y] = level >> 2
+                # A plain index, since an (x, y) pair would be a new object
+                bitmap[index] = level >> 2
+                index += 1
                 left = middle
                 middle = right
 
@@ -89,15 +100,15 @@ class Fire:
 fire = Fire()
 screen = rf_group
 screen.append(fire.layer)
-next_step = time.monotonic_ns()
+last_step = supervisor.ticks_ms()
 
 try:
     while load_settings.app_running:
-        now = time.monotonic_ns()
+        now = supervisor.ticks_ms()
 
-        if now >= next_step:
+        if (now - last_step) & TICKS_MASK >= STEP_MILLISECONDS:
             # Missed steps are dropped, so a slow board never falls behind
-            next_step = now + STEP_NANOSECONDS
+            last_step = now
             fire.burn()
             refresh()
 
@@ -109,7 +120,8 @@ try:
         elif button == 2:
             sys.exit()
 
-        time.sleep(0.002)
+        # Each loop makes a little garbage in the system, so fewer loops mean rarer pauses
+        time.sleep(0.01)
 finally:
     # The next effect and the home screen draw below this layer
     screen.pop()
