@@ -110,21 +110,33 @@
        "bottom",
        "Bottom"
       ]
-     ]
+     ],
+     "show_if": {
+      "key": "mode",
+      "not": "v"
+     }
     },
     {
      "key": "offset_x",
      "type": "number",
      "label": "Horizontal offset",
      "default": 0,
-     "hint": "In pixels, up to the display's width either way. Not used when scrolling sideways."
+     "hint": "In pixels, up to the display's width either way. Not used when scrolling sideways.",
+     "show_if": {
+      "key": "mode",
+      "not": "h"
+     }
     },
     {
      "key": "offset_y",
      "type": "number",
      "label": "Vertical offset",
      "default": 0,
-     "hint": "In pixels, up to the display's height either way. Not used when scrolling up or down."
+     "hint": "In pixels, up to the display's height either way. Not used when scrolling up or down.",
+     "show_if": {
+      "key": "mode",
+      "not": "v"
+     }
     },
     {
      "key": "reverse",
@@ -141,7 +153,11 @@
        "Left to right or downwards"
       ]
      ],
-     "hint": "When the text scrolls."
+     "hint": "When the text scrolls.",
+     "show_if": {
+      "key": "mode",
+      "not": "s"
+     }
     },
     {
      "key": "speed",
@@ -151,7 +167,11 @@
      "min": 1,
      "max": 200,
      "step": 1,
-     "hint": "Pixels per second, when the text scrolls."
+     "hint": "Pixels per second, when the text scrolls.",
+     "show_if": {
+      "key": "mode",
+      "not": "s"
+     }
     }
    ]
   },
