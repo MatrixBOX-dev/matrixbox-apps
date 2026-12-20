@@ -55,7 +55,11 @@ MAX_RUNS = 500    # colored stretches kept, so a pasted rainbow can't exhaust me
 
 # At bit_depth=5 any channel below ~11 rounds down to 0, so a dark but non-black
 # pick would vanish. Non-zero channels are raised to this floor instead.
+# At bit_depth=4 (a 2X since system 1.049) the floor is 16.
 _MIN_CHANNEL = 11
+
+def _min_channel():
+    return 16 if getattr(load_screen, "_bit_depth", 5) <= 4 else _MIN_CHANNEL
 
 # Colors saved by older versions of the app were palette names, not hex.
 LEGACY_COLORS = {"yellow": "#cccc00", "white": "#cccccc", "brightwhite": "#ffffff", "blue": "#0088ff",
@@ -88,7 +92,8 @@ def display_rgb(hex_color):
     """'#rrggbb' -> (r, g, b) with dark channels lifted to the visible floor."""
     channels = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
 
-    return tuple(c if c == 0 else max(c, _MIN_CHANNEL) for c in channels)
+    low = _min_channel()
+    return tuple(c if c == 0 else max(c, low) for c in channels)
 
 
 def clamp(value, low, high):
