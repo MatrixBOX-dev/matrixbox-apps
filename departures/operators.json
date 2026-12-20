@@ -46,34 +46,34 @@
  "operators": {
   "se": [
    [
-    "sweden",
-    "Sweden regional"
+    "sj",
+    "SJ (Trafikverket)"
    ],
    [
     "sl",
     "SL (Stockholm)"
    ],
    [
-    "vt",
-    "VT (Västtrafik)"
+    "sweden",
+    "Sweden regional"
    ],
    [
     "fe",
     "Trafikverkets färjor"
    ],
    [
-    "sj",
-    "SJ (Trafikverket)"
+    "vt",
+    "VT (Västtrafik)"
    ]
   ],
   "dk": [
    [
-    "kb",
-    "Scheduled"
-   ],
-   [
     "dk_rt",
     "Real-time (experimental)"
+   ],
+   [
+    "kb",
+    "Scheduled"
    ]
   ],
   "lu": [
@@ -128,122 +128,22 @@
   ],
   "ch": [
    [
-    "ch",
-    "Switzerland"
-   ],
-   [
     "sbb",
     "SBB"
+   ],
+   [
+    "ch",
+    "Switzerland"
    ]
   ],
   "fr": [
    [
-    "sncf",
-    "SNCF"
-   ],
-   [
-    "idfm",
-    "IDFM (Paris)"
-   ],
-   [
-    "ilevia",
-    "Ilévia"
-   ],
-   [
-    "met",
-    "Le MET"
-   ],
-   [
-    "lyon",
-    "Lyon (TCL)"
-   ],
-   [
-    "marseille",
-    "Marseille (RTM)"
-   ],
-   [
-    "toulouse",
-    "Toulouse (Tisséo)"
-   ],
-   [
-    "nice",
-    "Nice"
-   ],
-   [
-    "nantes",
-    "Nantes (Naolib)"
-   ],
-   [
-    "strasbourg",
-    "Strasbourg (CTS)"
-   ],
-   [
-    "bordeaux",
-    "Bordeaux (TBM)"
-   ],
-   [
-    "montpellier",
-    "Montpellier (TaM)"
-   ],
-   [
-    "rennes",
-    "Rennes (STAR)"
-   ],
-   [
-    "grenoble",
-    "Grenoble (M réso)"
-   ],
-   [
-    "toulon",
-    "Toulon (Réseau Mistral)"
-   ],
-   [
-    "rouen",
-    "Rouen (Astuce)"
-   ],
-   [
-    "dijon",
-    "Dijon (Divia)"
+    "amiens",
+    "Amiens (Ametis)"
    ],
    [
     "angers",
     "Angers (Irigo)"
-   ],
-   [
-    "reims",
-    "Reims"
-   ],
-   [
-    "tours",
-    "Tours (Fil Bleu)"
-   ],
-   [
-    "clermont",
-    "Clermont-Ferrand (T2C)"
-   ],
-   [
-    "brest",
-    "Brest (Bibus)"
-   ],
-   [
-    "caen",
-    "Caen (Twisto)"
-   ],
-   [
-    "mulhouse",
-    "Mulhouse (Soléa)"
-   ],
-   [
-    "nimes",
-    "Nîmes (Tango)"
-   ],
-   [
-    "lehavre",
-    "Le Havre (LiA)"
-   ],
-   [
-    "amiens",
-    "Amiens (Ametis)"
    ],
    [
     "annecy",
@@ -258,6 +158,18 @@
     "Besançon (Ginko)"
    ],
    [
+    "bordeaux",
+    "Bordeaux (TBM)"
+   ],
+   [
+    "brest",
+    "Brest (Bibus)"
+   ],
+   [
+    "caen",
+    "Caen (Twisto)"
+   ],
+   [
     "calais",
     "Calais"
    ],
@@ -266,8 +178,28 @@
     "Chambéry (Synchro)"
    ],
    [
+    "clermont",
+    "Clermont-Ferrand (T2C)"
+   ],
+   [
+    "dijon",
+    "Dijon (Divia)"
+   ],
+   [
     "dunkerque",
     "Dunkerque (DK'Bus)"
+   ],
+   [
+    "grenoble",
+    "Grenoble (M réso)"
+   ],
+   [
+    "idfm",
+    "IDFM (Paris)"
+   ],
+   [
+    "ilevia",
+    "Ilévia"
    ],
    [
     "larochelle",
@@ -278,16 +210,84 @@
     "Laval (TUL)"
    ],
    [
+    "lehavre",
+    "Le Havre (LiA)"
+   ],
+   [
     "lemans",
     "Le Mans (Setram)"
+   ],
+   [
+    "met",
+    "Le MET"
    ],
    [
     "lens",
     "Lens - Béthune (Tadao)"
    ],
    [
+    "lyon",
+    "Lyon (TCL)"
+   ],
+   [
+    "marseille",
+    "Marseille (RTM)"
+   ],
+   [
+    "montpellier",
+    "Montpellier (TaM)"
+   ],
+   [
+    "mulhouse",
+    "Mulhouse (Soléa)"
+   ],
+   [
+    "nantes",
+    "Nantes (Naolib)"
+   ],
+   [
+    "nice",
+    "Nice"
+   ],
+   [
+    "nimes",
+    "Nîmes (Tango)"
+   ],
+   [
     "perpignan",
     "Perpignan (Sankéo)"
+   ],
+   [
+    "reims",
+    "Reims"
+   ],
+   [
+    "rennes",
+    "Rennes (STAR)"
+   ],
+   [
+    "rouen",
+    "Rouen (Astuce)"
+   ],
+   [
+    "sncf",
+    "SNCF"
+   ],
+   [
+    "strasbourg",
+    "Strasbourg (CTS)"
+   ],
+   [
+    "toulon",
+    "Toulon (Réseau Mistral)"
+   ],
+   [
+    "toulouse",
+    "Toulouse (Tisséo)"
+   ],
+   [
+    "tours",
+    "Tours (Fil Bleu)"
    ],
    [
     "troyes",
@@ -295,10 +295,6 @@
    ]
   ],
   "lt": [
-   [
-    "vil",
-    "Vilnius"
-   ],
    [
     "kaunas",
     "Kaunas"
@@ -308,15 +304,23 @@
     "Klaipėda"
    ],
    [
+    "panevezys",
+    "Panevėžys"
+   ],
+   [
     "siauliai",
     "Šiauliai"
    ],
    [
-    "panevezys",
-    "Panevėžys"
+    "vil",
+    "Vilnius"
    ]
   ],
   "be": [
+   [
+    "delijn",
+    "De Lijn"
+   ],
    [
     "sncb",
     "SNCB"
@@ -324,32 +328,28 @@
    [
     "stib",
     "STIB"
-   ],
-   [
-    "delijn",
-    "De Lijn"
    ]
   ],
   "uk": [
    [
-    "lo",
-    "Tfl (London)"
-   ],
-   [
-    "nr",
-    "National Rail"
+    "brighton",
+    "Brighton & Hove buses"
    ],
    [
     "manchester",
     "Manchester (Bee Network)"
    ],
    [
-    "brighton",
-    "Brighton & Hove buses"
+    "nr",
+    "National Rail"
    ],
    [
     "oxford",
     "Oxford buses"
+   ],
+   [
+    "lo",
+    "Tfl (London)"
    ]
   ],
   "hu": [
@@ -359,62 +359,6 @@
    ]
   ],
   "us": [
-   [
-    "nyc_subway",
-    "NYC Subway"
-   ],
-   [
-    "nyc_lirr",
-    "Long Island Rail Road"
-   ],
-   [
-    "nyc_mnr",
-    "Metro-North Railroad"
-   ],
-   [
-    "nyc_bus_bx",
-    "MTA Bus - Bronx"
-   ],
-   [
-    "nyc_bus_b",
-    "MTA Bus - Brooklyn"
-   ],
-   [
-    "nyc_bus_m",
-    "MTA Bus - Manhattan"
-   ],
-   [
-    "nyc_bus_q",
-    "MTA Bus - Queens"
-   ],
-   [
-    "nyc_bus_si",
-    "MTA Bus - Staten Island"
-   ],
-   [
-    "nyc_bus_co",
-    "MTA Bus Company"
-   ],
-   [
-    "boston",
-    "Boston (MBTA)"
-   ],
-   [
-    "minneapolis",
-    "Minneapolis-St Paul (Metro Transit)"
-   ],
-   [
-    "denver",
-    "Denver (RTD)"
-   ],
-   [
-    "sf_bart",
-    "San Francisco (BART)"
-   ],
-   [
-    "sf_muni",
-    "San Francisco (Muni)"
-   ],
    [
     "atlanta",
     "Atlanta (MARTA)"
@@ -430,6 +374,10 @@
    [
     "baltimore_metro",
     "Baltimore metro"
+   ],
+   [
+    "boston",
+    "Boston (MBTA)"
    ],
    [
     "caltrain",
@@ -456,6 +404,10 @@
     "Dallas (DART)"
    ],
    [
+    "denver",
+    "Denver (RTD)"
+   ],
+   [
     "detroit",
     "Detroit (DDOT)"
    ],
@@ -472,16 +424,52 @@
     "Kansas City"
    ],
    [
-    "la_rail",
-    "Los Angeles Metro Rail"
-   ],
-   [
     "lasvegas",
     "Las Vegas (RTC)"
    ],
    [
+    "nyc_lirr",
+    "Long Island Rail Road"
+   ],
+   [
+    "la_rail",
+    "Los Angeles Metro Rail"
+   ],
+   [
+    "nyc_mnr",
+    "Metro-North Railroad"
+   ],
+   [
     "miami",
     "Miami-Dade"
+   ],
+   [
+    "minneapolis",
+    "Minneapolis-St Paul (Metro Transit)"
+   ],
+   [
+    "nyc_bus_bx",
+    "MTA Bus - Bronx"
+   ],
+   [
+    "nyc_bus_b",
+    "MTA Bus - Brooklyn"
+   ],
+   [
+    "nyc_bus_m",
+    "MTA Bus - Manhattan"
+   ],
+   [
+    "nyc_bus_q",
+    "MTA Bus - Queens"
+   ],
+   [
+    "nyc_bus_si",
+    "MTA Bus - Staten Island"
+   ],
+   [
+    "nyc_bus_co",
+    "MTA Bus Company"
    ],
    [
     "nashville",
@@ -496,12 +484,24 @@
     "NJ Transit trains"
    ],
    [
+    "nyc_subway",
+    "NYC Subway"
+   ],
+   [
     "phoenix",
     "Phoenix (Valley Metro)"
    ],
    [
     "sanantonio",
     "San Antonio (VIA)"
+   ],
+   [
+    "sf_bart",
+    "San Francisco (BART)"
+   ],
+   [
+    "sf_muni",
+    "San Francisco (Muni)"
    ],
    [
     "sanjose",
@@ -526,27 +526,23 @@
   ],
   "au": [
    [
-    "brisbane",
-    "Brisbane / South East Queensland (Translink)"
-   ],
-   [
     "adelaide",
     "Adelaide Metro"
    ],
    [
-    "perth",
-    "Perth (Transperth)"
+    "brisbane",
+    "Brisbane / South East Queensland (Translink)"
    ],
    [
     "darwin",
     "Darwin"
+   ],
+   [
+    "perth",
+    "Perth (Transperth)"
    ]
   ],
   "cz": [
-   [
-    "pr",
-    "Prague (PID)"
-   ],
    [
     "brno",
     "Brno (IDS JMK)"
@@ -558,64 +554,32 @@
    [
     "plzen",
     "Plzeň"
+   ],
+   [
+    "pr",
+    "Prague (PID)"
    ]
   ],
   "it": [
    [
-    "ro",
-    "Rome"
-   ],
-   [
-    "milan",
-    "Milan (ATM)"
-   ],
-   [
-    "turin",
-    "Turin (GTT)"
+    "bari",
+    "Bari (AMTAB)"
    ],
    [
     "bologna",
     "Bologna (TPER)"
    ],
    [
-    "verona",
-    "Verona (ATV)"
+    "brescia",
+    "Brescia"
    ],
    [
     "catania",
     "Catania (AMTS)"
    ],
    [
-    "trieste",
-    "Trieste and Friuli Venezia Giulia"
-   ],
-   [
-    "venice_bus",
-    "Venice buses and trams (ACTV)"
-   ],
-   [
-    "venice_boat",
-    "Venice water buses (ACTV)"
-   ],
-   [
-    "bolzano",
-    "South Tyrol (Bolzano)"
-   ],
-   [
-    "brescia",
-    "Brescia"
-   ],
-   [
-    "parma",
-    "Parma (TEP)"
-   ],
-   [
-    "romagna",
-    "Romagna (Rimini, Ravenna, Forlì-Cesena)"
-   ],
-   [
-    "trento",
-    "Trento"
+    "milan",
+    "Milan (ATM)"
    ],
    [
     "naples",
@@ -626,34 +590,70 @@
     "Palermo (AMAT)"
    ],
    [
-    "bari",
-    "Bari (AMTAB)"
+    "parma",
+    "Parma (TEP)"
+   ],
+   [
+    "romagna",
+    "Romagna (Rimini, Ravenna, Forlì-Cesena)"
+   ],
+   [
+    "ro",
+    "Rome"
+   ],
+   [
+    "bolzano",
+    "South Tyrol (Bolzano)"
+   ],
+   [
+    "trento",
+    "Trento"
+   ],
+   [
+    "trieste",
+    "Trieste and Friuli Venezia Giulia"
+   ],
+   [
+    "turin",
+    "Turin (GTT)"
+   ],
+   [
+    "venice_bus",
+    "Venice buses and trams (ACTV)"
+   ],
+   [
+    "venice_boat",
+    "Venice water buses (ACTV)"
+   ],
+   [
+    "verona",
+    "Verona (ATV)"
    ]
   ],
   "pt": [
    [
-    "carris",
-    "Carris"
+    "braga",
+    "Braga"
    ],
    [
-    "metro",
-    "Lisbon metro"
+    "carris",
+    "Carris"
    ],
    [
     "cp",
     "CP trains (all of Portugal)"
    ],
    [
+    "funchal",
+    "Funchal (Madeira)"
+   ],
+   [
     "lisbon_area",
     "Lisbon area buses (Carris Metropolitana)"
    ],
    [
-    "braga",
-    "Braga"
-   ],
-   [
-    "funchal",
-    "Funchal (Madeira)"
+    "metro",
+    "Lisbon metro"
    ],
    [
     "mts",
@@ -662,8 +662,28 @@
   ],
   "pl": [
    [
-    "wa",
-    "Warsaw"
+    "bialystok",
+    "Białystok"
+   ],
+   [
+    "bydgoszcz",
+    "Bydgoszcz"
+   ],
+   [
+    "gdansk",
+    "Gdańsk"
+   ],
+   [
+    "gdynia",
+    "Gdynia"
+   ],
+   [
+    "kielce",
+    "Kielce"
+   ],
+   [
+    "ks",
+    "Koleje Śląskie (Silesia trains)"
    ],
    [
     "kr",
@@ -678,52 +698,16 @@
     "Krakow trams"
    ],
    [
-    "wa_tram",
-    "Warszawa Tram"
+    "lublin",
+    "Lublin"
    ],
    [
     "plk",
     "PLK"
    ],
    [
-    "gdansk",
-    "Gdańsk"
-   ],
-   [
-    "gdynia",
-    "Gdynia"
-   ],
-   [
-    "szczecin",
-    "Szczecin"
-   ],
-   [
     "poznan",
     "Poznań"
-   ],
-   [
-    "bydgoszcz",
-    "Bydgoszcz"
-   ],
-   [
-    "torun",
-    "Toruń"
-   ],
-   [
-    "bialystok",
-    "Białystok"
-   ],
-   [
-    "ks",
-    "Koleje Śląskie (Silesia trains)"
-   ],
-   [
-    "lublin",
-    "Lublin"
-   ],
-   [
-    "kielce",
-    "Kielce"
    ],
    [
     "radom",
@@ -732,9 +716,29 @@
    [
     "rzeszow",
     "Rzeszów"
+   ],
+   [
+    "szczecin",
+    "Szczecin"
+   ],
+   [
+    "torun",
+    "Toruń"
+   ],
+   [
+    "wa",
+    "Warsaw"
+   ],
+   [
+    "wa_tram",
+    "Warszawa Tram"
    ]
   ],
   "ro": [
+   [
+    "brasov",
+    "Brașov"
+   ],
    [
     "bu",
     "Bucharest"
@@ -744,16 +748,8 @@
     "Cluj-Napoca"
    ],
    [
-    "timisoara",
-    "Timișoara"
-   ],
-   [
     "constanta",
     "Constanța"
-   ],
-   [
-    "brasov",
-    "Brașov"
    ],
    [
     "craiova",
@@ -764,12 +760,16 @@
     "Oradea"
    ],
    [
+    "ploiesti",
+    "Ploiești"
+   ],
+   [
     "sibiu",
     "Sibiu"
    ],
    [
-    "ploiesti",
-    "Ploiești"
+    "timisoara",
+    "Timișoara"
    ]
   ],
   "at": [
@@ -780,52 +780,24 @@
   ],
   "es": [
    [
+    "alicante_tram",
+    "Alicante tram"
+   ],
+   [
     "barcelona",
     "Barcelona (AMB)"
    ],
    [
-    "renfe",
-    "Renfe Cercanías (commuter trains, all of Spain)"
-   ],
-   [
-    "madrid_emt",
-    "Madrid buses (EMT)"
-   ],
-   [
-    "madrid_ml",
-    "Madrid light rail"
-   ],
-   [
-    "valencia_emt",
-    "Valencia buses (EMT)"
-   ],
-   [
-    "valencia_metro",
-    "Valencia metro and tram"
-   ],
-   [
-    "malaga",
-    "Málaga buses (EMT)"
-   ],
-   [
-    "bilbao_metro",
-    "Bilbao metro"
-   ],
-   [
-    "madrid_region",
-    "Madrid region buses (interurban)"
-   ],
-   [
-    "alicante_tram",
-    "Alicante tram"
+    "tram_bcn",
+    "Barcelona tram (Trambaix)"
    ],
    [
     "bizkaibus",
     "Bilbao and Biscay (Bizkaibus)"
    ],
    [
-    "vitoria",
-    "Vitoria-Gasteiz"
+    "bilbao_metro",
+    "Bilbao metro"
    ],
    [
     "fgc",
@@ -840,16 +812,44 @@
     "Las Palmas de Gran Canaria"
    ],
    [
+    "madrid_emt",
+    "Madrid buses (EMT)"
+   ],
+   [
+    "madrid_ml",
+    "Madrid light rail"
+   ],
+   [
+    "madrid_region",
+    "Madrid region buses (interurban)"
+   ],
+   [
+    "malaga",
+    "Málaga buses (EMT)"
+   ],
+   [
     "mallorca",
     "Mallorca (TIB)"
+   ],
+   [
+    "renfe",
+    "Renfe Cercanías (commuter trains, all of Spain)"
    ],
    [
     "tenerife",
     "Tenerife (TITSA)"
    ],
    [
-    "tram_bcn",
-    "Barcelona tram (Trambaix)"
+    "valencia_emt",
+    "Valencia buses (EMT)"
+   ],
+   [
+    "valencia_metro",
+    "Valencia metro and tram"
+   ],
+   [
+    "vitoria",
+    "Vitoria-Gasteiz"
    ]
   ],
   "ie": [
@@ -860,28 +860,28 @@
   ],
   "de": [
    [
-    "local",
-    "Germany (gtfs.de)"
+    "be",
+    "Berlin (Unofficial API)"
    ],
    [
-    "db_trains",
-    "DB-trains (Deutsche Bahn)"
+    "bsvg",
+    "BSVG (Braunschweig)"
    ],
    [
     "db",
     "DB (all of Germany, trains and buses)"
    ],
    [
-    "be",
-    "Berlin (Unofficial API)"
+    "db_trains",
+    "DB-trains (Deutsche Bahn)"
    ],
    [
-    "vbb",
-    "VBB/BVG (Berlin-Brandenburg)"
+    "local",
+    "Germany (gtfs.de)"
    ],
    [
-    "vrr",
-    "VRR (Rhein-Ruhr)"
+    "hochbahn",
+    "HVV (Hamburg etc.)"
    ],
    [
     "kvv",
@@ -892,56 +892,56 @@
     "RMV (Frankfurt)"
    ],
    [
-    "hochbahn",
-    "HVV (Hamburg etc.)"
-   ],
-   [
-    "vrn",
-    "VRN (Rhein-Neckar)"
-   ],
-   [
-    "vbn",
-    "VBN (Bremen-Niedersachsen)"
-   ],
-   [
-    "vvo",
-    "VVO (Dresden)"
-   ],
-   [
-    "bsvg",
-    "BSVG (Braunschweig)"
-   ],
-   [
     "gvh",
     "ÜSTRA-GVH (Hannover)"
    ],
    [
     "vag",
     "VAG/VGN (Bayern)"
+   ],
+   [
+    "vbb",
+    "VBB/BVG (Berlin-Brandenburg)"
+   ],
+   [
+    "vbn",
+    "VBN (Bremen-Niedersachsen)"
+   ],
+   [
+    "vrn",
+    "VRN (Rhein-Neckar)"
+   ],
+   [
+    "vrr",
+    "VRR (Rhein-Ruhr)"
+   ],
+   [
+    "vvo",
+    "VVO (Dresden)"
    ]
   ],
   "ee": [
    [
-    "tallinn",
-    "Tallinn"
-   ],
-   [
     "estonia",
     "All of Estonia (buses, trains, ferries)"
+   ],
+   [
+    "tallinn",
+    "Tallinn"
    ]
   ],
   "lv": [
    [
-    "riga",
-    "Riga"
+    "daugavpils",
+    "Daugavpils"
    ],
    [
     "liepaja",
     "Liepāja"
    ],
    [
-    "daugavpils",
-    "Daugavpils"
+    "riga",
+    "Riga"
    ],
    [
     "trains",
@@ -984,12 +984,12 @@
   ],
   "cy": [
    [
-    "nicosia",
-    "Nicosia"
-   ],
-   [
     "intercity",
     "Intercity buses"
+   ],
+   [
+    "nicosia",
+    "Nicosia"
    ]
   ],
   "md": [
@@ -1004,16 +1004,16 @@
     "GO Transit (Toronto region)"
    ],
    [
+    "halifax",
+    "Halifax"
+   ],
+   [
     "vancouver",
     "Vancouver (TransLink)"
    ],
    [
     "winnipeg",
     "Winnipeg"
-   ],
-   [
-    "halifax",
-    "Halifax"
    ]
   ],
   "nz": [
@@ -1022,12 +1022,12 @@
     "Auckland"
    ],
    [
-    "wellington",
-    "Wellington (Metlink)"
-   ],
-   [
     "otago",
     "Dunedin and Queenstown (Orbus)"
+   ],
+   [
+    "wellington",
+    "Wellington (Metlink)"
    ]
   ],
   "mc": [
@@ -1050,12 +1050,12 @@
   ],
   "my": [
    [
-    "kl_rail",
-    "Kuala Lumpur rail (LRT, MRT, monorail)"
-   ],
-   [
     "kl_bus",
     "Kuala Lumpur buses (Rapid KL)"
+   ],
+   [
+    "kl_rail",
+    "Kuala Lumpur rail (LRT, MRT, monorail)"
    ],
    [
     "penang",
