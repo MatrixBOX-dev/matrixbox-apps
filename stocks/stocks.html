@@ -35,6 +35,13 @@
 <button id="gr_5d" onclick="sgr('5d')">5 Days</button>
 <button id="gr_1mo" onclick="sgr('1mo')">1 Month</button>
 </div>
+<div class="section-title" style="margin-top:14px">Time per Stock</div>
+<div class="seg">
+<button id="gd_5" onclick="sgd(5)">5 s</button>
+<button id="gd_8" onclick="sgd(8)">8 s</button>
+<button id="gd_15" onclick="sgd(15)">15 s</button>
+<button id="gd_30" onclick="sgd(30)">30 s</button>
+</div>
 </div>
 
 <div class="card">
@@ -141,6 +148,7 @@ function si(n){p("interval="+n);setOn("i",n)}
 function sf(f){p("font="+f);setOn("f_",f)}
 function sm(m){p("mode="+m);setOn("m_",m);document.getElementById("graph_opts").style.display=m==="graph"?"":"none"}
 function sgr(r){p("graph_range="+r);setOn("gr_",r)}
+function sgd(s){p("graph_dwell="+s);setOn("gd_",s)}
 
 function renderChips(){
   var full=symbols.length>=8;
@@ -242,6 +250,7 @@ document.getElementById("lspd").value=ls2;rv("lspd_v",ls2);
 var m=d.mode||"scroll";setOn("m_",m);
 document.getElementById("graph_opts").style.display=m==="graph"?"":"none";
 setOn("gr_",d.graph_range||"1d");
+setOn("gd_",d.graph_dwell||8);
 setOn("i",d.interval||60);
 }).catch(function(){});}
 ls();lq();setInterval(lq,15000);

@@ -33,6 +33,8 @@ cfg.setdefault("scroll_speed", 3)
 cfg.setdefault("list_speed", 3)
 cfg.setdefault("scale", 1)
 cfg.setdefault("brightness", 5)
+cfg.setdefault("graph_dwell", 8)
+GRAPH_DWELLS = (5, 8, 15, 30)
 
 with open("stocks.html") as f: html_body = f.read()
 
@@ -227,6 +229,18 @@ def _arrow_y(f, ty):
  top, ih = _ink(f)
  return ty + top + (ih - 5) // 2
 
+def _tight_h(f):
+
+
+ top, ih = _ink(f)
+ return min(f["fontheight"], top + ih + 1)
+
+def _line_h(f):
+
+
+ fh = f["fontheight"]
+ return fh if fh + ROW_PAD + 1 <= DISP_H else _tight_h(f)
+
 def _pset(bmp, x, y, c):
  if 0 <= x < bmp.width and 0 <= y < bmp.height:
   bmp[x, y] = c
@@ -402,7 +416,7 @@ def _list_lines(parts, f, w):
 
  if all(5 + _text_w(sym + " " + price, f) + 3 + _pill_w(pct, f) + 2 <= w for sym, price, pct, up in parts):
   return 1
- lh = f["fontheight"] + ROW_PAD
+ lh = _line_h(f) + ROW_PAD
  n = 2 if all(5 + _text_w(sym + " " + price, f) <= w for sym, price, pct, up in parts) else 3
  if n * lh + 1 <= DISP_H: return n
  if 2 * lh + 1 <= DISP_H: return 2
@@ -430,7 +444,7 @@ def _list_font(parts):
 
 def _render_stacked_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n):
 
- fh = f["fontheight"]
+ fh = _line_h(f)
  lh = fh + ROW_PAD
  row_h = n * lh
  for i, (sym, price, pct_str, up) in enumerate(parts):
@@ -473,7 +487,7 @@ def _render_list_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n=1):
 
  if n > 1:
   return _render_stacked_rows(bmp, parts, y_offset, f, bmp_w, bmp_h, n)
- fh = f["fontheight"]
+ fh = _line_h(f)
  row_h = fh + ROW_PAD
  for i, (sym, price, pct_str, up) in enumerate(parts):
   y = y_offset + 1 + i * row_h
@@ -520,7 +534,7 @@ def build_list_bitmap():
   return
 
  f = _list_font(parts)
- fh = f["fontheight"]
+ fh = _line_h(f)
  n = _list_lines(parts, f, DISP_W)
  row_h = (fh + ROW_PAD) * n
  one_set_h = len(parts) * row_h + 1
@@ -556,7 +570,7 @@ def _min_height():
 
  f = current_font
  if cfg.get("mode") == "list":
-  return f["fontheight"] + ROW_PAD + 1
+  return _tight_h(f) + ROW_PAD + 1
  return _card_h(f)
 
 def _set_scale():
@@ -911,6 +925,11 @@ def _apply(params):
  if "mode" in params and params["mode"] in ("scroll", "list", "graph"):
   cfg["mode"] = params["mode"]
   rebuild = True
+ if "graph_dwell" in params:
+  try:
+   d = int(params["graph_dwell"])
+   if d in GRAPH_DWELLS: cfg["graph_dwell"] = d
+  except: pass
  if "graph_range" in params and params["graph_range"] in ("1d","5d","1mo"):
   cfg["graph_range"] = params["graph_range"]
   if cfg["mode"] == "graph":
@@ -965,7 +984,7 @@ def _app_settings_set(key, value):
    if answer != "ok": return sym + ": " + _ADD_ERRORS.get(answer, answer)
   return None
  if key == "border_color": answer = _apply({key: value[1:]})
- elif key in ("mode", "graph_range", "font", "scale", "brightness", "scroll_speed", "list_speed", "interval", "border", "background"):
+ elif key in ("mode", "graph_range", "font", "scale", "brightness", "scroll_speed", "list_speed", "interval", "border", "background", "graph_dwell"):
   answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
  else: return "Not a setting of this app"
  if answer != "ok": return answer
