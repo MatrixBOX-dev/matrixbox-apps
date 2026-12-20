@@ -147,6 +147,8 @@ while True:
 
     if effect == "aquarium":
         import aquarium
+    elif effect == "fire":
+        import fire
     elif effect == "fireworks":
         import fireworks
     elif effect == "rain":
