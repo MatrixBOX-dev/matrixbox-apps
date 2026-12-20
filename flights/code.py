@@ -133,7 +133,7 @@ DEFAULT_SETTINGS = {
     "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
     "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "refresh": 60,          # seconds between API calls: one of REFRESH_CHOICES
+    "refresh": 600,         # seconds between API calls: one of REFRESH_CHOICES (standard 10 min since 0.999)
     "max_planes": 0,        # at most this many aircraft on the map: one of MAX_PLANES_CHOICES
     "api_key": "",          # the user's own key for the airport-board API; none is built in
     "font": "small",        # "mini", "small", or "large"
@@ -234,7 +234,7 @@ def load_pv_settings():
     print("flights:", settings_note, "mode =", settings_pv["mode"])
     # Map only (see the settings route): ignore a saved airport-board mode.
     settings_pv["mode"] = "map"
-    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 60)
+    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
     settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
@@ -1553,7 +1553,7 @@ def _apply(p):
     if "mode" in p and p["mode"] == "map":
         settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
-        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 60); changed = True
+        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
         except: pass
     if "max_planes" in p:
         try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True

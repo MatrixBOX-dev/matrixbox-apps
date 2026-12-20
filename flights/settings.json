@@ -33,7 +33,7 @@
      "key": "refresh",
      "type": "choice",
      "label": "Aircraft update interval",
-     "default": 60,
+     "default": 600,
      "options": [
       [
        60,
