@@ -1,5 +1,5 @@
 from __main__ import *
-import displayio, os, supervisor, sys, time
+import displayio, json, os, supervisor, sys, time
 from check_button import check_if_button_pressed
 from load_screen import *
 
@@ -12,8 +12,29 @@ STEP_MILLISECONDS = 50
 TICKS_MASK = (1 << 29) - 1
 SHADES = 64
 
-# Where red, green and blue come from in (strong, light, white)
-COLOR_ORDERS = ((0, 1, 2), (2, 1, 0), (1, 0, 2))  # fire, gas, toxic
+SETTINGS_FILE = "fire/firesettings.txt"
+# Each color's name, and where red, green and blue come from in (strong, light, white)
+COLORS = (("red", (0, 1, 2)), ("blue", (2, 1, 0)), ("green", (1, 0, 2)))
+COLOR_NAMES = [name for name, _ in COLORS]
+
+# Composed into the screensaver's one settings page
+SETTINGS_FRAGMENT = """<div class="card">
+<div class="section-title">Fire</div>
+<label>Color</label>
+<div class="field-help">You can change color by clicking the button</div>
+<div class="seg" id="fireColor">
+<button data-v="red" onclick="fireSet(this.dataset.v)">Red</button>
+<button data-v="blue" onclick="fireSet(this.dataset.v)">Blue</button>
+<button data-v="green" onclick="fireSet(this.dataset.v)">Green</button>
+</div>
+</div>
+<script>
+function fireShow(v){document.querySelectorAll("#fireColor button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)})}
+function fireSet(v){var old=document.querySelector("#fireColor button.on");fireShow(v);
+fetch("/fire?color="+v,{method:"POST"}).then(function(r){if(!r.ok)throw 0}).catch(function(){
+fireShow(old?old.dataset.v:"");if(window._toast)_toast("The color could not be changed","error")})}
+fetch("/fire").then(function(r){return r.json()}).then(function(d){fireShow(d.fire_color)});
+</script>"""
 
 
 class Fire:
@@ -26,16 +47,28 @@ class Fire:
         # right edge always has a neighbour
         self.heat = [bytearray(self.columns + 1) for _ in range(self.rows + 1)]
         self.color_order = 0
+
+        try:
+            with open(SETTINGS_FILE) as file:
+                self.color_order = COLOR_NAMES.index(
+                    json.loads(file.read())["fire_color"]
+                )
+        except (OSError, ValueError, KeyError):
+            pass  # Nothing saved yet, or from an unknown color: start red
+
         self.palette = displayio.Palette(SHADES)
         self.set_colors()
         self.bitmap = displayio.Bitmap(self.columns, self.rows, SHADES)
         self.layer = displayio.Group(scale=BLOCK_SIZE)
         self.layer.append(displayio.TileGrid(self.bitmap, pixel_shader=self.palette))
 
-    def set_colors(self):
-        red, green, blue = COLOR_ORDERS[self.color_order]
+    def settings(self):
+        return {"fire_color": COLOR_NAMES[self.color_order]}
 
-        # From black through a strong colour and a lighter one to white
+    def set_colors(self):
+        red, green, blue = COLORS[self.color_order][1]
+
+        # From black through a strong color and a lighter one to white
         for shade in range(SHADES):
             level = shade * 255 // (SHADES - 1)
             parts = (
@@ -45,9 +78,30 @@ class Fire:
             )
             self.palette[shade] = (parts[red], parts[green], parts[blue])
 
-    def next_colors(self):
-        self.color_order = (self.color_order + 1) % len(COLOR_ORDERS)
-        self.set_colors()
+    def choose_color(self, name):
+        """Returns False for an unknown color name."""
+        if name not in COLOR_NAMES:
+            return False
+
+        color_order = COLOR_NAMES.index(name)
+
+        # Saving makes the display stand still for a moment, so only a real change is written
+        if color_order != self.color_order:
+            self.color_order = color_order
+            self.set_colors()
+            self.save()
+
+        return True
+
+    def next_color(self):
+        self.choose_color(COLOR_NAMES[(self.color_order + 1) % len(COLORS)])
+
+    def save(self):
+        try:
+            with open(SETTINGS_FILE, "w") as file:
+                file.write(json.dumps(self.settings()))
+        except OSError:
+            pass  # A read-only filesystem: the color still changes until the app closes
 
     def feed(self, noise, offset):
         fuel = self.heat[self.rows]
@@ -98,6 +152,23 @@ class Fire:
 
 
 fire = Fire()
+
+
+@ampule.route("/fire", method="GET")
+def fire_values(request):
+    return (200, {}, json.dumps(fire.settings()))
+
+
+@ampule.route("/fire", method="POST")
+def fire_set(request):
+    color = request.params.get("color", "") if request.params else ""
+
+    if not fire.choose_color(color):
+        return (400, {}, json.dumps({"error": "Unknown color"}))
+
+    return (200, {}, json.dumps(fire.settings()))
+
+
 screen = rf_group
 screen.append(fire.layer)
 last_step = supervisor.ticks_ms()
@@ -116,7 +187,7 @@ try:
         button = check_if_button_pressed()
 
         if button == 1:
-            fire.next_colors()
+            fire.next_color()
         elif button == 2:
             sys.exit()
 
