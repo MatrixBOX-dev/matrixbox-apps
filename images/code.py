@@ -135,7 +135,9 @@ def webinterface_state(request):
 "fit": fits.get(selected_gif, "fit"), "src": bool(selected_gif) and has_src(selected_gif),
 "width": display.width, "height": display.height,
 
-"level": brightness_factor() / MAX_GIF_BRIGHTNESS}))
+"level": brightness_factor() / MAX_GIF_BRIGHTNESS,
+
+"depth": panel_steps()[0], "steps": panel_steps()[1]}))
 
 @ampule.route("/gifs/file", method="GET")
 def webinterface_image_file(request):
@@ -389,6 +391,44 @@ try:
 "upload": _phone_upload, "action": _phone_action, "file": _phone_file}
 except ImportError: pass
 
+
+
+
+
+
+_steps_cache = None
+
+def panel_steps():
+ global _steps_cache
+ import load_screen
+ depth = getattr(load_screen, "_bit_depth", 5)
+ key = (brightness_factor(), depth)
+ if _steps_cache and _steps_cache[0] == key:
+  return _steps_cache[1]
+ sw = lambda v: ((v & 255) << 8) | (v >> 8)
+ src = displayio.Bitmap(64, 1, 65536)
+ dst = displayio.Bitmap(64, 1, 65536)
+ blk = displayio.Bitmap(64, 1, 65536)
+ for i in range(64):
+  src[i, 0] = sw((i >> 1) << 11 | i << 5 | (i >> 1))
+ bitmaptools.alphablend(dst, src, blk, displayio.Colorspace.RGB565_SWAPPED, factor_1=key[0])
+ out = {}
+ for ch, bits, shift in (("r", 5, 11), ("g", 6, 5), ("b", 5, 0)):
+  drop = max(0, bits - depth)
+  steps, last = [], None
+  for i in range(64 if bits == 6 else 32):
+   c = i if bits == 6 else i * 2
+   level = ((sw(dst[c, 0]) >> shift) & ((1 << bits) - 1)) >> drop
+   lo = i << (8 - bits)
+   if level != last:
+    steps.append([lo, lo + (1 << (8 - bits)) - 1])
+    last = level
+   else:
+    steps[-1][1] = lo + (1 << (8 - bits)) - 1
+  out[ch] = steps
+ del src, dst, blk
+ _steps_cache = (key, (depth, out))
+ return _steps_cache[1]
 
 def brightness_factor():
 
