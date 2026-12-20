@@ -737,85 +737,6 @@ def build_graph_bitmap():
 
 
 
-_TREND = ((0, 8), (3, 6), (5, 7), (8, 3), (10, 5), (13, 0))
-
-def _trend_path():
- path = []
- for i in range(len(_TREND) - 1):
-  x0, y0 = _TREND[i]
-  x1, y1 = _TREND[i + 1]
-  steps = max(abs(x1 - x0), abs(y1 - y0))
-  for s in range(steps):
-   path.append((x0 + int(round((x1 - x0) * s / steps)), y0 + int(round((y1 - y0) * s / steps))))
- path.append(_TREND[-1])
- return path
-
-def splash():
- word = "Stocks"
- tiny = "matrixbox"
- fl = font_large
- fm = font_mini
- lh = fl["fontheight"]
- mh = fm["fontheight"]
- icon_w, icon_h, gap = 14, 9, 4
-
- word_w = _text_w(word, fl)
- block_w = icon_w + gap + word_w
- if block_w <= DISP_W:
-  x_icon = max(0, (DISP_W - block_w) // 2)
-  x_word = x_icon + icon_w + gap
-  y_block = max(0, (DISP_H - (mh + 2 + lh)) // 2)
-  y_word = y_block + mh + 2
-  y_icon = y_word + (lh - icon_h) // 2
- else:
-
-  if word_w > DISP_W:
-   fl = font_small
-   lh = fl["fontheight"]
-   word_w = _text_w(word, fl)
-  y_block = max(0, (DISP_H - (mh + 2 + icon_h + gap + lh)) // 2)
-  x_icon = max(0, (DISP_W - icon_w) // 2)
-  y_icon = y_block + mh + 2
-  x_word = max(0, (DISP_W - word_w) // 2)
-  y_word = y_icon + icon_h + gap
- tiny_x = (DISP_W - _text_w(tiny, fm)) // 2
-
- path = _trend_path()
- sb = displayio.Bitmap(DISP_W, DISP_H, 16)
- root = displayio.Group()
- root.append(displayio.TileGrid(sb, pixel_shader=palette))
- display.root_group = root
-
- t0 = time.monotonic()
- while True:
-  t = time.monotonic() - t0
-  if t >= 2.4:
-   break
-  if check_if_button_pressed() == 2:
-   load_settings.app_running = False
-   break
-  sb.fill(C_BLACK)
-  if tiny_x >= 0: _render_text_to_bmp(sb, tiny, tiny_x, y_block, C_ORANGE, fm, DISP_W, DISP_H)
-
-
-  p = min(1.0, max(0.0, (t - 0.15) / 0.7))
-  for x, y in path[:int(p * len(path))]:
-   _pset(sb, x_icon + x, y_icon + y, C_GREEN)
-  if p >= 1.0:
-   ex, ey = _TREND[-1]
-   _rect(sb, x_icon + ex - 1, y_icon + ey - 1, 3, 3, C_GREEN_HI)
-
-
-  p2 = min(1.0, max(0.0, (t - 0.8) / 0.6))
-  reveal = x_word + int(p2 * word_w)
-  _render_text_to_bmp(sb, word, x_word + 1, y_word + 1, C_SHADOW, fl, DISP_W, DISP_H, clip_x=reveal + 1)
-  _render_text_to_bmp(sb, word, x_word, y_word, C_TEXT, fl, DISP_W, DISP_H, clip_x=reveal)
-
-  display.refresh()
-  time.sleep(0.03)
-
-
-
 _URL_SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~"
 
 def _url_quote(s):
@@ -996,7 +917,9 @@ try:
 except ImportError: pass
 
 
-splash()
+
+display.root_group = displayio.Group()
+display.refresh()
 _set_scale()
 if load_settings.app_running: fetch_quotes()
 if load_settings.app_running: _rebuild_current_mode()
