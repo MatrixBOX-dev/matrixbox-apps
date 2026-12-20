@@ -41,7 +41,9 @@
   "al": "Albania",
   "gl": "Greenland",
   "my": "Malaysia",
-  "id": "Indonesia"
+  "id": "Indonesia",
+  "br": "Brazil",
+  "sg": "Singapore"
  },
  "operators": {
   "se": [
@@ -328,6 +330,10 @@
    [
     "stib",
     "STIB"
+   ],
+   [
+    "tec",
+    "TEC (Wallonia)"
    ]
   ],
   "uk": [
@@ -344,18 +350,38 @@
     "National Rail"
    ],
    [
+    "north_east",
+    "North East England buses and Metro"
+   ],
+   [
     "oxford",
     "Oxford buses"
    ],
    [
     "lo",
     "TfL (London)"
+   ],
+   [
+    "wales",
+    "Wales buses"
+   ],
+   [
+    "west_midlands",
+    "West Midlands buses and Metro tram"
+   ],
+   [
+    "yorkshire",
+    "Yorkshire buses"
    ]
   ],
   "hu": [
    [
     "bu",
     "Budapest"
+   ],
+   [
+    "volanbusz",
+    "Volánbusz (regional buses)"
    ]
   ],
   "us": [
@@ -432,6 +458,10 @@
     "Long Island Rail Road"
    ],
    [
+    "la_bus",
+    "Los Angeles Metro buses"
+   ],
+   [
     "la_rail",
     "Los Angeles Metro Rail"
    ],
@@ -490,6 +520,10 @@
    [
     "phoenix",
     "Phoenix (Valley Metro)"
+   ],
+   [
+    "portland",
+    "Portland (TriMet)"
    ],
    [
     "sanantonio",
@@ -1000,12 +1034,28 @@
   ],
   "ca": [
    [
+    "edmonton",
+    "Edmonton (ETS)"
+   ],
+   [
     "go",
     "GO Transit (Toronto region)"
    ],
    [
     "halifax",
     "Halifax"
+   ],
+   [
+    "ottawa",
+    "Ottawa (OC Transpo)"
+   ],
+   [
+    "quebec",
+    "Québec City (RTC)"
+   ],
+   [
+    "toronto",
+    "Toronto (TTC)"
    ],
    [
     "vancouver",
@@ -1066,6 +1116,22 @@
    [
     "jakarta_mrt",
     "Jakarta MRT"
+   ],
+   [
+    "transjakarta",
+    "Transjakarta (Jakarta buses)"
+   ]
+  ],
+  "br": [
+   [
+    "rio",
+    "Rio de Janeiro buses"
+   ]
+  ],
+  "sg": [
+   [
+    "all",
+    "Singapore (buses, MRT, LRT)"
    ]
   ]
  }
