@@ -410,6 +410,7 @@ SETTINGS = (
     ("romaji", "flip", None, "redraw"),
     ("show_clock_row", "flip", None, "redraw"),
     ("dest_scroll", "flip", "state", "redraw"),
+    ("live_scroll", "flip", None, ""),
     ("invert", "flip", None, "colours"),
     ("rt_indicator", "flip", None, "listredraw"),
     ("maxdest", "int", (None, None, False), "redraw"),
@@ -455,6 +456,7 @@ settingstxt = {"password": "none",
             "clock_row_align":"center",
             "clock_row_color":"white",
             "dest_scroll":1,
+            "live_scroll":0,      # SL Scroll: times count down and the top row changes between fetches
             "dest_color": "orange",   # destination names in the list: white, gray or orange
 
             "dlr_scroll_delay": 15,
