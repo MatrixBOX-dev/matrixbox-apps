@@ -2229,6 +2229,12 @@ def _dep_line(data, r="1", deferred=False):
 
 LIVE_EVERY = 1        # seconds between two looks at the top row's time during a pass
 
+def _live_on():
+    # "Update during scroll" (live_scroll, off as standard): the times count down between two fetches and
+    # the top row changes during a pass. Off: as the SL metro scroller, the line and the top row
+    # keep their text until new departures come from the server.
+    return bool(int(varinit.settings.get("live_scroll", 0)))
+
 def _top_now(r):
     # The departure the top row should show now, counted down against the board's clock: a row,
     # False when every loaded departure has left, None when there is nothing to count down.
@@ -2257,6 +2263,7 @@ def _live_top(r):
         now = time.monotonic()
         if now < _sf["live_at"].get(r, 0): return
         _sf["live_at"][r] = now + LIVE_EVERY
+        if not _live_on(): return
         shown = _sf["top_shown"].get(r)
         if shown is None or _sf["busy"] or _top_defer is not None or intro_active(): return
         row = _top_now(r)
@@ -2279,12 +2286,13 @@ def _live_top(r):
 def _rows_now(r):
     # The row's departures as last drawn, counted down against the board's own clock (no call to
     # the server): minutes from each departure's own time, departures that have left (or come
-    # within "Hide within") taken out. None when there is nothing to count down.
+    # within "Hide within") taken out. None when there is nothing to count down. With "Update
+    # during scroll" off: the rows as they are.
     rows = _sf["pdata"].get(r)
     if not rows: return None
     rows = _rows_copy(rows)
     st = varinit.server_time
-    if not st or not isinstance(rows[0], list) or str(rows[0][0]) == "1": return rows   # (a status text)
+    if not _live_on() or not st or not isinstance(rows[0], list) or str(rows[0][0]) == "1": return rows   # (a status text)
     now = st[1] + int(time.monotonic() - st[0])
     try: offset = int(varinit.settings["stations"][r]["offset"])
     except Exception: offset = 0

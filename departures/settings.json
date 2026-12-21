@@ -98,6 +98,17 @@
      "hint": "The other display styles are chosen on the board’s own page."
     },
     {
+     "key": "live_scroll",
+     "type": "switch",
+     "label": "Update during scroll",
+     "default": 0,
+     "hint": "On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.",
+     "show_if": {
+      "key": "skin",
+      "equals": "scroll"
+     }
+    },
+    {
      "key": "dlr_scroll_delay",
      "type": "number",
      "label": "DLR message dwell",
