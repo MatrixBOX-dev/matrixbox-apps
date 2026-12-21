@@ -86,7 +86,7 @@ def _page_post(request):
 
     datastr = """<option value=""" + "\"" + "0" +  "\"" + """>""" + varinit.dicts.language[varinit.settings["language"]]["display"]["select_station"] + """</option>"""
 
-    data  = functions.fetch_data(*functions.data_server(), args="/search_stop?country=" + varinit.settings["stations"][num]["country"] + "&operator=" + varinit.settings["stations"][num]["operator"] + "&station=" + request.params["sstring"])
+    data  = functions.fetch_data(*functions.data_server(), args="/search_stop?country=" + varinit.settings["stations"][num]["country"] + "&operator=" + varinit.settings["stations"][num]["operator"] + "&station=" + request.params["sstring"] + functions.latin_arg(varinit.settings["stations"][num]["country"]))
     data = json.loads(data)
     try:
      for stations in data:
@@ -818,7 +818,7 @@ def search_station(request):
   if _dk_key and _stn["country"].lower() == "dk" and _stn["operator"].lower() == "dk_rt":
    data = functions.dk_search_stop(sstring, _dk_key)
   else:
-   data = functions.fetch_data(*functions.data_server(), args="/search_stop?country=" + _stn["country"] + "&operator=" + _stn["operator"] + "&station=" + sstring)
+   data = functions.fetch_data(*functions.data_server(), args="/search_stop?country=" + _stn["country"] + "&operator=" + _stn["operator"] + "&station=" + sstring + functions.latin_arg(_stn["country"]))
    data = json.loads(data)
   datalist = []
   for stations in data:
