@@ -613,11 +613,11 @@ def html():
         + '</div>'
     )
 
-    # SL Scroll's own setting: live times (off as standard, as the SL metro scroller).
+    # SL Scroll's own setting: live times (on as standard; off works as the SL metro scroller).
     _scroll_active = cur_skin == "scroll"
     slscroll_settings_html = (
         '<div id="slscroll_settings_rows" style="' + ("" if _scroll_active else "display:none;") + '">'
-        + _sw("live_scroll", "Update during scroll<br><small>SL Scroll only. On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.</small>")
+        + _sw("scroll_live", "Update during scroll<br><small>SL Scroll only. On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.</small>")
         + '</div>'
     )
 

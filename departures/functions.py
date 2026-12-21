@@ -2230,10 +2230,10 @@ def _dep_line(data, r="1", deferred=False):
 LIVE_EVERY = 1        # seconds between two looks at the top row's time during a pass
 
 def _live_on():
-    # "Update during scroll" (live_scroll, off as standard): the times count down between two fetches and
+    # "Update during scroll" (scroll_live, on as standard): the times count down between two fetches and
     # the top row changes during a pass. Off: as the SL metro scroller, the line and the top row
     # keep their text until new departures come from the server.
-    return bool(int(varinit.settings.get("live_scroll", 0)))
+    return bool(int(varinit.settings.get("scroll_live", 1)))
 
 def _top_now(r):
     # The departure the top row should show now, counted down against the board's clock: a row,

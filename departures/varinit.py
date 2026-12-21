@@ -110,6 +110,7 @@ for all in settingstxt:
 # a board that saved another language is switched over.
 if settings.get("language") not in dicts.language: settings["language"] = "en"
 settings.pop("no_more_departures", None)      # the own "no departures" text was removed
+settings.pop("live_scroll", None)   # 1.044 saved "Update during scroll" off; since 1.045 it is scroll_live, on as standard
 try: settings["mins"] = str(settings["mins"])[:5]   # at most 5 characters (see the settings page)
 except Exception as e: print("mins:", e)
 

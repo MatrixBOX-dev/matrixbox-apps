@@ -98,10 +98,10 @@
      "hint": "The other display styles are chosen on the board’s own page."
     },
     {
-     "key": "live_scroll",
+     "key": "scroll_live",
      "type": "switch",
      "label": "Update during scroll",
-     "default": 0,
+     "default": 1,
      "hint": "On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.",
      "show_if": {
       "key": "skin",
