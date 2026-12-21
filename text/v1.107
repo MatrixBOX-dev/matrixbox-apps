@@ -10,5 +10,6 @@
   "v1.103": ["Ready for the MatrixBOX phone app: the text, how it is shown and its colours can be shown and changed from the app (needs system 1.032)"],
   "v1.104": ["Works on a turned board (90 or 270 degrees): text wraps to the narrow screen and vertical scrolling runs the lines one after another, on the board and in the page's preview", "A word too long for a line is split with a hyphen"],
   "v1.105": ["MatrixBOX phone app: shows only the settings that apply to the chosen scroll direction, as the board's page does"],
-  "v1.106": ["Very dark text colours still show on a 2X with system 1.049"]
+  "v1.106": ["Very dark text colours still show on a 2X with system 1.049"],
+  "v1.107": ["Long pasted text works in every mode: scrolling sideways, it all runs on one line (line breaks become a short gap) instead of separate lines", "Only the part of the text on the screen is drawn, so a long text can't run the board out of memory", "Static text taller than the screen shows a screen at a time, changing every 4 seconds", "Scrolling up or down skips empty lines", "Curly quotes, long dashes, tabs and other characters from pasted text show as their plain versions instead of _", "Up to 4000 characters are kept; the page says when a text is longer"]
 }

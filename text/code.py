@@ -1,5 +1,6 @@
 import sys, json, time
 import displayio
+import bitmaptools
 import gc
 import wifi
 import storage
@@ -44,7 +45,7 @@ TALL = DISPLAY_HEIGHT > DISPLAY_WIDTH      # a board turned 90 or 270 degrees
 SETTINGS_FILE = "text.txt"
 
 FONTS = {"mini": font_mini, "small": font_small, "large": font_large}
-_NO_HYPHEN = " -/.,:;!?\"'()[]0123456789"   # no hyphen beside these when a word is cut
+_NO_HYPHEN = set(ord(char) for char in " -/.,:;!?\"'()[]0123456789")   # no hyphen beside these when a word is cut
 MODES = ("s", "h", "v")  # static, horizontal scroll, vertical scroll
 ALIGNS = ("left", "center", "right")
 VALIGNS = ("top", "middle", "bottom")
@@ -52,6 +53,28 @@ MAX_SCALE = 6
 MIN_SPEED, MAX_SPEED = 1, 200  # panel pixels per second
 MAX_COLORS = 7    # own colors for parts of the text, each needing a palette slot
 MAX_RUNS = 500    # colored stretches kept, so a pasted rainbow can't exhaust memory
+MAX_TEXT = 4000   # characters kept; the phone app's limit too
+PAGE_SECONDS = 4  # static text taller than the screen shows a page this long
+_GAP = [32] * 3   # spaces where line breaks were, when everything scrolls sideways on one line
+_PIECE_WIDTH = 48 # text is drawn in runs this wide (font pixels), only those on the screen
+
+# Characters pasted text often has but the fonts lack, with stand-ins in order of
+# preference; the last is used when the font has none of them.
+_TIDY = {
+    "\t": (" ",), "\u00a0": (" ",), "\u2002": (" ",), "\u2003": (" ",), "\u2007": (" ",),
+    "\u2009": (" ",), "\u200a": (" ",), "\u202f": (" ",), "\u3000": (" ",),
+    "\u200b": ("",), "\u200c": ("",), "\u200d": ("",), "\u2060": ("",), "\ufeff": ("",), "\u00ad": ("",),
+    "\u2028": ("\n",), "\u2029": ("\n",),
+    "\u2018": ("'",), "\u2019": ("'",), "\u201a": ("'",), "\u201b": ("'",), "\u2032": ("'",),
+    "\u00b4": ("'",), "`": ("'",),
+    "\u201c": ('"', "'"), "\u201d": ('"', "'"), "\u201e": ('"', "'"), "\u2033": ('"', "'"),
+    "\u00ab": ('"', "'"), "\u00bb": ('"', "'"), '"': ("'",),
+    "\u2010": ("-",), "\u2011": ("-",), "\u2012": ("\u2013", "-"), "\u2013": ("-",),
+    "\u2014": ("\u2013", "-"), "\u2015": ("\u2013", "-"), "\u2212": ("-",),
+    "\u2026": ("...",), "\u2022": ("*", "-"), "\u00b7": ("*", "-"),
+}
+_TIDY_CODES = dict((ord(char), tuple(tuple(ord(part) for part in choice) for choice in choices))
+                   for char, choices in _TIDY.items())
 
 # At bit_depth=5 any channel below ~11 rounds down to 0, so a dark but non-black
 # pick would vanish. Non-zero channels are raised to this floor instead.
@@ -70,6 +93,7 @@ _LEGACY_SHADOW_INDEX = 13  # palette slot older versions kept a custom shadow co
 _FOREGROUND = 1
 _SHADOW = 2
 _FIRST_CUSTOM = 3
+_PALETTE_SIZE = _FIRST_CUSTOM + MAX_COLORS
 
 with open("text.html") as f: html_body = f.read()
 
@@ -106,24 +130,146 @@ def color_distance(first, second):
 
 class TextLayout:
     """Measuring, wrapping and drawing text with the bitmap fonts, for every display mode.
-    The web page's preview mirrors these rules line for line, so keep the two in step."""
+    The web page's preview mirrors these rules line for line, so keep the two in step.
+
+    Text is handled as lists of character codes (ints), not strings: on the board every
+    one-character string costs about 0.2 ms to make, which made a long text take seconds."""
+
+    _glyphs = {}    # id(font) -> {character code: glyph}
+    _ink = {}       # id(font) -> {character code: ink box of its glyph, or None}
+    _images = {}    # (id(font), code, palette index) -> Bitmap of the glyph's cell
+    _lower = {}     # character code -> its lowercase code, for the mini font
 
 
     @staticmethod
-    def prepare(text, lowercase):
+    def codes(text):
+        """The character codes of a string, read from its UTF-8 bytes."""
+        data = text.encode()
+        codes = []
+        i, n = 0, len(data)
+        while i < n:
+            b = data[i]
+            if b < 0x80:
+                codes.append(b)
+                i += 1
+            elif b < 0xE0:
+                codes.append((b & 0x1F) << 6 | data[i + 1] & 0x3F)
+                i += 2
+            elif b < 0xF0:
+                codes.append((b & 0x0F) << 12 | (data[i + 1] & 0x3F) << 6 | data[i + 2] & 0x3F)
+                i += 3
+            else:
+                codes.append((b & 0x07) << 18 | (data[i + 1] & 0x3F) << 12 | (data[i + 2] & 0x3F) << 6 | data[i + 3] & 0x3F)
+                i += 4
+
+        return codes
+
+
+    @staticmethod
+    def glyphs(font):
+        """The font's glyphs by character code."""
+        table = TextLayout._glyphs.get(id(font))
+        if table is None:
+            table = {}
+            for key, glyph in font.items():
+                if len(key) == 1:
+                    table[ord(key)] = glyph
+            TextLayout._glyphs[id(font)] = table
+
+        return table
+
+
+    @staticmethod
+    def prepare(codes, lowercase):
         # The mini font only has lowercase glyphs. Character by character, so per-character
         # colors still line up when a letter would lowercase into two.
         if not lowercase:
-            return text
+            return codes
 
-        return "".join(char.lower() if len(char.lower()) == 1 else char for char in text)
+        lower = TextLayout._lower
+        out = []
+        for code in codes:
+            if 65 <= code <= 90:
+                code += 32
+            elif code > 127:
+                if code not in lower:
+                    low = chr(code).lower()
+                    lower[code] = ord(low) if len(low) == 1 else code
+                code = lower[code]
+            out.append(code)
+
+        return out
 
 
     @staticmethod
-    def glyph_for(font, char):
-        glyph = font.get(char)
+    def tidy(codes, colors, font):
+        """Pasted text often holds characters the fonts don't have (curly quotes, long
+        dashes, odd spaces, tabs): each becomes the first stand-in the font has. Colors
+        follow the characters."""
+        if not any(code in _TIDY_CODES for code in codes):
+            return codes, colors
+
+        table = TextLayout.glyphs(font)
+        out, out_colors = [], []
+        for code, color in zip(codes, colors):
+            if code in _TIDY_CODES and code not in table:
+                choices = _TIDY_CODES[code]
+                parts = choices[-1]
+                for choice in choices:
+                    if all(part in table for part in choice):
+                        parts = choice
+                        break
+
+                for part in parts:
+                    out.append(part)
+                    out_colors.append(color)
+            else:
+                out.append(code)
+                out_colors.append(color)
+
+        return out, out_colors
+
+
+    @staticmethod
+    def one_line(codes, colors, default):
+        """Text for scrolling sideways: one line, with a gap where lines or paragraphs broke."""
+        out, out_colors = [], []
+        gap = False
+        for code, color in zip(codes, colors):
+            if code == 10:
+                gap = bool(out)
+                continue
+
+            if gap:
+                out.extend(_GAP)
+                out_colors.extend([default] * len(_GAP))
+                gap = False
+
+            out.append(code)
+            out_colors.append(color)
+
+        return out, out_colors
+
+
+    @staticmethod
+    def split_lines(codes):
+        """(start, end) of each line between line breaks."""
+        lines = []
+        start = 0
+        for index, code in enumerate(codes):
+            if code == 10:
+                lines.append((start, index))
+                start = index + 1
+        lines.append((start, len(codes)))
+
+        return lines
+
+
+    @staticmethod
+    def glyph_for(table, code):
+        glyph = table.get(code)
         if glyph is None:
-            glyph = font.get("_")
+            glyph = table.get(95)   # "_"
 
         return glyph
 
@@ -139,39 +285,75 @@ class TextLayout:
 
 
     @staticmethod
-    def text_width(text, font):
-        width = 0
-        for char in text:
-            glyph = TextLayout.glyph_for(font, char)
-            if glyph:
-                width += glyph[0]
+    def widths(codes, font):
+        """Width of each character."""
+        table = TextLayout.glyphs(font)
+        fallback = table.get(95)
+        fallback = fallback[0] if fallback else 0
+        out = []
+        for code in codes:
+            glyph = table.get(code)
+            out.append(glyph[0] if glyph else fallback)
 
-        return width
+        return out
 
 
     @staticmethod
-    def ink_box(text, font, shadow):
-        """(left, top, right, bottom) of the drawn pixels relative to the text's origin,
-        right/bottom exclusive, or None when nothing is drawn."""
-        height = font["fontheight"]
-        left = top = 1 << 30
-        right = bottom = -1
-        x = 0
-        for char in text:
-            glyph = TextLayout.glyph_for(font, char)
-            if not glyph:
-                continue
+    def glyph_ink(font, code):
+        """(left, top, right, bottom) of one glyph's pixels in its cell, or None."""
+        cache = TextLayout._ink.get(id(font))
+        if cache is None:
+            cache = TextLayout._ink[id(font)] = {}
+        if code in cache:
+            return cache[code]
 
-            rows = min(height, len(glyph) - 1)
-            for row in range(rows):
+        glyph = TextLayout.glyph_for(TextLayout.glyphs(font), code)
+        box = None
+        if glyph:
+            left = top = 1 << 30
+            right = bottom = -1
+            for row in range(min(font["fontheight"], len(glyph) - 1)):
                 for column in range(glyph[0]):
                     if TextLayout.pixel_set(glyph, row, column):
-                        left = min(left, x + column)
-                        right = max(right, x + column + 1)
+                        left = min(left, column)
+                        right = max(right, column + 1)
                         top = min(top, row)
                         bottom = max(bottom, row + 1)
 
-            x += glyph[0]
+            if right >= 0:
+                box = (left, top, right, bottom)
+
+        cache[code] = box
+        return box
+
+
+    @staticmethod
+    def ink_box(codes, font, shadow):
+        """(left, top, right, bottom) of the drawn pixels relative to the text's origin,
+        right/bottom exclusive, or None when nothing is drawn."""
+        left = top = 1 << 30
+        right = bottom = -1
+        x = 0
+        widths = TextLayout.widths(codes, font)
+        cache = TextLayout._ink.get(id(font))
+        if cache is None:
+            TextLayout.glyph_ink(font, 32)
+            cache = TextLayout._ink[id(font)]
+        for index, code in enumerate(codes):
+            box = cache.get(code, False)
+            if box is False:
+                box = TextLayout.glyph_ink(font, code)
+            if box:
+                if box[0] + x < left:
+                    left = box[0] + x
+                if box[2] + x > right:
+                    right = box[2] + x
+                if box[1] < top:
+                    top = box[1]
+                if box[3] > bottom:
+                    bottom = box[3]
+
+            x += widths[index]
 
         if right < 0:
             return None
@@ -184,54 +366,92 @@ class TextLayout:
 
 
     @staticmethod
-    def draw(bitmap, x, y, text, colors, font, shadow_color):
-        """Draws text with its origin at (x, y), clipped to the bitmap, each character in
-        its own palette index from colors; a shadow_color of 0 draws no shadow."""
+    def glyph_image(font, code, value):
+        """The glyph's cell as a small bitmap in one palette index, made once and reused."""
+        key = (id(font), code, value)
+        image = TextLayout._images.get(key)
+        if image is None:
+            if len(TextLayout._images) > 400:
+                TextLayout._images.clear()
+
+            glyph = TextLayout.glyph_for(TextLayout.glyphs(font), code)
+            height = font["fontheight"]
+            image = displayio.Bitmap(glyph[0], height, _PALETTE_SIZE)
+            for row in range(min(height, len(glyph) - 1)):
+                for column in range(glyph[0]):
+                    if TextLayout.pixel_set(glyph, row, column):
+                        image[column, row] = value
+
+            TextLayout._images[key] = image
+
+        return image
+
+
+    @staticmethod
+    def draw_piece(codes, colors, font, shadow_color, width):
+        """A bitmap of whole glyph cells for a short run of text (plus a pixel for the
+        shadow), each character in its own palette index; 0 is left transparent."""
+        extra = 1 if shadow_color else 0
+        bitmap = displayio.Bitmap(max(1, width + extra), font["fontheight"] + extra, _PALETTE_SIZE)
+        widths = TextLayout.widths(codes, font)
         passes = ((1, shadow_color), (0, None)) if shadow_color else ((0, None),)
-        height = font["fontheight"]
         for shift, shared in passes:
-            cursor = x + shift
-            for index, char in enumerate(text):
-                glyph = TextLayout.glyph_for(font, char)
-                if not glyph:
-                    continue
+            x = shift
+            for index, code in enumerate(codes):
+                if widths[index] and TextLayout.glyph_ink(font, code):
+                    value = shared if shared is not None else colors[index]
+                    bitmaptools.blit(bitmap, TextLayout.glyph_image(font, code, value), x, shift,
+                                     skip_source_index=0)
 
-                value = shared if shared is not None else colors[index]
+                x += widths[index]
 
-                rows = min(height, len(glyph) - 1)
-                for row in range(rows):
-                    pixel_y = y + shift + row
-                    if not 0 <= pixel_y < bitmap.height:
-                        continue
-
-                    for column in range(glyph[0]):
-                        pixel_x = cursor + column
-                        if 0 <= pixel_x < bitmap.width and TextLayout.pixel_set(glyph, row, column):
-                            bitmap[pixel_x, pixel_y] = value
-
-                cursor += glyph[0]
+        return bitmap
 
 
     @staticmethod
     def wrap(line, font, max_width, shadow):
-        """Splits one line into (start, end, hyphen) slices no wider than max_width, at spaces
-        where it can. Slices rather than strings, so per-character colors follow along.
+        """Splits one line (character codes) into (start, end, hyphen) slices no wider than
+        max_width, at spaces where it can. Slices, so per-character colors follow along.
         A word too long for a line is cut, with a hyphen (hyphen True) when the cut is
         between two letters."""
-        extra = 1 if shadow else 0
+        limit = max_width - (1 if shadow else 0)
+        hyphen_width = TextLayout.widths([45], font)[0]
+        prefix = [0]   # prefix[i] = width of line[:i], so any slice is measured at once
+        total = 0
+        for width in TextLayout.widths(line, font):
+            total += width
+            prefix.append(total)
 
-        def fits(start, end, add=""):
-            return TextLayout.text_width(line[start:end] + add, font) + extra <= max_width
+        def fits(start, end, hyphen=False):
+            return prefix[end] - prefix[start] + (hyphen_width if hyphen else 0) <= limit
+
+        def last_cut(start, end, hyphen):
+            # The longest start..cut (start+1 < cut < end) that fits, else start+1.
+            low, high = start + 1, end - 1
+            while low < high:
+                middle = (low + high + 1) // 2
+                if fits(start, middle, hyphen):
+                    low = middle
+                else:
+                    high = middle - 1
+
+            return low
+
+        # Words are what lies between single spaces (two spaces make an empty word).
+        bounds = []
+        word_start = 0
+        for index, code in enumerate(line):
+            if code == 32:
+                bounds.append((word_start, index))
+                word_start = index + 1
+        bounds.append((word_start, len(line)))
 
         slices = []
         start = end = 0
-        word_start = 0
-        for word in line.split(" "):
-            word_end = word_start + len(word)
+        for word_start, word_end in bounds:
             candidate_start = word_start if start == end else start
             if fits(candidate_start, word_end) or start == end and word_start == word_end:
                 start, end = candidate_start, word_end
-                word_start = word_end + 1
                 continue
 
             if start != end:
@@ -239,20 +459,13 @@ class TextLayout:
 
             start, end = word_start, word_end
             while end - start > 1 and not fits(start, end):
-                cut = end - 1
-                while cut > start + 1 and not fits(start, cut, "-"):
-                    cut -= 1
-
+                cut = last_cut(start, end, True)
                 hyphen = cut > start + 1 and line[cut - 1] not in _NO_HYPHEN and line[cut] not in _NO_HYPHEN
                 if not hyphen:
-                    cut = end - 1
-                    while cut > start + 1 and not fits(start, cut):
-                        cut -= 1
+                    cut = last_cut(start, end, False)
 
                 slices.append((start, cut, hyphen))
                 start = cut
-
-            word_start = word_end + 1
 
         slices.append((start, end, False))
 
@@ -273,26 +486,23 @@ class TextLayout:
 
     @staticmethod
     def place_block(lines, font, shadow, align, pitch):
-        """Origins for (text, colors) lines stacked pitch rows apart and aligned to each
-        other by their ink, as (text, colors, x, y)."""
+        """Origins for (codes, colors) lines stacked pitch rows apart and aligned to each
+        other by their ink, as (codes, colors, x, y, row, box): row is the line's place in
+        lines, box its ink box at its origin."""
         placed = []
-        for index, (text, colors) in enumerate(lines):
-            box = TextLayout.ink_box(text, font, shadow)
+        for index, (codes, colors) in enumerate(lines):
+            box = TextLayout.ink_box(codes, font, shadow)
             if box:
-                placed.append((text, colors, TextLayout._align_x(box, align), index * pitch))
+                placed.append((codes, colors, TextLayout._align_x(box, align), index * pitch, index, box))
 
         return placed
 
 
     @staticmethod
-    def bounds(placed, font, shadow):
+    def bounds(placed):
         """The ink box around every placed line, or None when nothing is drawn."""
         result = None
-        for text, _, x, y in placed:
-            box = TextLayout.ink_box(text, font, shadow)
-            if not box:
-                continue
-
+        for _, _, x, y, _, box in placed:
             box = (box[0] + x, box[1] + y, box[2] + x, box[3] + y)
             if result is None:
                 result = box
@@ -304,14 +514,28 @@ class TextLayout:
 
 
     @staticmethod
-    def render(placed, font, box, make_bitmap, shadow_color):
-        """A bitmap holding exactly the given box, with every placed line drawn into it."""
-        left, top, right, bottom = box
-        bitmap = make_bitmap(max(1, right - left), max(1, bottom - top))
-        for text, colors, x, y in placed:
-            TextLayout.draw(bitmap, x - left, y - top, text, colors, font, shadow_color)
+    def pieces(placed, font, box):
+        """Cuts the placed lines into short runs, each a (x, y, width, line, start, end)
+        in the box's pixels: only the runs on the screen are drawn, so the length of the
+        text doesn't decide how much memory it takes."""
+        left, top = box[0], box[1]
+        result = []
+        for number, (codes, _, x, y, _, _) in enumerate(placed):
+            start = 0
+            width = 0
+            offset = x - left
+            for index, char_width in enumerate(TextLayout.widths(codes, font)):
+                if width and width + char_width > _PIECE_WIDTH:
+                    result.append((offset, y - top, width, number, start, index))
+                    offset += width
+                    start, width = index, 0
 
-        return bitmap
+                width += char_width
+
+            if width:
+                result.append((offset, y - top, width, number, start, len(codes)))
+
+        return result
 
 
     @staticmethod
@@ -359,10 +583,24 @@ class TextDisplay:
             "speed": 60, "reverse": 1, "color": "#ffffff", "shadow": "#000000",
             "colors": [],  # [start, end, "#rrggbb"] runs over text, in characters
         }
-        self.palette = displayio.Palette(_FIRST_CUSTOM + MAX_COLORS)
+        self.palette = displayio.Palette(_PALETTE_SIZE)
         self.palette[0] = 0x000000
+        self.palette.make_transparent(0)   # pieces overlap by the shadow's pixel
         self.slot_colors = []
         self.motion_group = None
+        self.pieces = []       # (x, y, width, line, start, end) runs of text, see TextLayout.pieces
+        self.ends = []
+        self.placed = []
+        self.live = {}         # piece index -> its TileGrid, for the pieces on (or near) the screen
+        self.order = []        # the live pieces' indexes in the group's order
+        self.base = [0, 0]     # font pixels the live pieces are placed from
+        self.font = font_large
+        self.shadow_index = 0
+        self.box_top = 0
+        self.pages = []        # (top, bottom) per page, when static text is taller than the screen
+        self.page = 0
+        self.page_time = 0.0
+        self.show_end = False
         self.block_width = 1   # scene size in panel pixels
         self.block_height = 1
         self.position = 0.0    # scroll position along the moving axis, in panel pixels
@@ -377,6 +615,8 @@ class TextDisplay:
             # Colors are positions in the old text; they'd land on the wrong letters.
             changes = dict(changes)
             changes["colors"] = []
+        if "text" in changes:
+            self.show_end = True   # static text that needs pages starts on the last, just typed
 
         for key, value in changes.items():
             try:
@@ -398,7 +638,7 @@ class TextDisplay:
     @staticmethod
     def _apply_one(state, key, value):
         if key == "text":
-            state["text"] = str(value).replace("\r", "")
+            state["text"] = str(value).replace("\r", "")[:MAX_TEXT]
         elif key == "mode":
             state["mode"] = "s" if value == "t" else value if value in MODES else state["mode"]
         elif key == "font" and value in FONTS:
@@ -537,53 +777,65 @@ class TextDisplay:
         font = FONTS[state["font"]]
         scale = state["scale"]
         shadow = self._has_shadow(state)
-        text = TextLayout.prepare(state["text"], state["font"] == "mini")
+        mode = state["mode"]
+        text = TextLayout.prepare(TextLayout.codes(state["text"]), state["font"] == "mini")
         colors, self.slot_colors = TextLayout.color_slots(
             state["colors"], len(text), _FOREGROUND, _FIRST_CUSTOM, MAX_COLORS, color_distance,
         )
-        lines = []
-        start = 0
-        for line in text.split("\n"):
-            lines.append((start, start + len(line)))
-            start += len(line) + 1
-
+        text, colors = TextLayout.tidy(text, colors, font)
         line_height = font["fontheight"] + 1
 
-        if state["mode"] == "h":
-            # Scrolling sideways keeps the lines as typed, unwrapped, and moves them together.
-            unwrapped = [(text[start:end], colors[start:end]) for start, end in lines]
-            placed = TextLayout.place_block(unwrapped, font, shadow, state["align"], line_height)
+        if mode == "h":
+            # Scrolling sideways runs everything on one line, however many lines were typed
+            # or pasted: line breaks become a gap.
+            lines = [TextLayout.one_line(text, colors, _FOREGROUND)]
+            pitch = line_height
         else:
-            wrapped = []
-            for line_start, line_end in lines:
-                slices = TextLayout.wrap(text[line_start:line_end], font, DISPLAY_WIDTH // scale, shadow)
-                for start, end, hyphen in slices:
-                    part = text[line_start + start:line_start + end]
-                    part_colors = colors[line_start + start:line_start + end]
+            lines = []
+            for start, end in TextLayout.split_lines(text):
+                for first, last, hyphen in TextLayout.wrap(text[start:end], font, DISPLAY_WIDTH // scale, shadow):
+                    part = text[start + first:start + last]
+                    part_colors = colors[start + first:start + last]
                     if hyphen:   # the hyphen takes the color of the letter before it
-                        part, part_colors = part + "-", part_colors + part_colors[-1:]
-                    wrapped.append((part, part_colors))
+                        part, part_colors = part + [45], part_colors + part_colors[-1:]
+                    lines.append((part, part_colors))
 
-            # Scrolling up or down shows one line per screen, like a ticker; on a turned
-            # (tall, narrow) board the wrapped lines follow each other instead.
-            pitch = line_height if state["mode"] == "s" or TALL else max(DISPLAY_HEIGHT // scale, line_height)
-            placed = TextLayout.place_block(wrapped, font, shadow, state["align"], pitch)
+            # Scrolling up or down shows one line per screen, like a ticker, and skips empty
+            # lines; on a turned (tall, narrow) board the wrapped lines follow each other.
+            ticker = mode == "v" and not TALL
+            if ticker:
+                lines = [line for line in lines if any(code != 32 for code in line[0])]
+            pitch = max(DISPLAY_HEIGHT // scale, line_height) if ticker else line_height
 
-        box = TextLayout.bounds(placed, font, shadow) or (0, 0, 1, 1)
+        placed = TextLayout.place_block(lines, font, shadow, state["align"], pitch)
+        box = TextLayout.bounds(placed) or (0, 0, 1, 1)
+
         self.motion_group = None
+        self.live = {}
+        self.order = []
         display.root_group = displayio.Group()  # let go of the old scene before drawing the new one
         gc.collect()
-        bitmap = TextLayout.render(
-            placed, font, box, lambda w, h: displayio.Bitmap(w, h, _FIRST_CUSTOM + MAX_COLORS),
-            _SHADOW if shadow else 0,
-        )
-        self.block_width = bitmap.width * scale
-        self.block_height = bitmap.height * scale
+
+        self.font = font
+        self.shadow_index = _SHADOW if shadow else 0
+        self.placed = placed
+        self.pieces = TextLayout.pieces(placed, font, box)
+        # Where each piece ends along the axis the text moves on, for finding the ones on screen.
+        cell = font["fontheight"] + (1 if shadow else 0)
+        self.ends = [piece[0] + piece[2] + 1 if mode == "h" else piece[1] + cell for piece in self.pieces]
+        self.block_width = (box[2] - box[0]) * scale
+        self.block_height = (box[3] - box[1]) * scale
+        self.box_top = box[1]
+        self.base = [0, 0]
+        self.pages = self._pages(placed, font, shadow, line_height) if mode == "s" else []
+        if self.page > len(self.pages) - 1 or self.show_end:
+            self.page = max(0, len(self.pages) - 1)   # just typed: the end, where the new text is
+        self.show_end = False
+        self.page_time = 0.0
 
         # The scaled group sits inside an unscaled root so its x/y stay in panel
         # pixels: scrolling moves one panel pixel at a time at every scale.
         self.motion_group = displayio.Group(scale=scale)
-        self.motion_group.append(displayio.TileGrid(bitmap, pixel_shader=self.palette))
         root = displayio.Group()
         root.append(self.motion_group)
         root.hidden = load_settings.led_off  # a new root would otherwise relight a panel switched off from the menu
@@ -592,6 +844,26 @@ class TextDisplay:
         self._apply_colors()
         self._reset_motion()
         self._place()
+
+    def _pages(self, placed, font, shadow, line_height):
+        """Static text taller than the screen is shown a screen at a time: (top, bottom)
+        of each page's ink, in the box's pixels. No pages when it all fits."""
+        scale = self.state["scale"]
+        if self.block_height <= DISPLAY_HEIGHT or not placed:
+            return []
+
+        per_page = max(1, (DISPLAY_HEIGHT // scale + 1) // line_height)
+        pages = []
+        number = -1
+        for _, _, x, y, row, box in placed:   # placed lines come in row order
+            top, bottom = y + box[1] - self.box_top, y + box[3] - self.box_top
+            if row // per_page != number:
+                number = row // per_page
+                pages.append([top, bottom])
+            else:
+                pages[-1][1] = max(pages[-1][1], bottom)
+
+        return pages
 
     def _apply_colors(self):
         self.palette[_FOREGROUND] = display_rgb(self.state["color"])
@@ -610,6 +882,12 @@ class TextDisplay:
 
     def _vertical_start(self):
         state = self.state
+        if self.pages:
+            top, bottom = self.pages[self.page]
+            scale = state["scale"]
+            free = DISPLAY_HEIGHT - (bottom - top) * scale
+            return TextLayout.aligned_offset(max(0, free), state["valign"]) + state["offset_y"] - top * scale
+
         free = DISPLAY_HEIGHT - self.block_height
         if free < 0:
             # Taller than the panel: show the end, where newly typed text goes.
@@ -630,13 +908,87 @@ class TextDisplay:
             return
 
         mode = self.state["mode"]
-        self.motion_group.x = int(self.position) if mode == "h" else self._horizontal_start()
-        self.motion_group.y = int(self.position) if mode == "v" else self._vertical_start()
+        scale = self.state["scale"]
+        x = int(self.position) if mode == "h" else self._horizontal_start()
+        y = int(self.position) if mode == "v" else self._vertical_start()
+
+        # Panel positions of a long text pass what displayio can hold (16 bits), so the
+        # group sits near the screen and the drawn pieces are placed relative to base.
+        axis, origin = (0, x) if mode == "h" else (1, y)
+        if abs(origin + self.base[axis] * scale) > 4000:
+            self.base[axis] = -origin // scale
+            for index, tile in self.live.items():
+                tile.x = self.pieces[index][0] - self.base[0]
+                tile.y = self.pieces[index][1] - self.base[1]
+
+        self.motion_group.x = x + self.base[0] * scale
+        self.motion_group.y = y + self.base[1] * scale
+
+        screen = DISPLAY_WIDTH if axis == 0 else DISPLAY_HEIGHT
+        if self.pages:
+            low, high = self.pages[self.page]
+            ahead = 0
+        else:
+            low, high = -origin // scale, (screen - origin) // scale + 1
+            ahead = screen // scale + 1
+        self._show(low, high, ahead)
+
+    def _first_piece(self, low):
+        """The first piece that ends after low (pieces end in increasing order)."""
+        first, last = 0, len(self.ends)
+        while first < last:
+            middle = (first + last) // 2
+            if self.ends[middle] <= low:
+                first = middle + 1
+            else:
+                last = middle
+
+        return first
+
+    def _show(self, low, high, ahead):
+        """Draws the pieces between low and high (and one piece within ahead pixels
+        beyond, so scrolling rarely waits) and lets go of the ones far away."""
+        pieces = self.pieces
+        axis = 0 if self.state["mode"] == "h" else 1
+        index = self._first_piece(low - ahead)
+        start = index
+        drawn_ahead = False
+        while index < len(pieces) and pieces[index][axis] < high + ahead:
+            if index not in self.live:
+                visible = self.ends[index] > low and pieces[index][axis] < high
+                if visible or not drawn_ahead:
+                    self._draw(index)
+                    drawn_ahead = drawn_ahead or not visible
+            index += 1
+
+        for gone in [i for i in self.live if i < start or i >= index]:
+            tile = self.live.pop(gone)
+            self.order.remove(gone)
+            self.motion_group.remove(tile)
+
+    def _draw(self, index):
+        x, y, width, line, start, end = self.pieces[index]
+        text, colors = self.placed[line][0], self.placed[line][1]
+        bitmap = TextLayout.draw_piece(text[start:end], colors[start:end], self.font, self.shadow_index, width)
+        tile = displayio.TileGrid(bitmap, pixel_shader=self.palette, x=x - self.base[0], y=y - self.base[1])
+        # Kept in text order, so each piece's letters cover the shadow of the one before.
+        at = 0
+        while at < len(self.order) and self.order[at] < index:
+            at += 1
+        self.order.insert(at, index)
+        self.motion_group.insert(at, tile)
+        self.live[index] = tile
 
     def step(self, seconds):
         """Moves scrolling text on by the time since the last frame."""
         mode = self.state["mode"]
         if mode == "s":
+            if len(self.pages) > 1:
+                self.page_time += seconds
+                if self.page_time >= PAGE_SECONDS:
+                    self.page_time = 0.0
+                    self.page = (self.page + 1) % len(self.pages)
+                    self._place()
             return
 
         if mode == "h":

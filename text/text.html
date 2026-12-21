@@ -72,7 +72,7 @@
 
 <div class="card">
 <div class="section-title">Text</div>
-<div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type a message. New lines start a new line on the display."></div>
+<div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type or paste a message. New lines start a new line on the display, except when it scrolls sideways."></div>
 <div class="dt-hint" id="hint"></div>
 <div class="dt-bar">
 <button class="btn btn-ghost btn-sm ibtn" id="mic" data-tip="Dictate" onclick="toggleMic()"><svg class="ic"><use href="#i-mic"/></svg><span class="ib-t">Dictate</span></button>
@@ -201,8 +201,8 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <script>
 // The preview lays text out with the same rules as the device (TextLayout and
 // TextDisplay in code.py): keep the two in step.
-var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7;
-var position=0,lastFrame=0,scene=null,sceneKey="";
+var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7,MAX_TEXT=4000,PAGE_SECONDS=4,GAP="   ";
+var position=0,lastFrame=0,scene=null,sceneKey="",sceneText=null,page=0,pageTime=0;
 var saveTimer=null,textTimer=null,saving=false;
 var $=function(id){return document.getElementById(id)};
 $("api-base").textContent=location.origin+"/";
@@ -311,6 +311,9 @@ function draftKey(d){return d.text+"\u0001"+JSON.stringify(d.colors)}
 function sendText(){var d=draft();SENT=draftKey(d);update({text:d.text,colors:d.colors})}
 function clearText(){editor.textContent="";selection=[0,0];onText()}
 function onText(){
+var n=readEditor().chars.length;
+if(n>MAX_TEXT)$("hint").textContent="The board shows the first "+MAX_TEXT+" characters ("+n+" now).";
+else if(/^The board shows the first/.test($("hint").textContent))$("hint").textContent="";
 redraw();
 if(LIVE){clearTimeout(textTimer);textTimer=setTimeout(sendText,150)}
 }
@@ -437,6 +440,31 @@ if(!lowercase)return chars;
 return chars.map(function(ch){var l=ch.toLowerCase();return Array.from(l).length===1?l:ch});
 }
 function glyphFor(font,ch){return font.glyphs[ch]||font.glyphs["_"]||null}
+// Characters pasted text often has but the fonts lack, with stand-ins in order of preference (as _TIDY in code.py).
+var TIDY={"\t":[" "],"\u00a0":[" "],"\u2002":[" "],"\u2003":[" "],"\u2007":[" "],"\u2009":[" "],"\u200a":[" "],"\u202f":[" "],"\u3000":[" "],
+"\u200b":[""],"\u200c":[""],"\u200d":[""],"\u2060":[""],"\ufeff":[""],"\u00ad":[""],"\u2028":["\n"],"\u2029":["\n"],
+"\u2018":["'"],"\u2019":["'"],"\u201a":["'"],"\u201b":["'"],"\u2032":["'"],"\u00b4":["'"],"`":["'"],
+"\u201c":["\"","'"],"\u201d":["\"","'"],"\u201e":["\"","'"],"\u2033":["\"","'"],"\u00ab":["\"","'"],"\u00bb":["\"","'"],"\"":["'"],
+"\u2010":["-"],"\u2011":["-"],"\u2012":["\u2013","-"],"\u2013":["-"],"\u2014":["\u2013","-"],"\u2015":["\u2013","-"],"\u2212":["-"],
+"\u2026":["..."],"\u2022":["*","-"],"\u00b7":["*","-"]};
+var TIDY_CHARS=Object.keys(TIDY).map(function(k){return TIDY[k].join("")}).join("");
+function tidy(chars,idx,font){
+var out=[],oi=[];
+chars.forEach(function(ch,i){
+if(TIDY[ch]&&!font.glyphs[ch]){var c=TIDY[ch];ch=c[c.length-1];for(var k=0;k<c.length;k++)if(Array.from(c[k]).every(function(p){return font.glyphs[p]})){ch=c[k];break}}
+Array.from(ch).forEach(function(p){out.push(p);oi.push(idx[i])});
+});
+return [out,oi];
+}
+function oneLine(chars,idx){
+var out=[],oi=[],gap=false;
+chars.forEach(function(ch,i){
+if(ch==="\n"){gap=out.length>0;return}
+if(gap){Array.from(GAP).forEach(function(g){out.push(g);oi.push(1)});gap=false}
+out.push(ch);oi.push(idx[i]);
+});
+return [out,oi];
+}
 function pixelSet(g,row,col){
 var d=g[row+1];
 if(typeof d==="number")return (d>>(g[0]-col))&1;
@@ -462,8 +490,10 @@ return [l,t,r,b];
 }
 var NO_HY=" -/.,:;!?\"'()[]0123456789";
 function wrap(line,font,maxWidth,shadow){
-var extra=shadow?1:0;
-function fits(a,b,hy){return textWidth(hy?line.slice(a,b).concat(["-"]):line.slice(a,b),font)+extra<=maxWidth}
+var limit=maxWidth-(shadow?1:0),hyW=textWidth(["-"],font),pre=[0];
+line.forEach(function(ch){var g=glyphFor(font,ch);pre.push(pre[pre.length-1]+(g?g[0]:0))});
+function fits(a,b,hy){return pre[b]-pre[a]+(hy?hyW:0)<=limit}
+function lastCut(a,b,hy){var lo=a+1,hi=b-1;while(lo<hi){var m=(lo+hi+1)>>1;if(fits(a,m,hy))lo=m;else hi=m-1}return lo}
 function letter(c){return NO_HY.indexOf(c)<0}
 var slices=[],start=0,end=0,wordStart=0,words=line.join("").split(" ");
 words.forEach(function(word){
@@ -472,10 +502,9 @@ if(fits(candStart,wordEnd)||(start===end&&wordStart===wordEnd)){start=candStart;
 if(start!==end)slices.push([start,end,false]);
 start=wordStart;end=wordEnd;
 while(end-start>1&&!fits(start,end)){
-var cut=end-1;
-while(cut>start+1&&!fits(start,cut,true))cut--;
+var cut=lastCut(start,end,true);
 var hy=cut>start+1&&letter(line[cut-1])&&letter(line[cut]);
-if(!hy){cut=end-1;while(cut>start+1&&!fits(start,cut))cut--}
+if(!hy)cut=lastCut(start,end,false);
 slices.push([start,cut,hy]);start=cut;
 }
 wordStart=wordEnd+1;
@@ -490,7 +519,7 @@ return -box[0];
 }
 function placeBlock(lines,font,shadow,align,pitch){
 var placed=[];
-lines.forEach(function(line,i){var box=inkBox(line[0],font,shadow);if(box)placed.push([line[0],line[1],alignX(box,align),i*pitch])});
+lines.forEach(function(line,i){var box=inkBox(line[0],font,shadow);if(box)placed.push([line[0],line[1],alignX(box,align),i*pitch,i])});
 return placed;
 }
 function bounds(placed,font,shadow){
@@ -542,25 +571,39 @@ return 0;
 }
 function hasShadow(){return S.shadow.toLowerCase()!=="#000000"}
 function buildScene(font,d){
-var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars,S.font==="mini");
-var cs=colorSlots(d.colors,chars.length),lines=[],start=0;
+var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars.slice(0,MAX_TEXT),S.font==="mini");
+var cs=colorSlots(d.colors,chars.length),t=tidy(chars,cs.indexes,font),idx=t[1],lines=[],start=0;
+chars=t[0];
 for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines.push([start,i]);start=i+1}
 var lineH=font.height+1,placed;
-if(S.mode==="h")placed=placeBlock(lines.map(function(l){return [chars.slice(l[0],l[1]),cs.indexes.slice(l[0],l[1])]}),font,shadow,S.align,lineH);
+// Scrolling sideways runs everything on one line: line breaks become a gap.
+if(S.mode==="h")placed=placeBlock([oneLine(chars,idx)],font,shadow,S.align,lineH);
 else{
 var wrapped=[];
 lines.forEach(function(l){
 wrap(chars.slice(l[0],l[1]),font,Math.floor(S.w/scale),shadow).forEach(function(sl){
-var pc=chars.slice(l[0]+sl[0],l[0]+sl[1]),pi=cs.indexes.slice(l[0]+sl[0],l[0]+sl[1]);
+var pc=chars.slice(l[0]+sl[0],l[0]+sl[1]),pi=idx.slice(l[0]+sl[0],l[0]+sl[1]);
 if(sl[2]){pc=pc.concat(["-"]);pi=pi.concat(pi.slice(-1))}
 wrapped.push([pc,pi]);
 });
 });
-var pitch=S.mode==="s"||S.h>S.w?lineH:Math.max(Math.floor(S.h/scale),lineH);
+// Scrolling up or down shows one line per screen and skips empty lines; on a turned board the lines follow each other.
+var ticker=S.mode==="v"&&S.h<=S.w;
+if(ticker)wrapped=wrapped.filter(function(w){return w[0].some(function(ch){return ch!==" "})});
+var pitch=ticker?Math.max(Math.floor(S.h/scale),lineH):lineH;
 placed=placeBlock(wrapped,font,shadow,S.align,pitch);
 }
 var box=bounds(placed,font,shadow)||[0,0,1,1],bmp=render(placed,font,box,shadow);
 bmp.bw=bmp.w*scale;bmp.bh=bmp.h*scale;bmp.slots=cs.slots;
+// Static text taller than the screen shows a screen at a time: [top,bottom] of each page's ink.
+bmp.pages=[];
+if(S.mode==="s"&&bmp.bh>S.h&&placed.length){
+var per=Math.max(1,Math.floor((Math.floor(S.h/scale)+1)/lineH));
+for(var first=0;first<=placed[placed.length-1][4];first+=per){
+var pb=bounds(placed.filter(function(p){return p[4]>=first&&p[4]<first+per}),font,shadow);
+if(pb)bmp.pages.push([pb[1]-box[1],pb[3]-box[1]]);
+}
+}
 return bmp;
 }
 function horizontalStart(){
@@ -568,6 +611,7 @@ var free=S.w-scene.bw;
 return free<0?S.offset_x:alignedOffset(free,S.align)+S.offset_x;
 }
 function verticalStart(){
+if(scene.pages.length){var p=scene.pages[page],f=S.h-(p[1]-p[0])*S.scale;return alignedOffset(Math.max(0,f),S.valign)+S.offset_y-p[0]*S.scale}
 var free=S.h-scene.bh;
 return free<0?free+S.offset_y:alignedOffset(free,S.valign)+S.offset_y;
 }
@@ -581,7 +625,7 @@ var DOT=8,grid=null;
 function fontFor(name,text,done){
 var f=FONTS[name]||(FONTS[name]={height:0,glyphs:{},asked:{}});
 var need="";
-for(var ch of text+"_")if(!f.asked[ch]){f.asked[ch]=1;need+=ch}
+for(var ch of text+"_"+TIDY_CHARS)if(!f.asked[ch]){f.asked[ch]=1;need+=ch}
 if(!need&&f.height){done(f);return}
 fetch("/glyphs?font="+name+"&c="+encodeURIComponent(need)).then(function(r){return r.json()}).then(function(j){
 // Replies can land out of order, so redraw from the current text with the scene forced stale.
@@ -595,7 +639,12 @@ var d=draft(),text=prepare(d.chars,S.font==="mini").join("");
 $("draft-note").hidden=draftKey(d)===SENT;
 fontFor(S.font,text,function(font){
 var key=[draftKey(d),S.mode,S.font,S.scale,S.align,hasShadow()].join("\u0001");
-if(key!==sceneKey){scene=buildScene(font,d);sceneKey=key;resetMotion()}
+if(key!==sceneKey){
+var typed=sceneText!==null&&sceneText!==d.text;sceneText=d.text;
+scene=buildScene(font,d);sceneKey=key;resetMotion();pageTime=0;
+// just typed: the last page, where the new text is
+if(typed||page>=scene.pages.length)page=Math.max(0,scene.pages.length-1);
+}
 else if(S.mode!=="s"&&scene.dir!==S.reverse+S.mode)resetMotion();
 scene.dir=S.reverse+S.mode;
 paint();
@@ -615,7 +664,10 @@ if(!scene)return;
 var gx=S.mode==="h"?Math.trunc(position):horizontalStart();
 var gy=S.mode==="v"?Math.trunc(position):verticalStart();
 var colors=[null,S.color,S.shadow].concat(scene.slots),s=S.scale;
-for(var by=0;by<scene.h;by++)for(var bx=0;bx<scene.w;bx++){
+var bx0=Math.max(0,Math.floor(-gx/s)),bx1=Math.min(scene.w,Math.ceil((W-gx)/s)),by0=Math.max(0,Math.floor(-gy/s)),by1=Math.min(scene.h,Math.ceil((H-gy)/s));
+// static text in pages shows only the current page's rows
+if(S.mode==="s"&&scene.pages.length){by0=Math.max(by0,scene.pages[page][0]);by1=Math.min(by1,scene.pages[page][1])}
+for(var by=by0;by<by1;by++)for(var bx=bx0;bx<bx1;bx++){
 var v=scene.px[by*scene.w+bx];if(!v)continue;
 ctx.fillStyle=colors[v];
 for(var j=0;j<s;j++){var y=gy+by*s+j;if(y<0||y>=H)continue;
@@ -625,6 +677,10 @@ ctx.beginPath();ctx.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.4,0,6.2832);ctx.fill();
 }
 }
 function tick(now){
+if(S&&scene&&S.mode==="s"&&scene.pages.length>1){
+pageTime+=Math.min((now-(lastFrame||now))/1000,.1);
+if(pageTime>=PAGE_SECONDS){pageTime=0;page=(page+1)%scene.pages.length;paint()}
+}
 if(S&&scene&&S.mode!=="s"){
 var seconds=Math.min((now-(lastFrame||now))/1000,.1),screen=S.mode==="h"?S.w:S.h,block=S.mode==="h"?scene.bw:scene.bh;
 if(S.reverse){position-=S.speed*seconds;if(position<=-block)position+=screen+block}

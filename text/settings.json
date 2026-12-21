@@ -11,7 +11,7 @@
      "multiline": true,
      "max": 4000,
      "placeholder": "Type a message",
-     "hint": "New lines start a new line on the display. Colours for parts of the text are set on the board's page."
+     "hint": "New lines start a new line on the display, except when it scrolls sideways. Colours for parts of the text are set on the board's page."
     }
    ]
   },
