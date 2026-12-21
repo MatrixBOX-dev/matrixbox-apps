@@ -177,6 +177,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {SKIN_SECTION}
 {VBZ_SETTINGS_SECTION}
 {UBAHN_SETTINGS_SECTION}
+{SLSCROLL_SETTINGS_SECTION}
 {CLOCK_ROW_HTML}
 <div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
 {SLEEP_CHK}
@@ -257,7 +258,7 @@ if(mc)mc.addEventListener('change',updateMultipleControls);
 var ml=document.getElementById('merged_list');
 function updFont(){var fz=document.getElementById('font_size'),s2=document.getElementById('skin_select');if(fz&&s2&&s2.disabled){fz.disabled=false;return;}if(fz)fz.disabled=(s2&&s2.value!=='list')||!!(mc&&mc.checked&&!(ml&&ml.checked));}
 if(mc)mc.addEventListener('change',updFont);if(ml)ml.addEventListener('change',updFont);
-var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
+var sk=document.getElementById('skin_select');if(sk)sk.addEventListener('change',function(){currentSkin=sk.value;updFont();updateMultipleControls();var d=document.getElementById('dlr_settings_rows');if(d)d.style.display=sk.value==='tfl_dlr'?'':'none';var vb=document.getElementById('vbz_settings_rows');if(vb)vb.style.display=sk.value==='vbz'?'':'none';var ub=document.getElementById('ubahn_settings_rows');if(ub)ub.style.display=sk.value==='ubahn'?'':'none';var ss=document.getElementById('slscroll_settings_rows');if(ss)ss.style.display=sk.value==='scroll'?'':'none';var dp=document.getElementById('dsa_provider_picker');if(dp)dp.style.display=sk.value==='dsa'?'':'none';});
 // Every change is sent to the board as it is made, and the board saves it (there is no Save
 // button). A change that did not arrive, or could not be saved, says so and the page loads
 // again, so the controls show what the board really has.
@@ -613,6 +614,14 @@ def html():
 )
 
 
+ _scroll_active = cur_skin == "scroll"
+ slscroll_settings_html = (
+'<div id="slscroll_settings_rows" style="' + ("" if _scroll_active else "display:none;") + '">'
++ _sw("live_scroll", "Update during scroll<br><small>SL Scroll only. On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.</small>")
++ '</div>'
+)
+
+
 
 
  _dsa_active = functions.get_skin() == "dsa"
@@ -787,6 +796,7 @@ _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
 "SKIN_SECTION": _pair(skin_col, font_col) + skin_note, "CLOCKTIME_CHK": clock_html, "LIST_ICONS_CHK": list_icons_html,
 "DLR_SETTINGS_SECTION": dlr_settings_html,
 "VBZ_SETTINGS_SECTION": vbz_settings_html,
+"SLSCROLL_SETTINGS_SECTION": slscroll_settings_html,
 "UBAHN_SETTINGS_SECTION": ubahn_settings_html,
 "OPERATOR_PICKER_DISP": operator_picker_disp,
 "DSA_PROVIDER_SECTION": dsa_provider_html,

@@ -2229,6 +2229,12 @@ def _dep_line(data, r="1", deferred=False):
 
 LIVE_EVERY = 1
 
+def _live_on():
+
+
+
+ return bool(int(varinit.settings.get("live_scroll", 0)))
+
 def _top_now(r):
 
 
@@ -2257,6 +2263,7 @@ def _live_top(r):
   now = time.monotonic()
   if now < _sf["live_at"].get(r, 0): return
   _sf["live_at"][r] = now + LIVE_EVERY
+  if not _live_on(): return
   shown = _sf["top_shown"].get(r)
   if shown is None or _sf["busy"] or _top_defer is not None or intro_active(): return
   row = _top_now(r)
@@ -2280,11 +2287,12 @@ def _rows_now(r):
 
 
 
+
  rows = _sf["pdata"].get(r)
  if not rows: return None
  rows = _rows_copy(rows)
  st = varinit.server_time
- if not st or not isinstance(rows[0], list) or str(rows[0][0]) == "1": return rows
+ if not _live_on() or not st or not isinstance(rows[0], list) or str(rows[0][0]) == "1": return rows
  now = st[1] + int(time.monotonic() - st[0])
  try: offset = int(varinit.settings["stations"][r]["offset"])
  except Exception: offset = 0
