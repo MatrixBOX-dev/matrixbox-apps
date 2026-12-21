@@ -26,7 +26,6 @@
 .dt-bar{display:flex;align-items:center;gap:8px;margin-top:10px}
 .dt-bar .nav-spacer{flex:1}
 .dt-bar label{margin:0}
-.dt-live{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
 .dt-hint{font-size:.72rem;color:var(--muted);margin-top:6px;min-height:1em}
 .btn.dt-on{background:#e03c3c !important;color:#fff !important;border-color:#e03c3c}
 .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;white-space:nowrap}
@@ -52,7 +51,6 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-<symbol id="i-send" viewBox="0 0 16 16"><path d="M14 2 7 9M14 2 9.6 14 7 9 2 6.4z"/></symbol>
 <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M4 4.2l.7 9.3h6.6l.7-9.3M6.8 6.8v4.4M9.2 6.8v4.4"/></symbol>
 <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.5" y="1.8" width="5" height="8" rx="2.5"/><path d="M3.2 7.6a4.8 4.8 0 0 0 9.6 0M8 12.4v2"/></symbol>
 <symbol id="i-palette" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12c1 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.4-1.2H12a2 2 0 0 0 2-2C14 4.5 11.3 2 8 2z"/><circle cx="5" cy="7.5" r=".6"/><circle cx="7" cy="5" r=".6"/><circle cx="10.2" cy="5.2" r=".6"/></symbol>
@@ -76,7 +74,7 @@
 <button class="dt-status" id="status" onclick="retrySave()"></button>
 </div>
 <div class="dt-panel"><canvas id="preview"></canvas></div>
-<div class="dt-meta"><span id="meta"></span><span id="draft-note" hidden>Not sent yet</span></div>
+<div class="dt-meta"><span id="meta"></span></div>
 </div>
 
 <div class="card">
@@ -101,10 +99,6 @@
 <label class="btn btn-ghost btn-sm ibtn dt-pick" id="pick" data-tip="Color selection"><svg class="ic"><use href="#i-palette"/></svg><span class="ib-t">Color selection</span><input type="color" id="pick-color" tabindex="-1"></label>
 <button class="btn btn-ghost btn-sm ibtn" data-tip="Remove colors" onclick="removeColors()"><svg class="ic"><use href="#i-uncolor"/></svg><span class="ib-t">Remove colors</span></button>
 <button class="btn btn-ghost btn-sm ibtn" data-tip="Clear" onclick="clearText()"><svg class="ic"><use href="#i-trash"/></svg><span class="ib-t">Clear</span></button>
-<span class="nav-spacer"></span>
-<label class="dt-live" for="live" style="margin:0;text-transform:none;letter-spacing:0">Live</label>
-<label class="switch"><input type="checkbox" id="live" onchange="setLive(this.checked)"><span class="slider"></span></label>
-<button class="btn btn-sm" id="send" onclick="sendText()"><svg class="ic"><use href="#i-send"/></svg>Send</button>
 </div>
 </div>
 
@@ -115,12 +109,17 @@
 <button data-v="h" title="Scroll horizontally"><svg class="ic"><use href="#i-scroll-h"/></svg>Scroll</button>
 <button data-v="v" title="Scroll vertically"><svg class="ic"><use href="#i-scroll-v"/></svg>Scroll</button>
 </div>
-<label>Font</label>
-<div class="seg" id="seg-font">
-<button data-v="mini">Mini</button>
-<button data-v="small">Small</button>
-<button data-v="large">Large</button>
-</div>
+<label for="font">Font</label>
+<select id="font">
+<option value="mini">Mini</option>
+<option value="compact">Compact</option>
+<option value="small">Small</option>
+<option value="bold">Bold</option>
+<option value="large">Large</option>
+<option value="tall">Tall</option>
+<option value="clock">Clock (digits)</option>
+</select>
+<div class="field-help" id="font-help"></div>
 <label for="scale">Scale</label>
 <div class="range-wrap">
 <input type="range" id="scale" min="1" max="6" step="1">
@@ -219,7 +218,7 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <pre>{
   "text": "Hello\nworld",       // \n starts a new line
   "mode": "s",                  // s static, h scroll sideways, v scroll up
-  "font": "small",              // mini, small or large
+  "font": "small",              // mini, compact, small, bold, large, tall or clock
   "scale": 2,                   // 1 to 6
   "align": "left",              // left, center or right
   "valign": "middle",           // top, middle or bottom
@@ -245,9 +244,9 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <script>
 // The preview lays text out with the same rules as the device (TextLayout and
 // TextDisplay in code.py): keep the two in step.
-var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7,MAX_TEXT=4000,MAX_MESSAGES=20,GAP="   ",MSGS=[],SEL=0;
+var S=null,FONTS={},FONT_ERRORS={},SENT="",MAX_COLORS=7,MAX_TEXT=4000,MAX_MESSAGES=20,GAP="   ",MSGS=[],SEL=0;
 var position=0,lastFrame=0,scene=null,sceneKey="",sceneText=null,page=0,pageTime=0;
-var saveTimer=null,textTimer=null,saving=false;
+var saveTimer=null,textTimer=null,saving=false,textQueue=[],textBusy=false;
 var $=function(id){return document.getElementById(id)};
 $("api-base").textContent=location.origin+"/";
 
@@ -282,7 +281,10 @@ function update(changes){
 for(var k in changes){S[k]=changes[k];MSGS[SEL][k]=changes[k]}
 syncUI();redraw();renderList();
 var body={index:SEL};for(var k in changes)body[k]=changes[k];
-post("/state",body).then(scheduleSave,failed);
+post("/state",body).then(function(j){
+if("font" in changes){FONT_ERRORS=j.font_errors||{};syncUI()}
+scheduleSave();
+},failed);
 }
 
 // ---- messages ----
@@ -314,7 +316,7 @@ keepDraft();showMessage(i);
 post("/state",{index:i}).catch(failed);
 }
 function sendMessages(i){
-showMessage(i);
+textQueue=[];showMessage(i);
 post("/state",{messages:MSGS,index:i}).then(scheduleSave,failed);
 }
 function addMessage(){
@@ -403,7 +405,20 @@ return colors;
 }
 function draft(){var d=readEditor();return {chars:d.chars,text:d.chars.join(""),colors:toRuns(d.colors)}}
 function draftKey(d){return d.text+"\u0001"+JSON.stringify(d.colors)}
-function sendText(){var d=draft();SENT=draftKey(d);update({text:d.text,colors:d.colors})}
+// The text goes to the board as it is typed: one request at a time, the newest text per message.
+function sendText(){
+clearTimeout(textTimer);
+var d=draft();if(draftKey(d)===SENT)return;SENT=draftKey(d);
+S.text=MSGS[SEL].text=d.text;S.colors=MSGS[SEL].colors=d.colors;
+var body={index:SEL,text:d.text,colors:d.colors},last=textQueue[textQueue.length-1];
+if(last&&last.index===body.index)textQueue[textQueue.length-1]=body;else textQueue.push(body);
+nextText();
+}
+function nextText(){
+if(textBusy||!textQueue.length)return;
+textBusy=true;
+post("/state",textQueue.shift()).then(scheduleSave,failed).then(function(){textBusy=false;nextText()});
+}
 function clearText(){editor.textContent="";selection=[0,0];onText()}
 function onText(){
 var n=readEditor().chars.length;
@@ -411,13 +426,7 @@ if(MSGS.length)renderList();
 if(n>MAX_TEXT)$("hint").textContent="The board shows the first "+MAX_TEXT+" characters ("+n+" now).";
 else if(/^The board shows the first/.test($("hint").textContent))$("hint").textContent="";
 redraw();
-if(LIVE){clearTimeout(textTimer);textTimer=setTimeout(sendText,150)}
-}
-function setLive(on){
-LIVE=on;localStorage.setItem("dt-live",on?"1":"0");
-$("send").hidden=on;
-if(on&&draftKey(draft())!==SENT)sendText();
-syncUI();
+clearTimeout(textTimer);textTimer=setTimeout(sendText,300);
 }
 function insertText(text){
 var s=window.getSelection(),range=selection;
@@ -487,7 +496,7 @@ var b=e.target.closest("button");if(!b)return;
 var c={};c[key]=parse?parse(b.dataset.v):b.dataset.v;update(c);
 });
 }
-bindSeg("seg-mode","mode");bindSeg("seg-font","font");bindSeg("seg-align","align");
+bindSeg("seg-mode","mode");$("font").addEventListener("change",function(){update({font:this.value})});bindSeg("seg-align","align");
 bindSeg("seg-valign","valign");bindSeg("seg-reverse","reverse",Number);
 function bindRange(id){
 var r=$(id);
@@ -510,7 +519,7 @@ $(id).innerHTML='<svg class="ic"><use href="#'+icon+'"/></svg>'+text;
 }
 function syncUI(){
 var m=S.mode;
-setSeg("seg-mode",m);setSeg("seg-font",S.font);setSeg("seg-align",S.align);
+setSeg("seg-mode",m);$("font").value=S.font;setSeg("seg-align",S.align);
 setSeg("seg-valign",S.valign);setSeg("seg-reverse",S.reverse);
 $("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
 $("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
@@ -529,9 +538,8 @@ var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
 setButton("dir-b",v?"i-down":"i-right",v?"Downwards":"Left to right");
-$("send").hidden=LIVE;$("live").checked=LIVE;
-$("draft-note").hidden=draftKey(draft())===SENT;
-$("meta").textContent=S.w+"×"+S.h+" · "+S.font.charAt(0).toUpperCase()+S.font.slice(1)+" · "+S.scale+"×";
+$("meta").textContent=S.w+"×"+S.h+" · "+$("font").selectedOptions[0].textContent+" · "+S.scale+"×";
+$("font-help").textContent=FONT_ERRORS[S.font]?"This font couldn't be loaded ("+FONT_ERRORS[S.font]+"), so Large stands in.":S.font==="clock"?"Clock has digits, : . - ° and a few letters; other characters show as _.":"";
 }
 
 // ---- layout, mirroring TextLayout in code.py: text is arrays of characters so colors line up ----
@@ -736,7 +744,6 @@ function redraw(){
 if(!S)return;
 editor.style.color=S.color;
 var d=draft(),text=prepare(d.chars,S.font==="mini").join("");
-$("draft-note").hidden=draftKey(d)===SENT;
 fontFor(S.font,text,function(font){
 var key=[draftKey(d),S.mode,S.font,S.scale,S.align,hasShadow()].join("\u0001");
 if(key!==sceneKey){
@@ -791,7 +798,7 @@ lastFrame=now;requestAnimationFrame(tick);
 }
 
 fetch("/state").then(function(r){return r.json()}).then(function(j){
-S={w:j.w,h:j.h};MSGS=j.messages;
+S={w:j.w,h:j.h};MSGS=j.messages;FONT_ERRORS=j.font_errors||{};
 showMessage(Math.min(j.index||0,MSGS.length-1));setStatus("saved","Saved");
 requestAnimationFrame(tick);
 });

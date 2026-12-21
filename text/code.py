@@ -45,6 +45,67 @@ TALL = DISPLAY_HEIGHT > DISPLAY_WIDTH      # a board turned 90 or 270 degrees
 SETTINGS_FILE = "text.txt"
 
 FONTS = {"mini": font_mini, "small": font_small, "large": font_large}
+# Shared fonts (MatrixBOX-dev/matrixbox-fonts), by the name the app uses: read from /fonts when
+# another app put them there, else downloaded the first time they are chosen and kept in /fonts.
+# Not listed in the version file, so a board only stores the ones someone picks.
+SHARED_FONTS = {"compact": "compact", "bold": "bold", "tall": "tall", "clock": "seg24"}
+FONT_NAMES = ("mini", "small", "large") + tuple(SHARED_FONTS)
+FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
+_font_errors = {}   # font name -> why it couldn't be loaded (Large stands in)
+
+
+def _with_other_case(font):
+    """A copy of a font where a letter it lacks takes its other case, when the font has
+    that (the Clock font has only some letters, some only in capitals)."""
+    font = dict(font)
+    for code in range(65, 91):
+        upper, lower = chr(code), chr(code + 32)
+        if upper in font and lower not in font:
+            font[lower] = font[upper]
+        elif lower in font and upper not in font:
+            font[upper] = font[lower]
+
+    return font
+
+
+def text_font(name):
+    """The font for a font setting; Large when a shared font can't be had."""
+    if name in FONTS:
+        return FONTS[name]
+
+    if name not in SHARED_FONTS:
+        return font_large
+
+    module = "font_" + SHARED_FONTS[name]
+    try:
+        __import__(module)
+    except Exception:
+        try:
+            import os
+            response = requests.get(FONTS_URL + module + ".py", timeout=20)
+            try:
+                if response.status_code != 200:
+                    raise OSError("download failed (" + str(response.status_code) + ")")
+                source = response.text
+            finally:
+                response.close()
+            try:
+                os.stat("/fonts")     # making the folder blanks the display: only when it's missing
+            except OSError:
+                os.mkdir("/fonts")
+            with open("/fonts/" + module + ".py", "w") as f:
+                f.write(source)
+            del source
+            gc.collect()
+            __import__(module)
+        except Exception as e:
+            print("text: font", name, "not loaded:", e)
+            _font_errors[name] = str(e)
+            return font_large
+
+    _font_errors.pop(name, None)
+    FONTS[name] = _with_other_case(getattr(sys.modules[module], module))
+    return FONTS[name]
 _NO_HYPHEN = set(ord(char) for char in " -/.,:;!?\"'()[]0123456789")   # no hyphen beside these when a word is cut
 MODES = ("s", "h", "v")  # static, horizontal scroll, vertical scroll
 ALIGNS = ("left", "center", "right")
@@ -738,7 +799,7 @@ class TextDisplay:
             state["text"] = str(value).replace("\r", "")[:MAX_TEXT]
         elif key == "mode":
             state["mode"] = "s" if value == "t" else value if value in MODES else state["mode"]
-        elif key == "font" and value in FONTS:
+        elif key == "font" and value in FONT_NAMES:
             state["font"] = value
         elif key == "scale":
             state["scale"] = clamp(int(value), 1, MAX_SCALE)
@@ -784,6 +845,8 @@ class TextDisplay:
         info["index"] = self.index
         info["w"] = DISPLAY_WIDTH
         info["h"] = DISPLAY_HEIGHT
+        if _font_errors:
+            info["font_errors"] = _font_errors
 
         return json.dumps(info)
 
@@ -888,7 +951,7 @@ class TextDisplay:
 
     def rebuild(self):
         state = self.state
-        font = FONTS[state["font"]]
+        font = text_font(state["font"])
         scale = state["scale"]
         shadow = self._has_shadow(state)
         mode = state["mode"]
@@ -1192,7 +1255,7 @@ def web_save(request):
 @ampule.route("/glyphs", method="GET")
 def web_glyphs(request):
     # The page's preview draws with the device's own fonts, fetched a few characters at a time.
-    font = FONTS.get(request.params.get("font"), font_large)
+    font = text_font(request.params.get("font"))
     chars = ampule.url_decoder(request.params.get("c", "")) + "_"
     glyphs = {}
     for char in chars:

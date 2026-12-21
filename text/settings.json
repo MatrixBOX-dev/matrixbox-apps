@@ -49,14 +49,31 @@
        "Mini"
       ],
       [
+       "compact",
+       "Compact"
+      ],
+      [
        "small",
        "Small"
       ],
       [
+       "bold",
+       "Bold"
+      ],
+      [
        "large",
        "Large"
+      ],
+      [
+       "tall",
+       "Tall"
+      ],
+      [
+       "clock",
+       "Clock (digits)"
       ]
-     ]
+     ],
+     "hint": "Compact, Bold, Tall and Clock are downloaded the first time they are chosen. Clock has digits and a few letters."
     },
     {
      "key": "scale",
