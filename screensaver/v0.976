@@ -6,5 +6,6 @@
   "v0.972": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v0.973": ["Ready for the MatrixBOX phone app: the effect and its settings can be shown and changed from the app (needs system 1.032)"],
   "v0.974": ["The phone app shows the saved Aquarium and Fireworks settings also while the other effect runs (it showed the standard values)"],
-  "v0.975": ["New effect: Fire. Flames burn along the bottom of the board, in red, blue or green: choose the color on the app's page, in the phone app or with a short press on the button"]
+  "v0.975": ["New effect: Fire. Flames burn along the bottom of the board, in red, blue or green: choose the color on the app's page, in the phone app or with a short press on the button"],
+  "v0.976": ["Aquarium: new graphics for bigger boards. Larger fish with fins, markings and a moving tail, a school of neon tetras, light rays and a shimmering surface, swaying kelp, coral, rocks and a treasure chest that opens and lets out bubbles. It also runs about four times as smoothly as before"]
 }

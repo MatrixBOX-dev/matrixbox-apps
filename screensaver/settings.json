@@ -62,7 +62,8 @@
       "clown",
       "tang",
       "blue",
-      "pink"
+      "pink",
+      "neon"
      ],
      "options": [
       [
@@ -80,6 +81,10 @@
       [
        "pink",
        "Pink fish"
+      ],
+      [
+       "neon",
+       "Neon tetras"
       ]
      ],
      "hint": "At least one",
