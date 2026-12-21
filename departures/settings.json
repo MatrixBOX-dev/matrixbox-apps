@@ -57,6 +57,13 @@
      "label": "Own Rejseplanen API key",
      "max": 64,
      "hint": "Optional, for Denmark (Rejseplanen live). Rejseplanen limits the live data, so with your own key the board gets it directly. Register at rejseplanen.dk."
+    },
+    {
+     "key": "romaji",
+     "type": "switch",
+     "label": "Japanese names in Latin letters",
+     "default": 0,
+     "hint": "Only for stations in Japan: station names and destinations in romaji, as Shibuya instead of 渋谷. Search the station again after changing this."
     }
    ]
   },
