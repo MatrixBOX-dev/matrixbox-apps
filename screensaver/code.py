@@ -95,7 +95,9 @@ def _phone_values():
     m = sys.modules.get(e)
     aq = m.cfg if m and e == "aquarium" else _saved("aquarium/aquasettings.txt")
     fw = m.fw_settings if m and e == "fireworks" else _saved("fireworks/fwsettings.txt")
+    fi = m.fire.settings() if m and e == "fire" else _saved("fire/firesettings.txt")
     v.update(fw)
+    v.update(fi)
     v.update(aq)
     if "fish_types" in aq:
         v["fish_list"] = [x for x in aq["fish_types"].split(",") if x]
@@ -120,6 +122,8 @@ def _phone_set(key, value):
         r.params = {"k": key, "v": str(value)}
         m.set_param(r)
         m.save_settings(r)
+    elif m and e == "fire" and key == "fire_color":
+        if not m.fire.choose_color(value): return "Unknown color"
     else:
         return "Choose this effect first"
     return None
@@ -147,6 +151,8 @@ while True:
 
     if effect == "aquarium":
         import aquarium
+    elif effect == "fire":
+        import fire
     elif effect == "fireworks":
         import fireworks
     elif effect == "rain":

@@ -1,9 +1,10 @@
 {
-  "description": "A collection of screensavers: fireworks, aquarium, rain, space and starcloud",
+  "description": "A collection of screensavers: fire, fireworks, aquarium, rain, space and starcloud",
   "emoji": "⏳",
   "system": "1.022",
   "v0.971": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
   "v0.972": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v0.973": ["Ready for the MatrixBOX phone app: the effect and its settings can be shown and changed from the app (needs system 1.032)"],
-  "v0.974": ["The phone app shows the saved Aquarium and Fireworks settings also while the other effect runs (it showed the standard values)"]
+  "v0.974": ["The phone app shows the saved Aquarium and Fireworks settings also while the other effect runs (it showed the standard values)"],
+  "v0.975": ["New effect: Fire. Flames burn along the bottom of the board, in red, blue or green: choose the color on the app's page, in the phone app or with a short press on the button"]
 }

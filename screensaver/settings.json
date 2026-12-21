@@ -15,6 +15,10 @@
        "Aquarium"
       ],
       [
+       "fire",
+       "Fire"
+      ],
+      [
        "fireworks",
        "Fireworks"
       ],
@@ -265,6 +269,37 @@
      "show_if": {
       "key": "effect",
       "equals": "fireworks"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Fire",
+   "settings": [
+    {
+     "key": "fire_color",
+     "type": "choice",
+     "label": "Color",
+     "hint": "You can also change the color with a short press on the button on the device",
+     "default": "red",
+     "options": [
+      [
+       "red",
+       "Red"
+      ],
+      [
+       "blue",
+       "Blue"
+      ],
+      [
+       "green",
+       "Green"
+      ]
+     ],
+     "live": true,
+     "show_if": {
+      "key": "effect",
+      "equals": "fire"
      }
     }
    ]
