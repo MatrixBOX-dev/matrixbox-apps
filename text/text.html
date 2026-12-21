@@ -40,6 +40,14 @@
 .dt-color{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
 .range-val{cursor:pointer;min-width:56px}
 [hidden]{display:none !important}
+.dt-msgs{display:flex;flex-direction:column;gap:6px}
+.dt-msg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:8px 10px;color:var(--text);font-family:inherit;font-size:.85rem;cursor:pointer}
+.dt-msg:hover{border-color:var(--muted)}
+.dt-msg.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+.dt-msg-n{font-weight:700;color:var(--muted);min-width:1.4em}
+.dt-msg-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dt-msg-t.empty{color:var(--muted);font-style:italic}
+.dt-msg .ic{color:var(--muted)}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -56,6 +64,7 @@
 <symbol id="i-scroll-v" viewBox="0 0 16 16"><path d="M8 1.8v12.4M5.3 4.5 8 1.8l2.7 2.7M5.3 11.5 8 14.2l2.7-2.7"/></symbol>
 <symbol id="i-left" viewBox="0 0 16 16"><path d="M13 8H3M7 4 3 8l4 4"/></symbol>
 <symbol id="i-right" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
 <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
 <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
 </defs>
@@ -71,7 +80,20 @@
 </div>
 
 <div class="card">
-<div class="section-title">Text</div>
+<div class="section-title">Messages</div>
+<div class="dt-msgs" id="msg-list"></div>
+<div class="dt-bar">
+<button class="btn btn-ghost btn-sm ibtn" id="msg-add" data-tip="Add a message" onclick="addMessage()"><svg class="ic"><use href="#i-plus"/></svg><span class="ib-t">Add</span></button>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-up" data-tip="Move up" onclick="moveMessage(-1)"><svg class="ic"><use href="#i-up"/></svg><span class="ib-t">Up</span></button>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-down" data-tip="Move down" onclick="moveMessage(1)"><svg class="ic"><use href="#i-down"/></svg><span class="ib-t">Down</span></button>
+<span class="nav-spacer"></span>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-del" data-tip="Delete this message" onclick="deleteMessage()"><svg class="ic"><use href="#i-trash"/></svg><span class="ib-t">Delete</span></button>
+</div>
+<div class="field-help" id="msg-help">Messages take turns on the display, each with its own text and settings: a scrolling one runs through its Repeat times, a standing one shows for its seconds. Empty messages are skipped. The board shows the message you pick or change.</div>
+</div>
+
+<div class="card">
+<div class="section-title" id="text-title">Text</div>
 <div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type or paste a message. New lines start a new line on the display, except when it scrolls sideways."></div>
 <div class="dt-hint" id="hint"></div>
 <div class="dt-bar">
@@ -103,6 +125,22 @@
 <div class="range-wrap">
 <input type="range" id="scale" min="1" max="6" step="1">
 <span class="range-val" id="scale-val"></span>
+</div>
+<div id="seconds-box">
+<label for="seconds">Show for</label>
+<div class="range-wrap">
+<input type="range" id="seconds" min="1" max="60" step="1">
+<span class="range-val" id="seconds-val"></span>
+</div>
+<div class="field-help">Before the next message, or per page when the text is taller than the display.</div>
+</div>
+<div id="repeat-box">
+<label for="repeat">Repeat</label>
+<div class="range-wrap">
+<input type="range" id="repeat" min="1" max="20" step="1">
+<span class="range-val" id="repeat-val"></span>
+</div>
+<div class="field-help">Times the text scrolls through before the next message.</div>
 </div>
 </div>
 
@@ -168,12 +206,15 @@ display with the same JSON. Base URL: <code id="api-base"></code></p>
 
 <div class="api-route">
 <div class="route"><span class="verb verb-get">GET</span><span class="path">/state</span></div>
-<p>The current settings, with the same keys as below, plus the panel size in <code>w</code> and <code>h</code>.</p>
+<p>All messages in <code>messages</code> (each with the keys below), the one on the display in
+<code>index</code>, the panel size in <code>w</code> and <code>h</code>, and the first message's keys at the top level.</p>
 </div>
 
 <div class="api-route">
 <div class="route"><span class="verb verb-post">POST</span><span class="path">/state</span></div>
-<p>Changes any of the settings at once and answers with the new state. Keys left out stay as they are.
+<p>Changes any settings of one message at once, shows that message and answers with the new state.
+<code>index</code> picks the message (0 is the first, also when left out); keys left out stay as they are.
+<code>{"messages": [..], "index": 0}</code> replaces all messages instead (up to 20, 4000 characters in all).
 Changes are shown right away but not kept over a restart until <code>/save</code>.</p>
 <pre>{
   "text": "Hello\nworld",       // \n starts a new line
@@ -188,7 +229,10 @@ Changes are shown right away but not kept over a restart until <code>/save</code
   "reverse": 1,                 // 1 or 0, flips the scroll direction
   "color": "#ff8a1f",           // text color
   "shadow": "#000000",          // shadow color, black is off
-  "colors": [[0, 5, "#00ff00"]] // [start, end, color] by character, new text clears them
+  "colors": [[0, 5, "#00ff00"]], // [start, end, color] by character, new text clears them
+  "repeat": 1,                  // times a scrolling message runs through before the next one
+  "seconds": 4,                 // how long a static message (or each of its pages) shows
+  "index": 0                    // which message: 0 is the first
 }</pre>
 </div>
 
@@ -201,7 +245,7 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <script>
 // The preview lays text out with the same rules as the device (TextLayout and
 // TextDisplay in code.py): keep the two in step.
-var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7,MAX_TEXT=4000,PAGE_SECONDS=4,GAP="   ";
+var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7,MAX_TEXT=4000,MAX_MESSAGES=20,GAP="   ",MSGS=[],SEL=0;
 var position=0,lastFrame=0,scene=null,sceneKey="",sceneText=null,page=0,pageTime=0;
 var saveTimer=null,textTimer=null,saving=false;
 var $=function(id){return document.getElementById(id)};
@@ -232,10 +276,61 @@ if(window._toast)_toast("Settings could not be saved: "+e.message,"error");
 }
 function retrySave(){if($("status").classList.contains("failed"))save()}
 
+function failed(e){if(window._toast)_toast("The display didn't take the change: "+e.message,"error")}
+// Changes are for the message picked in the list (and the board shows it).
 function update(changes){
-for(var k in changes)S[k]=changes[k];
-syncUI();redraw();
-post("/state",changes).then(scheduleSave,function(e){if(window._toast)_toast("The display didn't take the change: "+e.message,"error")});
+for(var k in changes){S[k]=changes[k];MSGS[SEL][k]=changes[k]}
+syncUI();redraw();renderList();
+var body={index:SEL};for(var k in changes)body[k]=changes[k];
+post("/state",body).then(scheduleSave,failed);
+}
+
+// ---- messages ----
+function renderList(){
+var box=$("msg-list");box.innerHTML="";
+MSGS.forEach(function(m,i){
+var b=document.createElement("button"),t=(i===SEL?draft().text:m.text).replace(/\s+/g," ").trim();
+b.className="dt-msg"+(i===SEL?" on":"");
+b.innerHTML='<span class="dt-msg-n">'+(i+1)+'</span><span class="dt-msg-t'+(t?'':' empty')+'"></span><svg class="ic"><use href="#'+(m.mode==="s"?"i-static":m.mode==="h"?"i-scroll-h":"i-scroll-v")+'"/></svg>';
+b.querySelector(".dt-msg-t").textContent=t?t.slice(0,80):"Empty";
+b.onclick=function(){pickMessage(i)};
+box.appendChild(b);
+});
+$("msg-add").disabled=MSGS.length>=MAX_MESSAGES;$("msg-del").disabled=MSGS.length<2;
+$("msg-up").disabled=SEL===0;$("msg-down").disabled=SEL===MSGS.length-1;
+$("text-title").textContent=MSGS.length>1?"Text of message "+(SEL+1):"Text";
+}
+// Shows message i in the editor and the settings.
+function showMessage(i){
+SEL=i;var w=S.w,h=S.h;S=JSON.parse(JSON.stringify(MSGS[i]));S.w=w;S.h=h;
+var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
+sceneKey="";sceneText=null;page=0;syncUI();redraw();renderList();
+}
+// A text typed but not sent yet goes with it before another message is picked.
+function keepDraft(){if(draftKey(draft())!==SENT)sendText()}
+function pickMessage(i){
+if(i===SEL)return;
+keepDraft();showMessage(i);
+post("/state",{index:i}).catch(failed);
+}
+function sendMessages(i){
+showMessage(i);
+post("/state",{messages:MSGS,index:i}).then(scheduleSave,failed);
+}
+function addMessage(){
+if(MSGS.length>=MAX_MESSAGES)return;
+keepDraft();
+// A new message takes the settings of the one picked, with no text yet.
+var m=JSON.parse(JSON.stringify(MSGS[SEL]));m.text="";m.colors=[];
+MSGS.splice(SEL+1,0,m);sendMessages(SEL+1);editor.focus();
+}
+function moveMessage(d){
+var j=SEL+d;if(j<0||j>=MSGS.length)return;
+keepDraft();var m=MSGS.splice(SEL,1)[0];MSGS.splice(j,0,m);sendMessages(j);
+}
+function deleteMessage(){
+if(MSGS.length<2)return;
+MSGS.splice(SEL,1);sendMessages(Math.min(SEL,MSGS.length-1));
 }
 
 // ---- text: colored parts are spans in the box; the device gets plain text plus color runs ----
@@ -312,6 +407,7 @@ function sendText(){var d=draft();SENT=draftKey(d);update({text:d.text,colors:d.
 function clearText(){editor.textContent="";selection=[0,0];onText()}
 function onText(){
 var n=readEditor().chars.length;
+if(MSGS.length)renderList();
 if(n>MAX_TEXT)$("hint").textContent="The board shows the first "+MAX_TEXT+" characters ("+n+" now).";
 else if(/^The board shows the first/.test($("hint").textContent))$("hint").textContent="";
 redraw();
@@ -398,7 +494,7 @@ var r=$(id);
 r.addEventListener("input",function(){S[id]=Number(r.value);syncUI();redraw()});
 r.addEventListener("change",function(){var c={};c[id]=Number(r.value);update(c)});
 }
-["scale","offset_x","offset_y","speed"].forEach(bindRange);
+["scale","offset_x","offset_y","speed","seconds","repeat"].forEach(bindRange);
 ["offset_x","offset_y"].forEach(function(id){$(id+"-val").addEventListener("click",function(){var c={};c[id]=0;update(c)})});
 ["color","shadow"].forEach(function(id){
 $(id).addEventListener("input",function(){S[id]=this.value;redraw()});
@@ -420,11 +516,15 @@ $("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
 $("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
 $("offset_y").min=-S.h;$("offset_y").max=S.h;$("offset_y").value=S.offset_y;$("offset_y-val").textContent=S.offset_y;
 $("speed").value=S.speed;$("speed-val").textContent=S.speed+" px/s";
+$("seconds").value=S.seconds;$("seconds-val").textContent=S.seconds+" s";
+$("repeat").value=S.repeat;$("repeat-val").textContent=S.repeat+"×";
 $("color").value=S.color;$("shadow").value=S.shadow;
 // Only the settings that move the text in the current mode are shown.
 $("offset-x-box").hidden=m==="h";
 $("valign-box").hidden=m==="v";$("offset-y-box").hidden=m==="v";
 $("motion-box").hidden=m==="s";
+// Seconds: per message, and per page of a static text taller than the display.
+$("seconds-box").hidden=m!=="s";$("repeat-box").hidden=m==="s"||MSGS.length<2;
 var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
@@ -679,7 +779,7 @@ ctx.beginPath();ctx.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.4,0,6.2832);ctx.fill();
 function tick(now){
 if(S&&scene&&S.mode==="s"&&scene.pages.length>1){
 pageTime+=Math.min((now-(lastFrame||now))/1000,.1);
-if(pageTime>=PAGE_SECONDS){pageTime=0;page=(page+1)%scene.pages.length;paint()}
+if(pageTime>=S.seconds){pageTime=0;page=(page+1)%scene.pages.length;paint()}
 }
 if(S&&scene&&S.mode!=="s"){
 var seconds=Math.min((now-(lastFrame||now))/1000,.1),screen=S.mode==="h"?S.w:S.h,block=S.mode==="h"?scene.bw:scene.bh;
@@ -691,8 +791,8 @@ lastFrame=now;requestAnimationFrame(tick);
 }
 
 fetch("/state").then(function(r){return r.json()}).then(function(j){
-S=j;var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
-syncUI();redraw();setStatus("saved","Saved");
+S={w:j.w,h:j.h};MSGS=j.messages;
+showMessage(Math.min(j.index||0,MSGS.length-1));setStatus("saved","Saved");
 requestAnimationFrame(tick);
 });
 </script>

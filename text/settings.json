@@ -11,7 +11,7 @@
      "multiline": true,
      "max": 4000,
      "placeholder": "Type a message",
-     "hint": "New lines start a new line on the display, except when it scrolls sideways. Colours for parts of the text are set on the board's page."
+     "hint": "The first message: more messages, each with its own settings, are added on the board's page. New lines start a new line on the display, except when it scrolls sideways. Colours for parts of the text are set on the board's page."
     }
    ]
   },
@@ -136,6 +136,34 @@
      "show_if": {
       "key": "mode",
       "not": "v"
+     }
+    },
+    {
+     "key": "seconds",
+     "type": "range",
+     "label": "Show for",
+     "default": 4,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "hint": "Seconds, when the text stands still: how long it shows before the next message, or each page of a text taller than the display.",
+     "show_if": {
+      "key": "mode",
+      "equals": "s"
+     }
+    },
+    {
+     "key": "repeat",
+     "type": "range",
+     "label": "Repeat",
+     "default": 1,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "hint": "Times the text scrolls through before the next message.",
+     "show_if": {
+      "key": "mode",
+      "not": "s"
      }
     },
     {

@@ -54,7 +54,9 @@ MIN_SPEED, MAX_SPEED = 1, 200  # panel pixels per second
 MAX_COLORS = 7    # own colors for parts of the text, each needing a palette slot
 MAX_RUNS = 500    # colored stretches kept, so a pasted rainbow can't exhaust memory
 MAX_TEXT = 4000   # characters kept; the phone app's limit too
-PAGE_SECONDS = 4  # static text taller than the screen shows a page this long
+MAX_MESSAGES = 20 # messages shown in turn, each with its own settings
+MAX_REPEAT = 20   # times a scrolling message runs through before the next one
+MAX_SECONDS = 60  # seconds a static message (or each of its pages) shows
 _GAP = [32] * 3   # spaces where line breaks were, when everything scrolls sideways on one line
 _PIECE_WIDTH = 48 # text is drawn in runs this wide (font pixels), only those on the screen
 
@@ -571,18 +573,29 @@ class TextLayout:
         return indexes, slots
 
 
+# A message's settings when nothing else is given.
+DEFAULTS = {
+    "text": "", "mode": "h", "font": "large", "scale": 1,
+    "align": "center", "valign": "top", "offset_x": 0, "offset_y": 0,
+    "speed": 60, "reverse": 1, "color": "#ffffff", "shadow": "#000000",
+    "colors": [],    # [start, end, "#rrggbb"] runs over text, in characters
+    "repeat": 1,     # times a scrolling message runs through, when there are more messages
+    "seconds": 4,    # how long a static message (or each of its pages) shows
+}
+
+
 class TextDisplay:
-    """The app's settings and the scene drawn from them: a cropped bitmap of the
-    text, placed (and moved, when scrolling) in panel pixels."""
+    """The app's messages and the scene drawn from the one on screen: pieces of the
+    text, placed (and moved, when scrolling) in panel pixels. With more than one
+    message they take turns: a scrolling message runs through its repeat times, a
+    static one shows its seconds (per page, when it is taller than the screen)."""
 
     def __init__(self):
-        self.state = {
-            "text": "http://" + str(wifi.radio.ipv4_address),
-            "mode": "h", "font": "large", "scale": 1,
-            "align": "center", "valign": "top", "offset_x": 0, "offset_y": 0,
-            "speed": 60, "reverse": 1, "color": "#ffffff", "shadow": "#000000",
-            "colors": [],  # [start, end, "#rrggbb"] runs over text, in characters
-        }
+        first = dict(DEFAULTS)
+        first["text"] = "http://" + str(wifi.radio.ipv4_address)
+        self.messages = [first]
+        self.index = 0         # the message on screen
+        self.passes = 0        # times the message on screen has run through
         self.palette = displayio.Palette(_PALETTE_SIZE)
         self.palette[0] = 0x000000
         self.palette.make_transparent(0)   # pieces overlap by the shadow's pixel
@@ -605,12 +618,72 @@ class TextDisplay:
         self.block_height = 1
         self.position = 0.0    # scroll position along the moving axis, in panel pixels
 
+    @property
+    def state(self):
+        return self.messages[self.index]
+
     # ---- settings ----
 
-    def apply(self, changes):
-        """Validates and applies partial settings, redrawing only as much as they need."""
+    @staticmethod
+    def _message(values):
+        """A message from saved or sent settings, every value checked."""
+        message = dict(DEFAULTS)
+        if isinstance(values, dict):
+            for key, value in values.items():
+                if key in message:
+                    try:
+                        TextDisplay._apply_one(message, key, value)
+                    except (ValueError, TypeError):
+                        pass
+
+        return message
+
+    def _fit_total(self, keep):
+        """Keeps all texts together within MAX_TEXT, cutting from the message keep."""
+        others = sum(len(m["text"]) for i, m in enumerate(self.messages) if i != keep)
+        message = self.messages[keep]
+        if others + len(message["text"]) > MAX_TEXT:
+            message["text"] = message["text"][:max(0, MAX_TEXT - others)]
+
+    def apply(self, changes, index=0):
+        """Validates and applies partial settings to message index (the first when not
+        given), and shows that message, redrawing only as much as the changes need.
+        {"messages": [..]} replaces the whole list instead."""
+        if "messages" in changes:
+            sent = changes["messages"]
+            if not isinstance(sent, list):
+                raise ValueError("messages must be a list")
+            messages = [self._message(values) for values in sent[:MAX_MESSAGES]] or [dict(DEFAULTS)]
+            self.messages = messages
+            for keep in range(len(messages)):
+                self._fit_total(keep)
+            self.index = clamp(int(index), 0, len(messages) - 1)
+            self._show_message()
+            return
+
+        index = clamp(int(index), 0, len(self.messages) - 1)
+        if index != self.index:
+            self.index = index
+            self._apply_message(changes)
+            self._show_message()
+            return
+
+        if self._apply_message(changes):
+            self.passes = 0
+            self.rebuild()
+            return
+
+        self._apply_colors()
+        if changes.get("reverse") is not None and self.state["reverse"] != self._before_reverse:
+            self._reset_motion()
+
+        self._place()
+
+    def _apply_message(self, changes):
+        """Applies changes to the message on screen; True when it must be drawn again."""
         state = self.state
         before = dict(state)
+        self._before_reverse = state["reverse"]
         if "text" in changes and "colors" not in changes:
             # Colors are positions in the old text; they'd land on the wrong letters.
             changes = dict(changes)
@@ -619,21 +692,45 @@ class TextDisplay:
             self.show_end = True   # static text that needs pages starts on the last, just typed
 
         for key, value in changes.items():
+            if key == "index":
+                continue
             try:
                 self._apply_one(state, key, value)
             except (ValueError, TypeError):
                 print("text: ignored", key, "=", value)
 
+        if "text" in changes:
+            self._fit_total(self.index)
+
         redraw_keys = ("text", "colors", "mode", "font", "scale", "align")
-        if any(state[key] != before[key] for key in redraw_keys) or self._has_shadow(state) != self._has_shadow(before):
-            self.rebuild()
-            return
+        return any(state[key] != before[key] for key in redraw_keys) or self._has_shadow(state) != self._has_shadow(before)
 
-        self._apply_colors()
-        if state["reverse"] != before["reverse"]:
-            self._reset_motion()
+    def _show_message(self):
+        self.passes = 0
+        self.page = 0
+        self.rebuild()
 
-        self._place()
+    def _has_text(self, message):
+        return bool(message["text"].strip())
+
+    def next_message(self):
+        """Shows the next message that has text (the same one when it is the only one)."""
+        count = len(self.messages)
+        for step in range(1, count + 1):
+            index = (self.index + step) % count
+            if self._has_text(self.messages[index]) or step == count:
+                break
+        if index == self.index:
+            self.passes = 0
+            return False
+
+        self.index = index
+        self.show_end = False
+        self._show_message()
+        return True
+
+    def _taking_turns(self):
+        return len(self.messages) > 1
 
     @staticmethod
     def _apply_one(state, key, value):
@@ -657,6 +754,10 @@ class TextDisplay:
             state["speed"] = clamp(int(value), MIN_SPEED, MAX_SPEED)
         elif key == "reverse":
             state["reverse"] = 1 if int(value) else 0
+        elif key == "repeat":
+            state["repeat"] = clamp(int(value), 1, MAX_REPEAT)
+        elif key == "seconds":
+            state["seconds"] = clamp(int(value), 1, MAX_SECONDS)
         elif key in ("color", "shadow"):
             color = parse_hex_color(str(value))
             if color:
@@ -677,7 +778,10 @@ class TextDisplay:
         return state["shadow"] != "#000000"
 
     def to_json(self):
-        info = dict(self.state)
+        # The first message's settings at the top level too, as before there were messages.
+        info = dict(self.messages[0])
+        info["messages"] = self.messages
+        info["index"] = self.index
         info["w"] = DISPLAY_WIDTH
         info["h"] = DISPLAY_HEIGHT
 
@@ -692,8 +796,11 @@ class TextDisplay:
             # regardless of filename. json.dumps(obj) + a single f.write() call
             # is the pattern already proven to work here, so build the full
             # string first and write it once.
-            saved = dict(self.state)
-            saved["version"] = 2
+            # The first message also at the top level: the phone app reads and writes those
+            # keys in this file while the app isn't running (they win when loading).
+            saved = dict(self.messages[0])
+            saved["version"] = 3
+            saved["messages"] = self.messages
             with open(SETTINGS_FILE, "w") as f:
                 f.write(json.dumps(saved))
         except Exception as e:
@@ -716,15 +823,22 @@ class TextDisplay:
             print("text: load failed (using defaults):", e)
             return
 
-        if saved.get("version") != 2:
-            saved = self._migrate(saved)
+        if saved.get("version") == 3:
+            messages = saved.get("messages") or [{}]
+            if isinstance(messages, list) and messages and isinstance(messages[0], dict):
+                first = dict(messages[0])
+                first.update((key, saved[key]) for key in DEFAULTS if key in saved)
+                messages = [first] + messages[1:]
+        elif saved.get("version") == 2:
+            messages = [saved]
+        else:
+            messages = [self._migrate(saved)]
 
-        for key, value in saved.items():
-            if key in self.state:
-                try:
-                    self._apply_one(self.state, key, value)
-                except (ValueError, TypeError):
-                    pass
+        if isinstance(messages, list):
+            self.messages = [self._message(values) for values in messages[:MAX_MESSAGES]] or [dict(DEFAULTS)]
+            for keep in range(len(self.messages)):
+                self._fit_total(keep)
+            self.index = 0
 
     @staticmethod
     def _migrate(saved):
@@ -983,12 +1097,19 @@ class TextDisplay:
         """Moves scrolling text on by the time since the last frame."""
         mode = self.state["mode"]
         if mode == "s":
-            if len(self.pages) > 1:
+            # Each page (or the whole text, when it fits) shows the message's seconds; taking
+            # turns with other messages, the next one comes once every page has shown.
+            turns = self._taking_turns()
+            if len(self.pages) > 1 or turns:
                 self.page_time += seconds
-                if self.page_time >= PAGE_SECONDS:
+                if self.page_time >= self.state["seconds"]:
                     self.page_time = 0.0
-                    self.page = (self.page + 1) % len(self.pages)
-                    self._place()
+                    self.passes += 1
+                    if turns and self.passes >= max(1, len(self.pages)) and self.next_message():
+                        return
+                    if len(self.pages) > 1:
+                        self.page = (self.page + 1) % len(self.pages)
+                        self._place()
             return
 
         if mode == "h":
@@ -997,19 +1118,31 @@ class TextDisplay:
             screen, block = DISPLAY_HEIGHT, self.block_height
 
         distance = self.state["speed"] * seconds
+        through = False
         if self.state["reverse"]:
             self.position -= distance
             if self.position <= -block:
                 self.position += screen + block
+                through = True
         else:
             self.position += distance
             if self.position >= screen:
                 self.position -= screen + block
+                through = True
+
+        if through and self._taking_turns():
+            # Run through: off the screen, so the next message can take over.
+            self.passes += 1
+            if self.passes >= self.state["repeat"] and self.next_message():
+                return
 
         self._place()
 
     def next_mode(self):
-        self.apply({"mode": MODES[(MODES.index(self.state["mode"]) + 1) % len(MODES)]})
+        """Button 1: the next message, or with only one message, the next mode."""
+        if self._taking_turns() and self.next_message():
+            return
+        self.apply({"mode": MODES[(MODES.index(self.state["mode"]) + 1) % len(MODES)]}, self.index)
 
 
 text_display = TextDisplay()
@@ -1036,8 +1169,12 @@ def web_state(request):
 @ampule.route("/state", method="POST")
 def web_update(request):
     try:
-        text_display.apply(json.loads(request.body or "{}"))
-    except ValueError as e:
+        changes = json.loads(request.body or "{}")
+        if not isinstance(changes, dict):
+            raise ValueError("send a JSON object")
+        # "index": which message the changes are for (and to show), the first when left out.
+        text_display.apply(changes, changes.get("index", 0))
+    except (ValueError, TypeError) as e:
         return (400, _JSON, json.dumps({"error": str(e)}))
 
     return (200, _JSON, text_display.to_json())
@@ -1166,10 +1303,11 @@ text_display.rebuild()
 # The MatrixBOX phone app (system 1.032+) reads and changes these settings (see
 # settings.json); a change takes the same path as one from the web page.
 _PHONE_KEYS = ("text", "mode", "font", "scale", "align", "valign", "offset_x",
-               "offset_y", "speed", "reverse", "color", "shadow")
+               "offset_y", "speed", "reverse", "color", "shadow", "seconds", "repeat")
 
 def _phone_values():
-    return dict((key, text_display.state[key]) for key in _PHONE_KEYS)
+    # The phone app shows the first message; more messages are set on the board's page.
+    return dict((key, text_display.messages[0][key]) for key in _PHONE_KEYS)
 
 def _phone_set(key, value):
     if key not in _PHONE_KEYS:
