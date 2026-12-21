@@ -104,11 +104,17 @@
 
 <div class="card">
 <div class="section-title">Display</div>
-<div class="seg" id="seg-mode">
-<button data-v="s"><svg class="ic"><use href="#i-static"/></svg>Static</button>
-<button data-v="h" title="Scroll horizontally"><svg class="ic"><use href="#i-scroll-h"/></svg>Scroll</button>
-<button data-v="v" title="Scroll vertically"><svg class="ic"><use href="#i-scroll-v"/></svg>Scroll</button>
-</div>
+<label for="mode" style="margin-top:0">Mode</label>
+<select id="mode">
+<option value="s">Static</option>
+<option value="h">Scroll sideways</option>
+<option value="v">Scroll up or down</option>
+<option value="type">Typewriter</option>
+<option value="slide">Slide in and stop</option>
+<option value="bounce">Bounce</option>
+<option value="word">Word by word</option>
+</select>
+<div class="field-help" id="mode-help"></div>
 <label for="font">Font</label>
 <select id="font">
 <option value="mini">Mini</option>
@@ -126,12 +132,12 @@
 <span class="range-val" id="scale-val"></span>
 </div>
 <div id="seconds-box">
-<label for="seconds">Show for</label>
+<label for="seconds" id="seconds-label">Show for</label>
 <div class="range-wrap">
 <input type="range" id="seconds" min="1" max="60" step="1">
 <span class="range-val" id="seconds-val"></span>
 </div>
-<div class="field-help">Before the next message, or per page when the text is taller than the display.</div>
+<div class="field-help" id="seconds-help"></div>
 </div>
 <div id="repeat-box">
 <label for="repeat">Repeat</label>
@@ -139,7 +145,7 @@
 <input type="range" id="repeat" min="1" max="20" step="1">
 <span class="range-val" id="repeat-val"></span>
 </div>
-<div class="field-help">Times the text scrolls through before the next message.</div>
+<div class="field-help">Times the text runs through before the next message.</div>
 </div>
 </div>
 
@@ -175,12 +181,23 @@
 <span class="range-val" id="offset_y-val" title="Reset"></span>
 </div>
 </div>
-<div id="motion-box">
+<div id="side-box">
+<label>Comes in from</label>
+<div class="seg" id="seg-side">
+<button data-v="right">Right</button>
+<button data-v="left">Left</button>
+<button data-v="bottom">Bottom</button>
+<button data-v="top">Top</button>
+</div>
+</div>
+<div id="dir-box">
 <label>Direction</label>
 <div class="seg" id="seg-reverse">
 <button data-v="1" id="dir-a"></button>
 <button data-v="0" id="dir-b"></button>
 </div>
+</div>
+<div id="speed-box">
 <label for="speed">Speed</label>
 <div class="range-wrap">
 <input type="range" id="speed" min="1" max="200" step="1">
@@ -196,6 +213,26 @@
 <label class="dt-color" style="margin:0;text-transform:none;letter-spacing:0"><input type="color" id="shadow">Shadow</label>
 </div>
 <div class="field-help">A black shadow is off: it can't light up on the display.</div>
+</div>
+
+<div class="card">
+<div class="section-title">Effect</div>
+<select id="effect">
+<option value="none">None</option>
+<option value="blink">Blink</option>
+<option value="pulse">Pulse</option>
+<option value="rainbow">Rainbow</option>
+</select>
+<div class="field-help" id="effect-help"></div>
+<div id="rate-box">
+<label for="rate">Rate</label>
+<div class="range-wrap">
+<input type="range" id="rate" min="1" max="10" step="1">
+<span class="range-val" id="rate-val"></span>
+</div>
+</div>
+<div id="fade-box" class="toggle-row" style="margin-top:12px"><span class="toggle-label">Fade between messages</span>
+<label class="switch"><input type="checkbox" id="fade"><span class="slider"></span></label></div>
 </div>
 
 <details class="card dt-api">
@@ -217,20 +254,24 @@ display with the same JSON. Base URL: <code id="api-base"></code></p>
 Changes are shown right away but not kept over a restart until <code>/save</code>.</p>
 <pre>{
   "text": "Hello\nworld",       // \n starts a new line
-  "mode": "s",                  // s static, h scroll sideways, v scroll up
+  "mode": "s",                  // s static, h scroll sideways, v scroll up, type, slide, bounce, word
   "font": "small",              // mini, compact, small, bold, large, tall or clock
   "scale": 2,                   // 1 to 6
   "align": "left",              // left, center or right
   "valign": "middle",           // top, middle or bottom
   "offset_x": 0,                // pixels, up to the panel width either way
   "offset_y": 0,                // pixels, up to the panel height either way
-  "speed": 60,                  // scroll speed, 1 to 200 pixels per second
+  "speed": 60,                  // 1 to 200: pixels a second, letters a second (type), words a minute (word)
   "reverse": 1,                 // 1 or 0, flips the scroll direction
   "color": "#ff8a1f",           // text color
   "shadow": "#000000",          // shadow color, black is off
   "colors": [[0, 5, "#00ff00"]], // [start, end, color] by character, new text clears them
   "repeat": 1,                  // times a scrolling message runs through before the next one
-  "seconds": 4,                 // how long a static message (or each of its pages) shows
+  "seconds": 4,                 // how long a static message (or each page) shows; hold; bounce pause
+  "effect": "none",             // none, blink, pulse or rainbow
+  "rate": 5,                    // effect rate, 1 to 10
+  "fade": 0,                    // 1 fades out and in when the next message takes over
+  "side": "right",              // slide in from right, left, bottom or top
   "index": 0                    // which message: 0 is the first
 }</pre>
 </div>
@@ -246,6 +287,7 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 // TextDisplay in code.py): keep the two in step.
 var S=null,FONTS={},FONT_ERRORS={},SENT="",MAX_COLORS=7,MAX_TEXT=4000,MAX_MESSAGES=20,GAP="   ",MSGS=[],SEL=0;
 var position=0,lastFrame=0,scene=null,sceneKey="",sceneText=null,page=0,pageTime=0;
+var phase="",phaseTime=0,travel=0,shift=[0,0],revealed=0,effectTime=0;
 var saveTimer=null,textTimer=null,saving=false,textQueue=[],textBusy=false;
 var $=function(id){return document.getElementById(id)};
 $("api-base").textContent=location.origin+"/";
@@ -293,7 +335,7 @@ var box=$("msg-list");box.innerHTML="";
 MSGS.forEach(function(m,i){
 var b=document.createElement("button"),t=(i===SEL?draft().text:m.text).replace(/\s+/g," ").trim();
 b.className="dt-msg"+(i===SEL?" on":"");
-b.innerHTML='<span class="dt-msg-n">'+(i+1)+'</span><span class="dt-msg-t'+(t?'':' empty')+'"></span><svg class="ic"><use href="#'+(m.mode==="s"?"i-static":m.mode==="h"?"i-scroll-h":"i-scroll-v")+'"/></svg>';
+b.innerHTML='<span class="dt-msg-n">'+(i+1)+'</span><span class="dt-msg-t'+(t?'':' empty')+'"></span><svg class="ic"><use href="#'+(m.mode==="v"?"i-scroll-v":m.mode==="h"||m.mode==="bounce"?"i-scroll-h":"i-static")+'"/></svg>';
 b.querySelector(".dt-msg-t").textContent=t?t.slice(0,80):"Empty";
 b.onclick=function(){pickMessage(i)};
 box.appendChild(b);
@@ -496,14 +538,17 @@ var b=e.target.closest("button");if(!b)return;
 var c={};c[key]=parse?parse(b.dataset.v):b.dataset.v;update(c);
 });
 }
-bindSeg("seg-mode","mode");$("font").addEventListener("change",function(){update({font:this.value})});bindSeg("seg-align","align");
+$("mode").addEventListener("change",function(){update({mode:this.value})});bindSeg("seg-side","side");
+$("effect").addEventListener("change",function(){update({effect:this.value})});
+$("fade").addEventListener("change",function(){update({fade:this.checked?1:0})});
+$("font").addEventListener("change",function(){update({font:this.value})});bindSeg("seg-align","align");
 bindSeg("seg-valign","valign");bindSeg("seg-reverse","reverse",Number);
 function bindRange(id){
 var r=$(id);
 r.addEventListener("input",function(){S[id]=Number(r.value);syncUI();redraw()});
 r.addEventListener("change",function(){var c={};c[id]=Number(r.value);update(c)});
 }
-["scale","offset_x","offset_y","speed","seconds","repeat"].forEach(bindRange);
+["scale","offset_x","offset_y","speed","seconds","repeat","rate"].forEach(bindRange);
 ["offset_x","offset_y"].forEach(function(id){$(id+"-val").addEventListener("click",function(){var c={};c[id]=0;update(c)})});
 ["color","shadow"].forEach(function(id){
 $(id).addEventListener("input",function(){S[id]=this.value;redraw()});
@@ -519,21 +564,28 @@ $(id).innerHTML='<svg class="ic"><use href="#'+icon+'"/></svg>'+text;
 }
 function syncUI(){
 var m=S.mode;
-setSeg("seg-mode",m);$("font").value=S.font;setSeg("seg-align",S.align);
+$("mode").value=m;setSeg("seg-side",S.side);$("font").value=S.font;$("effect").value=S.effect;$("fade").checked=!!S.fade;setSeg("seg-align",S.align);
 setSeg("seg-valign",S.valign);setSeg("seg-reverse",S.reverse);
 $("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
 $("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
 $("offset_y").min=-S.h;$("offset_y").max=S.h;$("offset_y").value=S.offset_y;$("offset_y-val").textContent=S.offset_y;
-$("speed").value=S.speed;$("speed-val").textContent=S.speed+" px/s";
+$("speed").value=S.speed;$("speed-val").textContent=S.speed+(m==="type"?" letters/s":m==="word"?" words/min":" px/s");
+$("rate").value=S.rate;$("rate-val").textContent=S.rate;
 $("seconds").value=S.seconds;$("seconds-val").textContent=S.seconds+" s";
 $("repeat").value=S.repeat;$("repeat-val").textContent=S.repeat+"×";
 $("color").value=S.color;$("shadow").value=S.shadow;
-// Only the settings that move the text in the current mode are shown.
-$("offset-x-box").hidden=m==="h";
+// Only the settings that matter in the current mode are shown.
+$("offset-x-box").hidden=m==="h"||m==="bounce";
 $("valign-box").hidden=m==="v";$("offset-y-box").hidden=m==="v";
-$("motion-box").hidden=m==="s";
-// Seconds: per message, and per page of a static text taller than the display.
-$("seconds-box").hidden=m!=="s";$("repeat-box").hidden=m==="s"||MSGS.length<2;
+$("speed-box").hidden=m==="s";$("dir-box").hidden=m!=="h"&&m!=="v";$("side-box").hidden=m!=="slide";
+$("seconds-box").hidden=m==="h"||m==="v"||m==="word";
+$("seconds-label").textContent=m==="bounce"?"Pause at each end":m==="type"||m==="slide"?"Hold":"Show for";
+$("seconds-help").textContent=m==="s"?"Before the next message, or per page when the text is taller than the display.":m==="bounce"?"A text that fits stands still for this long.":"Once the text is all there, before the next page or message.";
+$("repeat-box").hidden=!(m==="h"||m==="v"||m==="bounce")||MSGS.length<2;
+$("mode-help").textContent={s:"",h:"",v:"",type:"Letters appear one by one, then the text holds.",slide:"Slides in, holds, then slides out.",bounce:"A line wider than the display moves to its end and back.",word:"One word at a time, as big as the scale."}[m]||"";
+$("rate-box").hidden=S.effect==="none";
+$("effect-help").textContent={none:"",blink:"On and off.",pulse:"Brightness breathes up and down.",rainbow:"The text colour runs through the rainbow; parts you coloured keep their colour."}[S.effect]||"";
+$("fade-box").hidden=MSGS.length<2;
 var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
@@ -639,14 +691,14 @@ res=res?[Math.min(res[0],box[0]),Math.min(res[1],box[1]),Math.max(res[2],box[2])
 });
 return res;
 }
-function render(placed,font,box,shadow){
-var w=Math.max(1,box[2]-box[0]),h=Math.max(1,box[3]-box[1]),px=new Uint8Array(w*h);
+function render(placed,font,box,shadow,limit){
+var w=Math.max(1,box[2]-box[0]),h=Math.max(1,box[3]-box[1]),px=new Uint8Array(w*h),first=0;
 var passes=shadow?[[1,2],[0,null]]:[[0,null]];
 placed.forEach(function(p){
 passes.forEach(function(pass){
 var cursor=p[2]-box[0]+pass[0],y=p[3]-box[1]+pass[0];
 p[0].forEach(function(ch,index){
-var g=glyphFor(font,ch);if(!g)return;
+var g=glyphFor(font,ch);if(!g||first+index>=limit)return;
 var value=pass[1]!==null?pass[1]:p[1][index],rows=Math.min(font.height,g.length-1);
 for(var row=0;row<rows;row++){
 var py=y+row;if(py<0||py>=h)continue;
@@ -655,6 +707,7 @@ for(var col=0;col<g[0];col++){var pxx=cursor+col;if(pxx>=0&&pxx<w&&pixelSet(g,ro
 cursor+=g[0];
 });
 });
+first+=p[0].length;
 });
 return {w:w,h:h,px:px};
 }
@@ -678,40 +731,64 @@ if(align==="center"||align==="middle")return Math.floor(free/2);
 return 0;
 }
 function hasShadow(){return S.shadow.toLowerCase()!=="#000000"}
-function buildScene(font,d){
-var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars.slice(0,MAX_TEXT),S.font==="mini");
-var cs=colorSlots(d.colors,chars.length),t=tidy(chars,cs.indexes,font),idx=t[1],lines=[],start=0;
-chars=t[0];
-for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines.push([start,i]);start=i+1}
-var lineH=font.height+1,placed;
-// Scrolling sideways runs everything on one line: line breaks become a gap.
-if(S.mode==="h")placed=placeBlock([oneLine(chars,idx)],font,shadow,S.align,lineH);
-else{
-var wrapped=[];
-lines.forEach(function(l){
-wrap(chars.slice(l[0],l[1]),font,Math.floor(S.w/scale),shadow).forEach(function(sl){
-var pc=chars.slice(l[0]+sl[0],l[0]+sl[1]),pi=idx.slice(l[0]+sl[0],l[0]+sl[1]);
+function wrappedLines(chars,idx,a,b,font,width,shadow){
+var out=[];
+wrap(chars.slice(a,b),font,width,shadow).forEach(function(sl){
+var pc=chars.slice(a+sl[0],a+sl[1]),pi=idx.slice(a+sl[0],a+sl[1]);
 if(sl[2]){pc=pc.concat(["-"]);pi=pi.concat(pi.slice(-1))}
-wrapped.push([pc,pi]);
+out.push([pc,pi]);
 });
+return out;
+}
+function buildScene(font,d){
+var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars.slice(0,MAX_TEXT),S.font==="mini"),m=S.mode;
+var cs=colorSlots(d.colors,chars.length),t=tidy(chars,cs.indexes,font),idx=t[1],lines=[],groups=null,start=0,width=Math.floor(S.w/scale);
+chars=t[0];
+var lineH=font.height+1;
+// Scrolling sideways and bouncing run everything on one line: line breaks become a gap.
+if(m==="h"||m==="bounce")lines=[oneLine(chars,idx)];
+else if(m==="word"){
+// One word at a time: each word is a page (a word too long for a line wraps).
+groups=[];var n=0,ws=-1;
+for(var i=0;i<=chars.length;i++){
+var sp=i===chars.length||chars[i]===" "||chars[i]==="\n";
+if(sp&&ws>=0){wrappedLines(chars,idx,ws,i,font,width,shadow).forEach(function(l){lines.push(l);groups.push(n)});n++;ws=-1}
+else if(!sp&&ws<0)ws=i;
+}
+}
+else{
+// The wrapped lines follow each other, so a long text scrolls through whole.
+for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines=lines.concat(wrappedLines(chars,idx,start,i,font,width,shadow));start=i+1}
+}
+var placed=placeBlock(lines,font,shadow,S.align,lineH);
+var box=bounds(placed,font,shadow)||[0,0,1,1];
+var sc={placed:placed,box:box,font:font,shadow:shadow,slots:cs.slots,limit:-1};
+sc.total=placed.reduce(function(n,p){return n+p[0].length},0);
+sc.w=Math.max(1,box[2]-box[0]);sc.h=Math.max(1,box[3]-box[1]);sc.bw=sc.w*scale;sc.bh=sc.h*scale;
+// A text taller than the screen (or word by word, each word) shows a page at a time:
+// [top,bottom,first,end] per page, its ink's rows and its characters among all placed ones.
+sc.pages=[];
+if(placed.length&&(m==="s"||m==="type"||m==="slide"||m==="word")&&(groups||sc.bh>S.h)){
+var per=Math.max(1,Math.floor((Math.floor(S.h/scale)+1)/lineH)),num=-1,ch=0;
+placed.forEach(function(p){
+var ib=inkBox(p[0],font,shadow),top=p[3]+ib[1]-box[1],bot=p[3]+ib[3]-box[1],g=groups?groups[p[4]]:Math.floor(p[4]/per);
+if(g!==num){num=g;sc.pages.push([top,bot,ch,ch+p[0].length])}
+else{var q=sc.pages[sc.pages.length-1];q[1]=Math.max(q[1],bot);q[3]=ch+p[0].length}
+ch+=p[0].length;
 });
-// Static and scrolling up or down: the wrapped lines follow each other, so a long text scrolls through whole.
-var pitch=lineH;
-placed=placeBlock(wrapped,font,shadow,S.align,pitch);
 }
-var box=bounds(placed,font,shadow)||[0,0,1,1],bmp=render(placed,font,box,shadow);
-bmp.bw=bmp.w*scale;bmp.bh=bmp.h*scale;bmp.slots=cs.slots;
-// Static text taller than the screen shows a screen at a time: [top,bottom] of each page's ink.
-bmp.pages=[];
-if(S.mode==="s"&&bmp.bh>S.h&&placed.length){
-var per=Math.max(1,Math.floor((Math.floor(S.h/scale)+1)/lineH));
-for(var first=0;first<=placed[placed.length-1][4];first+=per){
-var pb=bounds(placed.filter(function(p){return p[4]>=first&&p[4]<first+per}),font,shadow);
-if(pb)bmp.pages.push([pb[1]-box[1],pb[3]-box[1]]);
+return sc;
 }
+// The scene's pixels; typewriter: only the characters typed so far.
+function sceneLimit(){return S.mode==="type"?Math.floor(revealed):1e9}
+function ensureRender(){
+var lim=sceneLimit();
+if(scene.limit===lim&&scene.px)return;
+scene.limit=lim;scene.px=render(scene.placed,scene.font,scene.box,scene.shadow,lim).px;
 }
-return bmp;
-}
+
+// ---- motion, mirroring TextDisplay in code.py (one message: its turn starts again) ----
+function pageChars(){return scene.pages.length?[scene.pages[page][2],scene.pages[page][3]]:[0,scene.total]}
 function horizontalStart(){
 var free=S.w-scene.bw;
 return free<0?S.offset_x:alignedOffset(free,S.align)+S.offset_x;
@@ -724,6 +801,101 @@ return free<0?free+S.offset_y:alignedOffset(free,S.valign)+S.offset_y;
 function resetMotion(){
 if(S.mode==="h")position=S.reverse?S.w:-scene.bw;
 else if(S.mode==="v")position=S.reverse?S.h:-scene.bh;
+else if(S.mode==="bounce")position=scene.bw>S.w?0:horizontalStart();
+}
+function slideDistances(){
+var side=S.side,rest,size,screen,axis;
+if(side==="right"||side==="left"){rest=horizontalStart();size=scene.bw;screen=S.w;axis=0}
+else{rest=verticalStart();screen=S.h;axis=1;
+if(scene.pages.length){var p=scene.pages[page];size=(p[1]-p[0])*S.scale;rest+=p[0]*S.scale}else size=scene.bh}
+var before=Math.max(0,rest+size),after=Math.max(0,screen-rest);
+return side==="right"||side==="bottom"?[axis,-1,after,before]:[axis,1,before,after];
+}
+function startTurn(atEnd){
+phaseTime=0;travel=0;shift=[0,0];pageTime=0;effectTime=0;
+page=atEnd?Math.max(0,scene.pages.length-1):0;
+revealed=pageChars()[atEnd?1:0];
+var m=S.mode;
+phase=m==="type"?(atEnd?"hold":"typing"):m==="slide"?(atEnd?"hold":"in"):m==="bounce"?"start":"";
+resetMotion();
+if(phase==="in"){var d=slideDistances();shift[d[0]]=Math.trunc(-d[1]*d[2])}
+}
+function nextPage(){
+page=page<scene.pages.length-1?page+1:0;
+revealed=pageChars()[0];phase=S.mode==="type"?"typing":"in";phaseTime=0;travel=0;shift=[0,0];
+if(S.mode==="slide"){var d=slideDistances();shift[d[0]]=Math.trunc(-d[1]*d[2])}
+}
+function advance(seconds){
+effectTime+=seconds;
+var m=S.mode;
+if(m==="h"||m==="v"){
+var screen=m==="h"?S.w:S.h,block=m==="h"?scene.bw:scene.bh,dist=S.speed*seconds;
+if(S.reverse){position-=dist;if(position<=-block)position+=screen+block}
+else{position+=dist;if(position>=screen)position-=screen+block}
+return;
+}
+if(m==="s"||m==="word"){
+var hold=m==="s"?S.seconds:60/S.speed;
+if(scene.pages.length>1){pageTime+=seconds;if(pageTime>=hold){pageTime=0;page=(page+1)%scene.pages.length}}
+return;
+}
+if(m==="type"){
+var pc=pageChars();
+if(phase==="typing"){revealed=Math.min(pc[1],revealed+S.speed*seconds);if(revealed>=pc[1]){phase="hold";phaseTime=0}return}
+phaseTime+=seconds;if(phaseTime>=S.seconds)nextPage();
+return;
+}
+if(m==="slide"){
+var d=slideDistances();
+if(phase==="hold"){phaseTime+=seconds;if(phaseTime>=S.seconds){phase="out";travel=0}return}
+travel+=S.speed*seconds;
+if(phase==="in"){if(travel>=d[2]){phase="hold";phaseTime=0;shift[d[0]]=0}else shift[d[0]]=Math.trunc(-d[1]*(d[2]-travel));return}
+if(travel>=d[3]){shift[d[0]]=0;nextPage();return}
+shift[d[0]]=Math.trunc(d[1]*travel);
+return;
+}
+if(m==="bounce"){
+if(scene.bw<=S.w)return;
+var end=S.w-scene.bw;
+if(phase==="start"||phase==="end"){phaseTime+=seconds;if(phaseTime>=S.seconds)phase=phase==="start"?"to_end":"to_start";return}
+var dist=S.speed*seconds;
+if(phase==="to_end"){position=Math.max(end,position-dist);if(position<=end){phase="end";phaseTime=0}}
+else{position=Math.min(0,position+dist);if(position>=0){phase="start";phaseTime=0}}
+}
+}
+// Where the scene's top left lands on the panel, and the scene rows that show.
+function placement(){
+var m=S.mode;
+var gx=(m==="h"||m==="bounce"?Math.trunc(position):horizontalStart())+shift[0];
+var gy=(m==="v"?Math.trunc(position):verticalStart())+shift[1];
+var rows=scene.pages.length?[scene.pages[page][0],scene.pages[page][1]]:[0,scene.h];
+return {gx:gx,gy:gy,rows:rows};
+}
+
+// ---- colours and effects, as in code.py ----
+function rainbowColor(turn){
+var h=(turn%1)*6,i=Math.trunc(h),f=h-i,up=Math.trunc(255*f),down=Math.trunc(255*(1-f));
+var c=[[255,up,0],[down,255,0],[0,255,up],[0,down,255],[up,0,255],[255,0,down]][i%6];
+return "#"+c.map(function(v){return ("0"+v.toString(16)).slice(-2)}).join("");
+}
+function effectLevel(){
+if(S.effect==="none"||!S.effect)return [1,S.color];
+var period=4/S.rate,t=effectTime;
+if(S.effect==="blink")return [t%period<period/2?1:0,S.color];
+if(S.effect==="pulse")return [0.2+0.8*(0.5+0.5*Math.cos(2*Math.PI*t/(2*period))),S.color];
+return [1,rainbowColor(t/(4*period))];
+}
+function dimmed(hex,level){
+var rgb=displayRgb(hex);
+if(level>=1)return rgb;
+if(level<=0)return [0,0,0];
+return rgb.map(function(c){return c===0?0:Math.max(11,Math.trunc(c*level))});
+}
+// Palette indexes 1.. as [r,g,b]: text, shadow, then the colours of parts of the text.
+function paletteNow(){
+var e=effectLevel(),out=[dimmed(e[1],e[0]),dimmed(S.shadow,e[0])];
+for(var k=0;k<MAX_COLORS;k++)out.push(dimmed(scene.slots[k]||"#000000",e[0]));
+return out;
 }
 
 // ---- drawing ----
@@ -745,10 +917,9 @@ var d=draft(),text=prepare(d.chars,S.font==="mini").join("");
 fontFor(S.font,text,function(font){
 var key=[draftKey(d),S.mode,S.font,S.scale,S.align,hasShadow()].join("\u0001");
 if(key!==sceneKey){
+// just typed: shows the end, where the new text is
 var typed=sceneText!==null&&sceneText!==d.text;sceneText=d.text;
-scene=buildScene(font,d);sceneKey=key;resetMotion();pageTime=0;
-// just typed: the last page, where the new text is
-if(typed||page>=scene.pages.length)page=Math.max(0,scene.pages.length-1);
+scene=buildScene(font,d);sceneKey=key;startTurn(typed);
 }
 else if(S.mode!=="s"&&scene.dir!==S.reverse+S.mode)resetMotion();
 scene.dir=S.reverse+S.mode;
@@ -766,14 +937,14 @@ for(var y=0;y<H;y++)for(var x=0;x<W;x++){g.beginPath();g.arc(x*DOT+DOT/2,y*DOT+D
 }
 ctx.drawImage(grid,0,0);
 if(!scene)return;
-var gx=S.mode==="h"?Math.trunc(position):horizontalStart();
-var gy=S.mode==="v"?Math.trunc(position):verticalStart();
-var colors=[null,S.color,S.shadow].concat(scene.slots),s=S.scale;
+ensureRender();
+var pl=placement(),gx=pl.gx,gy=pl.gy,s=S.scale;
+var colors=[null].concat(paletteNow().map(function(c){return "rgb("+c.join(",")+")"}));
 var bx0=Math.max(0,Math.floor(-gx/s)),bx1=Math.min(scene.w,Math.ceil((W-gx)/s)),by0=Math.max(0,Math.floor(-gy/s)),by1=Math.min(scene.h,Math.ceil((H-gy)/s));
-// static text in pages shows only the current page's rows
-if(S.mode==="s"&&scene.pages.length){by0=Math.max(by0,scene.pages[page][0]);by1=Math.min(by1,scene.pages[page][1])}
+// text in pages shows only the current page's rows
+by0=Math.max(by0,pl.rows[0]);by1=Math.min(by1,pl.rows[1]);
 for(var by=by0;by<by1;by++)for(var bx=bx0;bx<bx1;bx++){
-var v=scene.px[by*scene.w+bx];if(!v)continue;
+var v=scene.px[by*scene.w+bx];if(!v||colors[v]==="rgb(0,0,0)")continue;
 ctx.fillStyle=colors[v];
 for(var j=0;j<s;j++){var y=gy+by*s+j;if(y<0||y>=H)continue;
 for(var i=0;i<s;i++){var x=gx+bx*s+i;if(x<0||x>=W)continue;
@@ -782,16 +953,7 @@ ctx.beginPath();ctx.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.4,0,6.2832);ctx.fill();
 }
 }
 function tick(now){
-if(S&&scene&&S.mode==="s"&&scene.pages.length>1){
-pageTime+=Math.min((now-(lastFrame||now))/1000,.1);
-if(pageTime>=S.seconds){pageTime=0;page=(page+1)%scene.pages.length;paint()}
-}
-if(S&&scene&&S.mode!=="s"){
-var seconds=Math.min((now-(lastFrame||now))/1000,.1),screen=S.mode==="h"?S.w:S.h,block=S.mode==="h"?scene.bw:scene.bh;
-if(S.reverse){position-=S.speed*seconds;if(position<=-block)position+=screen+block}
-else{position+=S.speed*seconds;if(position>=screen)position-=screen+block}
-paint();
-}
+if(S&&scene){advance(Math.min((now-(lastFrame||now))/1000,.1));paint()}
 lastFrame=now;requestAnimationFrame(tick);
 }
 

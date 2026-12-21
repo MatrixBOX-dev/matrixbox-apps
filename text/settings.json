@@ -35,6 +35,22 @@
       [
        "v",
        "Scroll up or down"
+      ],
+      [
+       "type",
+       "Typewriter"
+      ],
+      [
+       "slide",
+       "Slide in and stop"
+      ],
+      [
+       "bounce",
+       "Bounce"
+      ],
+      [
+       "word",
+       "Word by word"
       ]
      ]
     },
@@ -141,7 +157,13 @@
      "hint": "In pixels, up to the display's width either way. Not used when scrolling sideways.",
      "show_if": {
       "key": "mode",
-      "not": "h"
+      "in": [
+       "s",
+       "v",
+       "type",
+       "slide",
+       "word"
+      ]
      }
     },
     {
@@ -163,10 +185,15 @@
      "min": 1,
      "max": 60,
      "step": 1,
-     "hint": "Seconds, when the text stands still: how long it shows before the next message, or each page of a text taller than the display.",
+     "hint": "Seconds: how long a standing text shows (or each page of a text taller than the display); in Typewriter and Slide how long it holds; in Bounce the pause at each end.",
      "show_if": {
       "key": "mode",
-      "equals": "s"
+      "in": [
+       "s",
+       "type",
+       "slide",
+       "bounce"
+      ]
      }
     },
     {
@@ -177,10 +204,42 @@
      "min": 1,
      "max": 20,
      "step": 1,
-     "hint": "Times the text scrolls through before the next message.",
+     "hint": "Times the text runs through before the next message.",
      "show_if": {
       "key": "mode",
-      "not": "s"
+      "in": [
+       "h",
+       "v",
+       "bounce"
+      ]
+     }
+    },
+    {
+     "key": "side",
+     "type": "choice",
+     "label": "Comes in from",
+     "default": "right",
+     "options": [
+      [
+       "right",
+       "Right"
+      ],
+      [
+       "left",
+       "Left"
+      ],
+      [
+       "bottom",
+       "Bottom"
+      ],
+      [
+       "top",
+       "Top"
+      ]
+     ],
+     "show_if": {
+      "key": "mode",
+      "equals": "slide"
      }
     },
     {
@@ -201,7 +260,10 @@
      "hint": "When the text scrolls.",
      "show_if": {
       "key": "mode",
-      "not": "s"
+      "in": [
+       "h",
+       "v"
+      ]
      }
     },
     {
@@ -212,7 +274,7 @@
      "min": 1,
      "max": 200,
      "step": 1,
-     "hint": "Pixels per second, when the text scrolls.",
+     "hint": "Pixels a second; in Typewriter letters a second, in Word by word words a minute.",
      "show_if": {
       "key": "mode",
       "not": "s"
@@ -235,6 +297,55 @@
      "label": "Shadow",
      "default": "#000000",
      "hint": "A black shadow is off: it can't light up on the display."
+    }
+   ]
+  },
+  {
+   "title": "Effect",
+   "settings": [
+    {
+     "key": "effect",
+     "type": "choice",
+     "label": "Effect",
+     "default": "none",
+     "options": [
+      [
+       "none",
+       "None"
+      ],
+      [
+       "blink",
+       "Blink"
+      ],
+      [
+       "pulse",
+       "Pulse"
+      ],
+      [
+       "rainbow",
+       "Rainbow"
+      ]
+     ]
+    },
+    {
+     "key": "rate",
+     "type": "range",
+     "label": "Rate",
+     "default": 5,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "show_if": {
+      "key": "effect",
+      "not": "none"
+     }
+    },
+    {
+     "key": "fade",
+     "type": "switch",
+     "label": "Fade between messages",
+     "default": 0,
+     "hint": "When there are more messages (set on the board's page)."
     }
    ]
   }

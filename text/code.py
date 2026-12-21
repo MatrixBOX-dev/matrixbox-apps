@@ -1,4 +1,4 @@
-import sys, json, time
+import sys, json, time, math
 import displayio
 import bitmaptools
 import gc
@@ -106,11 +106,16 @@ def text_font(name):
     FONTS[name] = _with_other_case(getattr(sys.modules[module], module))
     return FONTS[name]
 _NO_HYPHEN = set(ord(char) for char in " -/.,:;!?\"'()[]0123456789")   # no hyphen beside these when a word is cut
-MODES = ("s", "h", "v")  # static, horizontal scroll, vertical scroll
+# static, scroll sideways, scroll up or down, typewriter, slide in and stop, bounce, word by word
+MODES = ("s", "h", "v", "type", "slide", "bounce", "word")
+EFFECTS = ("none", "blink", "pulse", "rainbow")
+SIDES = ("right", "left", "bottom", "top")   # where a sliding text comes in from
+MAX_RATE = 10        # effect rate: 1 slow .. 10 fast
+FADE_SECONDS = 0.4   # fading out of one message and into the next
 ALIGNS = ("left", "center", "right")
 VALIGNS = ("top", "middle", "bottom")
 MAX_SCALE = 6
-MIN_SPEED, MAX_SPEED = 1, 200  # panel pixels per second
+MIN_SPEED, MAX_SPEED = 1, 200  # panel pixels, letters (typewriter) or words a minute (word by word) per second
 MAX_COLORS = 7    # own colors for parts of the text, each needing a palette slot
 MAX_RUNS = 500    # colored stretches kept, so a pasted rainbow can't exhaust memory
 MAX_TEXT = 4000   # characters kept; the phone app's limit too
@@ -180,6 +185,28 @@ def display_rgb(hex_color):
 
     low = _min_channel()
     return tuple(c if c == 0 else max(c, low) for c in channels)
+
+
+def dimmed(hex_color, level):
+    """A colour for the palette at brightness level (0..1), dark channels kept visible."""
+    rgb = display_rgb(hex_color)
+    if level >= 1:
+        return rgb
+    if level <= 0:
+        return (0, 0, 0)
+
+    low = _min_channel()
+    return tuple(0 if c == 0 else max(low, int(c * level)) for c in rgb)
+
+
+def rainbow_color(turn):
+    """'#rrggbb' of a fully saturated hue, turn 0..1 going once round the colour wheel."""
+    h = (turn % 1.0) * 6
+    i = int(h)
+    f = h - i
+    up, down = int(255 * f), int(255 * (1 - f))
+    r, g, b = ((255, up, 0), (down, 255, 0), (0, 255, up), (0, down, 255), (up, 0, 255), (255, 0, down))[i % 6]
+    return "#%02x%02x%02x" % (r, g, b)
 
 
 def clamp(value, low, high):
@@ -325,6 +352,24 @@ class TextLayout:
         lines.append((start, len(codes)))
 
         return lines
+
+
+    @staticmethod
+    def words(codes):
+        """(start, end) of each word, between spaces and line breaks."""
+        words = []
+        start = None
+        for index, code in enumerate(codes):
+            if code == 32 or code == 10:
+                if start is not None:
+                    words.append((start, index))
+                    start = None
+            elif start is None:
+                start = index
+        if start is not None:
+            words.append((start, len(codes)))
+
+        return words
 
 
     @staticmethod
@@ -577,25 +622,28 @@ class TextLayout:
 
     @staticmethod
     def pieces(placed, font, box):
-        """Cuts the placed lines into short runs, each a (x, y, width, line, start, end)
-        in the box's pixels: only the runs on the screen are drawn, so the length of the
-        text doesn't decide how much memory it takes."""
+        """Cuts the placed lines into short runs, each a (x, y, width, line, start, end,
+        first) in the box's pixels, first being where the run starts among all the placed
+        characters: only the runs on the screen are drawn, so the length of the text
+        doesn't decide how much memory it takes."""
         left, top = box[0], box[1]
         result = []
+        chars = 0
         for number, (codes, _, x, y, _, _) in enumerate(placed):
             start = 0
             width = 0
             offset = x - left
             for index, char_width in enumerate(TextLayout.widths(codes, font)):
                 if width and width + char_width > _PIECE_WIDTH:
-                    result.append((offset, y - top, width, number, start, index))
+                    result.append((offset, y - top, width, number, start, index, chars + start))
                     offset += width
                     start, width = index, 0
 
                 width += char_width
 
             if width:
-                result.append((offset, y - top, width, number, start, len(codes)))
+                result.append((offset, y - top, width, number, start, len(codes), chars + start))
+            chars += len(codes)
 
         return result
 
@@ -639,8 +687,12 @@ DEFAULTS = {
     "align": "center", "valign": "top", "offset_x": 0, "offset_y": 0,
     "speed": 60, "reverse": 1, "color": "#ffffff", "shadow": "#000000",
     "colors": [],    # [start, end, "#rrggbb"] runs over text, in characters
-    "repeat": 1,     # times a scrolling message runs through, when there are more messages
-    "seconds": 4,    # how long a static message (or each of its pages) shows
+    "repeat": 1,     # times a scrolling (or bouncing) message runs through, when there are more messages
+    "seconds": 4,    # how long a standing message (or each page) shows; pauses of bounce
+    "effect": "none",  # blink, pulse or rainbow on top of any mode
+    "rate": 5,       # how fast the effect goes, 1 to MAX_RATE
+    "fade": 0,       # 1: fades out and in when the next message takes over
+    "side": "right", # where a sliding message comes in from
 }
 
 
@@ -674,6 +726,18 @@ class TextDisplay:
         self.page = 0
         self.page_time = 0.0
         self.show_end = False
+        self.limits = {}       # piece index -> characters drawn in it
+        self.axis = 1
+        self.char_total = 0
+        self.phase = ""        # the step of the mode: typing, hold, in, out, start, to_end, end, to_start
+        self.phase_time = 0.0
+        self.travel = 0.0      # pixels a sliding page has moved in this phase
+        self.shift = [0, 0]    # panel pixels a sliding page is away from where it rests
+        self.revealed = 0.0    # typewriter: characters typed so far
+        self.effect_time = 0.0
+        self.fade = 1.0        # brightness of the fade between messages
+        self.fading = 0        # 1 fading in, -1 fading out
+        self._shown_colors = None
         self.block_width = 1   # scene size in panel pixels
         self.block_height = 1
         self.position = 0.0    # scroll position along the moving axis, in panel pixels
@@ -733,7 +797,8 @@ class TextDisplay:
             self.rebuild()
             return
 
-        self._apply_colors()
+        self._shown_colors = None
+        self._colors()
         if changes.get("reverse") is not None and self.state["reverse"] != self._before_reverse:
             self._reset_motion()
 
@@ -768,6 +833,8 @@ class TextDisplay:
     def _show_message(self):
         self.passes = 0
         self.page = 0
+        # A message that fades comes in from dark.
+        self.fade, self.fading = (0.0, 1) if self.state["fade"] else (1.0, 0)
         self.rebuild()
 
     def _has_text(self, message):
@@ -818,6 +885,14 @@ class TextDisplay:
             state["repeat"] = clamp(int(value), 1, MAX_REPEAT)
         elif key == "seconds":
             state["seconds"] = clamp(int(value), 1, MAX_SECONDS)
+        elif key == "effect" and value in EFFECTS:
+            state["effect"] = value
+        elif key == "rate":
+            state["rate"] = clamp(int(value), 1, MAX_RATE)
+        elif key == "fade":
+            state["fade"] = 1 if int(value) else 0
+        elif key == "side" and value in SIDES:
+            state["side"] = value
         elif key in ("color", "shadow"):
             color = parse_hex_color(str(value))
             if color:
@@ -960,31 +1035,32 @@ class TextDisplay:
         )
         text, colors = TextLayout.tidy(text, colors, font)
         line_height = font["fontheight"] + 1
+        width = DISPLAY_WIDTH // scale
+        groups = None   # page of each line, for word by word
 
-        if mode == "h":
-            # Scrolling sideways runs everything on one line, however many lines were typed
-            # or pasted: line breaks become a gap.
+        if mode in ("h", "bounce"):
+            # Scrolling sideways and bouncing run everything on one line, however many lines
+            # were typed or pasted: line breaks become a gap.
             lines = [TextLayout.one_line(text, colors, _FOREGROUND)]
-            pitch = line_height
+        elif mode == "word":
+            # One word at a time: each word is a page (a word too long for a line wraps).
+            lines, groups = [], []
+            for number, (start, end) in enumerate(TextLayout.words(text)):
+                for part in self._wrapped(text, colors, start, end, font, width, shadow):
+                    lines.append(part)
+                    groups.append(number)
         else:
+            # The wrapped lines follow each other, so a long text scrolls through whole.
             lines = []
             for start, end in TextLayout.split_lines(text):
-                for first, last, hyphen in TextLayout.wrap(text[start:end], font, DISPLAY_WIDTH // scale, shadow):
-                    part = text[start + first:start + last]
-                    part_colors = colors[start + first:start + last]
-                    if hyphen:   # the hyphen takes the color of the letter before it
-                        part, part_colors = part + [45], part_colors + part_colors[-1:]
-                    lines.append((part, part_colors))
+                lines.extend(self._wrapped(text, colors, start, end, font, width, shadow))
 
-            # Static and scrolling up or down: the wrapped lines follow each other, so a
-            # long text scrolls through whole.
-            pitch = line_height
-
-        placed = TextLayout.place_block(lines, font, shadow, state["align"], pitch)
+        placed = TextLayout.place_block(lines, font, shadow, state["align"], line_height)
         box = TextLayout.bounds(placed) or (0, 0, 1, 1)
 
         self.motion_group = None
         self.live = {}
+        self.limits = {}
         self.order = []
         display.root_group = displayio.Group()  # let go of the old scene before drawing the new one
         gc.collect()
@@ -992,19 +1068,22 @@ class TextDisplay:
         self.font = font
         self.shadow_index = _SHADOW if shadow else 0
         self.placed = placed
+        self.axis = 0 if mode in ("h", "bounce") else 1   # the axis the pieces are found along
         self.pieces = TextLayout.pieces(placed, font, box)
-        # Where each piece ends along the axis the text moves on, for finding the ones on screen.
+        # Where each piece ends along that axis, for finding the ones on screen.
         cell = font["fontheight"] + (1 if shadow else 0)
-        self.ends = [piece[0] + piece[2] + 1 if mode == "h" else piece[1] + cell for piece in self.pieces]
+        self.ends = [piece[0] + piece[2] + 1 if self.axis == 0 else piece[1] + cell for piece in self.pieces]
+        self.char_total = sum(len(line[0]) for line in placed)
         self.block_width = (box[2] - box[0]) * scale
         self.block_height = (box[3] - box[1]) * scale
         self.box_top = box[1]
         self.base = [0, 0]
-        self.pages = self._pages(placed, font, shadow, line_height) if mode == "s" else []
-        if self.page > len(self.pages) - 1 or self.show_end:
-            self.page = max(0, len(self.pages) - 1)   # just typed: the end, where the new text is
-        self.show_end = False
+        self.pages = self._pages(placed, line_height, groups) if mode in ("s", "type", "slide", "word") else []
         self.page_time = 0.0
+        self.effect_time = 0.0
+        self.shift = [0, 0]
+        self._start_turn(self.show_end)
+        self.show_end = False
 
         # The scaled group sits inside an unscaled root so its x/y stay in panel
         # pixels: scrolling moves one panel pixel at a time at every scale.
@@ -1014,36 +1093,77 @@ class TextDisplay:
         root.hidden = load_settings.led_off  # a new root would otherwise relight a panel switched off from the menu
         display.root_group = root
 
-        self._apply_colors()
-        self._reset_motion()
+        self._colors()
         self._place()
 
-    def _pages(self, placed, font, shadow, line_height):
-        """Static text taller than the screen is shown a screen at a time: (top, bottom)
-        of each page's ink, in the box's pixels. No pages when it all fits."""
+    @staticmethod
+    def _wrapped(text, colors, start, end, font, width, shadow):
+        """The lines one stretch of text wraps into, as (codes, colors)."""
+        lines = []
+        for first, last, hyphen in TextLayout.wrap(text[start:end], font, width, shadow):
+            part = text[start + first:start + last]
+            part_colors = colors[start + first:start + last]
+            if hyphen:   # the hyphen takes the color of the letter before it
+                part, part_colors = part + [45], part_colors + part_colors[-1:]
+            lines.append((part, part_colors))
+
+        return lines
+
+    def _pages(self, placed, line_height, groups):
+        """A text taller than the screen (or word by word, each word) is shown a page at a
+        time: [top, bottom, first, end] per page, the ink's rows in the box's pixels and
+        the page's characters among all placed ones. No pages when it all fits."""
         scale = self.state["scale"]
-        if self.block_height <= DISPLAY_HEIGHT or not placed:
+        if not placed or groups is None and self.block_height <= DISPLAY_HEIGHT:
             return []
 
         per_page = max(1, (DISPLAY_HEIGHT // scale + 1) // line_height)
         pages = []
         number = -1
-        for _, _, x, y, row, box in placed:   # placed lines come in row order
+        chars = 0
+        for codes, _, x, y, row, box in placed:   # placed lines come in row order
             top, bottom = y + box[1] - self.box_top, y + box[3] - self.box_top
-            if row // per_page != number:
-                number = row // per_page
-                pages.append([top, bottom])
+            group = groups[row] if groups is not None else row // per_page
+            if group != number:
+                number = group
+                pages.append([top, bottom, chars, chars + len(codes)])
             else:
                 pages[-1][1] = max(pages[-1][1], bottom)
+                pages[-1][3] = chars + len(codes)
+            chars += len(codes)
 
         return pages
 
-    def _apply_colors(self):
-        self.palette[_FOREGROUND] = display_rgb(self.state["color"])
-        self.palette[_SHADOW] = display_rgb(self.state["shadow"])
-        for slot in range(MAX_COLORS):
-            color = self.slot_colors[slot] if slot < len(self.slot_colors) else "#000000"
-            self.palette[_FIRST_CUSTOM + slot] = display_rgb(color)
+    # ---- motion: where the text is, and the steps of each mode ----
+
+    def _start_turn(self, at_end=False):
+        """Starts the message from its beginning, or (just typed) showing its end."""
+        mode = self.state["mode"]
+        self.passes = 0
+        self.phase_time = 0.0
+        self.travel = 0.0
+        self.shift = [0, 0]
+        last = max(0, len(self.pages) - 1)
+        self.page = last if at_end else 0
+        self.revealed = self._page_chars()[1] if at_end else self._page_chars()[0]
+        if mode == "type":
+            self.phase = "hold" if at_end else "typing"
+        elif mode == "slide":
+            self.phase = "hold" if at_end else "in"
+        elif mode == "bounce":
+            self.phase = "start"
+        else:
+            self.phase = ""
+        self._reset_motion()
+        if self.phase == "in":
+            axis, direction, near, far = self._slide_distances()
+            self.shift[axis] = int(-direction * near)
+
+    def _page_chars(self):
+        if self.pages:
+            return self.pages[self.page][2], self.pages[self.page][3]
+
+        return 0, self.char_total
 
     def _horizontal_start(self):
         state = self.state
@@ -1056,7 +1176,7 @@ class TextDisplay:
     def _vertical_start(self):
         state = self.state
         if self.pages:
-            top, bottom = self.pages[self.page]
+            top, bottom = self.pages[self.page][0], self.pages[self.page][1]
             scale = state["scale"]
             free = DISPLAY_HEIGHT - (bottom - top) * scale
             return TextLayout.aligned_offset(max(0, free), state["valign"]) + state["offset_y"] - top * scale
@@ -1069,12 +1189,35 @@ class TextDisplay:
         return TextLayout.aligned_offset(free, state["valign"]) + state["offset_y"]
 
     def _reset_motion(self):
-        # Scrolling text enters from the edge it moves away from.
+        # Scrolling text enters from the edge it moves away from; bouncing text starts at its beginning.
         mode, reverse = self.state["mode"], self.state["reverse"]
         if mode == "h":
             self.position = DISPLAY_WIDTH if reverse else -self.block_width
         elif mode == "v":
             self.position = DISPLAY_HEIGHT if reverse else -self.block_height
+        elif mode == "bounce":
+            self.position = 0 if self.block_width > DISPLAY_WIDTH else self._horizontal_start()
+
+    def _slide_distances(self):
+        """(axis, direction, near, far) of a sliding page: it comes in over near pixels and
+        leaves over far ones, moving in direction (-1 or 1) along axis."""
+        side = self.state["side"]
+        if side in ("right", "left"):
+            rest, size, screen = self._horizontal_start(), self.block_width, DISPLAY_WIDTH
+            axis = 0
+        else:
+            rest, screen = self._vertical_start(), DISPLAY_HEIGHT
+            if self.pages:
+                size = (self.pages[self.page][1] - self.pages[self.page][0]) * self.state["scale"]
+                rest += self.pages[self.page][0] * self.state["scale"]
+            else:
+                size = self.block_height
+            axis = 1
+        before, after = max(0, rest + size), max(0, screen - rest)   # to leave by the start or by the end
+        if side in ("right", "bottom"):
+            return axis, -1, after, before
+
+        return axis, 1, before, after
 
     def _place(self):
         if self.motion_group is None:
@@ -1082,12 +1225,15 @@ class TextDisplay:
 
         mode = self.state["mode"]
         scale = self.state["scale"]
-        x = int(self.position) if mode == "h" else self._horizontal_start()
+        x = int(self.position) if mode in ("h", "bounce") else self._horizontal_start()
         y = int(self.position) if mode == "v" else self._vertical_start()
+        x += self.shift[0]
+        y += self.shift[1]
 
         # Panel positions of a long text pass what displayio can hold (16 bits), so the
         # group sits near the screen and the drawn pieces are placed relative to base.
-        axis, origin = (0, x) if mode == "h" else (1, y)
+        axis = self.axis
+        origin = x if axis == 0 else y
         if abs(origin + self.base[axis] * scale) > 4000:
             self.base[axis] = -origin // scale
             for index, tile in self.live.items():
@@ -1099,7 +1245,7 @@ class TextDisplay:
 
         screen = DISPLAY_WIDTH if axis == 0 else DISPLAY_HEIGHT
         if self.pages:
-            low, high = self.pages[self.page]
+            low, high = self.pages[self.page][0], self.pages[self.page][1]
             ahead = 0
         else:
             low, high = -origin // scale, (screen - origin) // scale + 1
@@ -1118,31 +1264,49 @@ class TextDisplay:
 
         return first
 
+    def _limit(self, index):
+        """How many of a piece's characters show (typewriter: only the typed ones)."""
+        piece = self.pieces[index]
+        count = piece[5] - piece[4]
+        if self.state["mode"] != "type":
+            return count
+
+        return max(0, min(count, int(self.revealed) - piece[6]))
+
     def _show(self, low, high, ahead):
         """Draws the pieces between low and high (and one piece within ahead pixels
         beyond, so scrolling rarely waits) and lets go of the ones far away."""
         pieces = self.pieces
-        axis = 0 if self.state["mode"] == "h" else 1
+        axis = self.axis
         index = self._first_piece(low - ahead)
         start = index
         drawn_ahead = False
+        keep = []
         while index < len(pieces) and pieces[index][axis] < high + ahead:
-            if index not in self.live:
+            limit = self._limit(index)
+            if index in self.live and self.limits[index] != limit:
+                self._drop(index)   # typed on: drawn again
+            if limit and index not in self.live:
                 visible = self.ends[index] > low and pieces[index][axis] < high
                 if visible or not drawn_ahead:
-                    self._draw(index)
+                    self._draw(index, limit)
                     drawn_ahead = drawn_ahead or not visible
             index += 1
 
         for gone in [i for i in self.live if i < start or i >= index]:
-            tile = self.live.pop(gone)
-            self.order.remove(gone)
-            self.motion_group.remove(tile)
+            self._drop(gone)
 
-    def _draw(self, index):
-        x, y, width, line, start, end = self.pieces[index]
+    def _drop(self, index):
+        tile = self.live.pop(index)
+        self.limits.pop(index)
+        self.order.remove(index)
+        self.motion_group.remove(tile)
+
+    def _draw(self, index, limit):
+        x, y, width, line, start, end, _ = self.pieces[index]
         text, colors = self.placed[line][0], self.placed[line][1]
-        bitmap = TextLayout.draw_piece(text[start:end], colors[start:end], self.font, self.shadow_index, width)
+        bitmap = TextLayout.draw_piece(text[start:start + limit], colors[start:start + limit],
+                                       self.font, self.shadow_index, width)
         tile = displayio.TileGrid(bitmap, pixel_shader=self.palette, x=x - self.base[0], y=y - self.base[1])
         # Kept in text order, so each piece's letters cover the shadow of the one before.
         at = 0
@@ -1151,58 +1315,212 @@ class TextDisplay:
         self.order.insert(at, index)
         self.motion_group.insert(at, tile)
         self.live[index] = tile
+        self.limits[index] = limit
 
     def step(self, seconds):
-        """Moves scrolling text on by the time since the last frame."""
-        mode = self.state["mode"]
-        if mode == "s":
-            # Each page (or the whole text, when it fits) shows the message's seconds; taking
-            # turns with other messages, the next one comes once every page has shown.
+        """Moves the text on by the time since the last frame, runs the effect, and hands
+        over to the next message when this one's turn is done."""
+        self.effect_time += seconds
+        if self.fading < 0:
+            self.fade -= seconds / FADE_SECONDS
+            if self.fade <= 0:
+                self.fade = 0.0
+                self.fading = 0
+                if not self.next_message():
+                    self.fading = 1   # no other message to show after all
+            self._colors()
+            return
+
+        if self.fading > 0:
+            self.fade += seconds / FADE_SECONDS
+            if self.fade >= 1:
+                self.fade = 1.0
+                self.fading = 0
+
+        if self._move(seconds):
+            self._place()
+        self._colors()
+
+    def _end_turn(self):
+        """This message has had its turn: on to the next one (fading first when it fades).
+        True when another message takes over; False with only one message."""
+        if not self._taking_turns():
+            return False
+
+        if self.state["fade"]:
+            self.fading = -1
+            return True
+
+        return self.next_message()
+
+    def _move(self, seconds):
+        """One step of the message's mode; True when the text has to be placed again."""
+        state = self.state
+        mode = state["mode"]
+        if mode in ("h", "v"):
+            if mode == "h":
+                screen, block = DISPLAY_WIDTH, self.block_width
+            else:
+                screen, block = DISPLAY_HEIGHT, self.block_height
+
+            distance = state["speed"] * seconds
+            through = False
+            if state["reverse"]:
+                self.position -= distance
+                if self.position <= -block:
+                    self.position += screen + block
+                    through = True
+            else:
+                self.position += distance
+                if self.position >= screen:
+                    self.position -= screen + block
+                    through = True
+
+            if through and self._taking_turns():
+                # Run through: off the screen, so the next message can take over.
+                self.passes += 1
+                if self.passes >= state["repeat"] and self._end_turn():
+                    return False
+            return True
+
+        if mode in ("s", "word"):
+            # A page (or the whole text, when it fits) shows the message's seconds, a word
+            # 60 / speed seconds; the next message comes once every page has shown.
+            hold = state["seconds"] if mode == "s" else 60 / state["speed"]
             turns = self._taking_turns()
             if len(self.pages) > 1 or turns:
                 self.page_time += seconds
-                if self.page_time >= self.state["seconds"]:
+                if self.page_time >= hold:
                     self.page_time = 0.0
                     self.passes += 1
-                    if turns and self.passes >= max(1, len(self.pages)) and self.next_message():
-                        return
+                    if turns and self.passes >= max(1, len(self.pages)) and self._end_turn():
+                        return False
                     if len(self.pages) > 1:
                         self.page = (self.page + 1) % len(self.pages)
-                        self._place()
+                        return True
+            return False
+
+        if mode == "type":
+            first, end = self._page_chars()
+            if self.phase == "typing":
+                self.revealed = min(end, self.revealed + state["speed"] * seconds)
+                if self.revealed >= end:
+                    self.phase, self.phase_time = "hold", 0.0
+                return True
+            self.phase_time += seconds
+            if self.phase_time < state["seconds"]:
+                return False
+            return self._next_page()
+
+        if mode == "slide":
+            axis, direction, near, far = self._slide_distances()
+            if self.phase == "hold":
+                self.phase_time += seconds
+                if self.phase_time < state["seconds"]:
+                    return False
+                self.phase, self.travel = "out", 0.0
+                return False
+            self.travel += state["speed"] * seconds
+            if self.phase == "in":
+                if self.travel >= near:
+                    self.phase, self.phase_time = "hold", 0.0
+                    self.shift[axis] = 0
+                else:
+                    self.shift[axis] = int(-direction * (near - self.travel))
+                return True
+            if self.travel >= far:
+                self.shift[axis] = 0
+                return self._next_page()
+            self.shift[axis] = int(direction * self.travel)
+            return True
+
+        if mode == "bounce":
+            if self.block_width <= DISPLAY_WIDTH:
+                # It fits: it stands still, and takes turns like a standing message.
+                self.phase_time += seconds
+                if self._taking_turns() and self.phase_time >= state["seconds"]:
+                    self.phase_time = 0.0
+                    self._end_turn()
+                return False
+            end = DISPLAY_WIDTH - self.block_width
+            if self.phase in ("start", "end"):
+                self.phase_time += seconds
+                if self.phase_time < state["seconds"]:
+                    return False
+                self.phase = "to_end" if self.phase == "start" else "to_start"
+                return False
+            distance = state["speed"] * seconds
+            if self.phase == "to_end":
+                self.position = max(end, self.position - distance)
+                if self.position <= end:
+                    self.phase, self.phase_time = "end", 0.0
+            else:
+                self.position = min(0, self.position + distance)
+                if self.position >= 0:
+                    self.phase, self.phase_time = "start", 0.0
+                    self.passes += 1
+                    if self._taking_turns() and self.passes >= state["repeat"] and self._end_turn():
+                        return False
+            return True
+
+        return False
+
+    def _next_page(self):
+        """Typewriter and slide: on to the next page, or this message's turn is done (with
+        only one message it starts again)."""
+        if self.page < len(self.pages) - 1:
+            self.page += 1
+        elif self._end_turn():
+            return False
+        else:
+            self.page = 0
+        self.revealed = self._page_chars()[0]
+        self.phase = "typing" if self.state["mode"] == "type" else "in"
+        self.phase_time = self.travel = 0.0
+        self.shift = [0, 0]
+        if self.state["mode"] == "slide":
+            axis, direction, near, far = self._slide_distances()
+            self.shift[axis] = int(-direction * near)
+        return True
+
+    # ---- colours and effects ----
+
+    def _effect_level(self):
+        """(brightness 0..1, the text colour) for the message's effect at this moment."""
+        state = self.state
+        effect = state["effect"]
+        if effect == "none":
+            return 1.0, state["color"]
+
+        period = 4.0 / state["rate"]   # rate 1: 4 s, rate 10: 0.4 s
+        t = self.effect_time
+        if effect == "blink":
+            return (1.0 if t % period < period / 2 else 0.0), state["color"]
+        if effect == "pulse":
+            return 0.2 + 0.8 * (0.5 + 0.5 * math.cos(2 * math.pi * t / (2 * period))), state["color"]
+        return 1.0, rainbow_color(t / (4 * period))
+
+    def _colors(self):
+        level, color = self._effect_level()
+        level *= self.fade
+        key = (level, color)
+        if key == self._shown_colors:
             return
+        self._shown_colors = key
+        self._apply_colors(level, color)
 
-        if mode == "h":
-            screen, block = DISPLAY_WIDTH, self.block_width
-        else:
-            screen, block = DISPLAY_HEIGHT, self.block_height
-
-        distance = self.state["speed"] * seconds
-        through = False
-        if self.state["reverse"]:
-            self.position -= distance
-            if self.position <= -block:
-                self.position += screen + block
-                through = True
-        else:
-            self.position += distance
-            if self.position >= screen:
-                self.position -= screen + block
-                through = True
-
-        if through and self._taking_turns():
-            # Run through: off the screen, so the next message can take over.
-            self.passes += 1
-            if self.passes >= self.state["repeat"] and self.next_message():
-                return
-
-        self._place()
+    def _apply_colors(self, level=1.0, color=None):
+        self.palette[_FOREGROUND] = dimmed(color or self.state["color"], level)
+        self.palette[_SHADOW] = dimmed(self.state["shadow"], level)
+        for slot in range(MAX_COLORS):
+            hex_color = self.slot_colors[slot] if slot < len(self.slot_colors) else "#000000"
+            self.palette[_FIRST_CUSTOM + slot] = dimmed(hex_color, level)
 
     def next_mode(self):
         """Button 1: the next message, or with only one message, the next mode."""
         if self._taking_turns() and self.next_message():
             return
         self.apply({"mode": MODES[(MODES.index(self.state["mode"]) + 1) % len(MODES)]}, self.index)
-
 
 text_display = TextDisplay()
 
@@ -1362,7 +1680,8 @@ text_display.rebuild()
 # The MatrixBOX phone app (system 1.032+) reads and changes these settings (see
 # settings.json); a change takes the same path as one from the web page.
 _PHONE_KEYS = ("text", "mode", "font", "scale", "align", "valign", "offset_x",
-               "offset_y", "speed", "reverse", "color", "shadow", "seconds", "repeat")
+               "offset_y", "speed", "reverse", "color", "shadow", "seconds", "repeat",
+               "effect", "rate", "fade", "side")
 
 def _phone_values():
     # The phone app shows the first message; more messages are set on the board's page.
