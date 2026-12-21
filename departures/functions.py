@@ -997,10 +997,20 @@ def dk_load_departures(stop_id, api_key):
     print("DK departures:", len(results))
     return {"departures": results}
 
+def _mini_list():
+    # True when the list is drawn in the mini font, which has no Japanese letters: the XS, a
+    # board set to List font Mini, and a turned board set to Mini (see _list_layout, _draws_mini).
+    try:
+        if not int(varinit.settings.get("listmode", 0)): return False
+        if varinit.rotated: return bool(int(varinit.settings.get("mini", 0)))
+        return varinit.display.width <= 64 or bool(int(varinit.settings.get("mini", 0)))
+    except Exception: return False
+
 def latin_arg(country):
-    # "&latin=1" for a station in Japan when "Japanese names in Latin letters" is on: the data
-    # server then sends station names and destinations in romaji ("Shibuya", not "渋谷")
-    try: return "&latin=1" if str(country).lower() == "jp" and int(varinit.settings.get("romaji", 0)) else ""
+    # "&latin=1" for a station in Japan when "Japanese names in Latin letters" is on, and always
+    # when the list is in the mini font: the data server then sends station names and
+    # destinations in romaji ("Shibuya", not "渋谷")
+    try: return "&latin=1" if str(country).lower() == "jp" and (int(varinit.settings.get("romaji", 0)) or _mini_list()) else ""
     except Exception: return ""
 
 def dk_search_stop(name, api_key):
