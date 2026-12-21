@@ -695,10 +695,8 @@ if(sl[2]){pc=pc.concat(["-"]);pi=pi.concat(pi.slice(-1))}
 wrapped.push([pc,pi]);
 });
 });
-// Scrolling up or down shows one line per screen and skips empty lines; on a turned board the lines follow each other.
-var ticker=S.mode==="v"&&S.h<=S.w;
-if(ticker)wrapped=wrapped.filter(function(w){return w[0].some(function(ch){return ch!==" "})});
-var pitch=ticker?Math.max(Math.floor(S.h/scale),lineH):lineH;
+// Static and scrolling up or down: the wrapped lines follow each other, so a long text scrolls through whole.
+var pitch=lineH;
 placed=placeBlock(wrapped,font,shadow,S.align,pitch);
 }
 var box=bounds(placed,font,shadow)||[0,0,1,1],bmp=render(placed,font,box,shadow);

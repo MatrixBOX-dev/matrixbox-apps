@@ -28,7 +28,6 @@ exit = False
 # the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
 DISPLAY_WIDTH = load_screen.display.width
 DISPLAY_HEIGHT = load_screen.display.height
-TALL = DISPLAY_HEIGHT > DISPLAY_WIDTH      # a board turned 90 or 270 degrees
 
 # Writing to a file that already ships with the app (not a new file created
 # at runtime) is deliberate, not cosmetic: on
@@ -977,12 +976,9 @@ class TextDisplay:
                         part, part_colors = part + [45], part_colors + part_colors[-1:]
                     lines.append((part, part_colors))
 
-            # Scrolling up or down shows one line per screen, like a ticker, and skips empty
-            # lines; on a turned (tall, narrow) board the wrapped lines follow each other.
-            ticker = mode == "v" and not TALL
-            if ticker:
-                lines = [line for line in lines if any(code != 32 for code in line[0])]
-            pitch = max(DISPLAY_HEIGHT // scale, line_height) if ticker else line_height
+            # Static and scrolling up or down: the wrapped lines follow each other, so a
+            # long text scrolls through whole.
+            pitch = line_height
 
         placed = TextLayout.place_block(lines, font, shadow, state["align"], pitch)
         box = TextLayout.bounds(placed) or (0, 0, 1, 1)
