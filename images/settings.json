@@ -56,7 +56,7 @@
           "key": "brightness",
           "type": "choice",
           "label": "Brightness",
-          "default": 0.25,
+          "default": 1.0,
           "hint": "Full limits the colours to half strength. Lower levels stay visible.",
           "options": [
             [
