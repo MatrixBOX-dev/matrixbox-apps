@@ -703,15 +703,14 @@ DEFAULTS = {
 }
 
 
-def showcase(address):
+def showcase():
     """The messages of a fresh install: a quick round of what the app can do, like an
-    advertising board, sized for the board it runs on; last the page's address."""
-    wide = DISPLAY_WIDTH >= 128
-    big = 2 if wide else 1
+    advertising board. Made on a 2X; on other boards each message takes the biggest
+    scale (up to the 2X's) at which it fits."""
 
-    def fit(text, name, most=4):
-        # The biggest scale (up to most) at which the text's longest word fits the screen
-        # without wrapping (with a pixel for a shadow).
+    def fit(text, name, most, sideways=False):
+        # The biggest scale (up to most) at which the font fits the screen's height and
+        # (unless it scrolls sideways) the text's longest word its width, shadow included.
         font = FONTS.get(name)
         if font is None:
             try:   # a shared font that came with the app; never downloaded here
@@ -719,45 +718,40 @@ def showcase(address):
                 font = getattr(__import__(module), module)
             except Exception:
                 font = font_large
-        widest = max(sum(TextLayout.widths(TextLayout.codes(word), font)) for word in text.split())
+        widest = 0 if sideways else max(sum(TextLayout.widths(TextLayout.codes(word), font)) for word in text.split())
         scale = most
         while scale > 1 and (widest + 1 > DISPLAY_WIDTH // scale or (font["fontheight"] + 1) * scale > DISPLAY_HEIGHT):
             scale -= 1
         return scale
 
-    rainbow = [[0, 1, "#ff2a2a"], [1, 2, "#ff9a00"], [2, 3, "#ffe600"], [3, 4, "#2aff4a"],
-               [4, 5, "#00c8ff"], [5, 6, "#4a5cff"], [6, 7, "#c040ff"]]
     shown = [
-        {"text": "HELLO!", "mode": "slide", "side": "right", "font": "large", "scale": fit("HELLO!", "large"),
-         "color": "#ff7a00", "shadow": "#401000", "speed": 180, "seconds": 1, "valign": "middle"},
-        {"text": "Show anything", "mode": "type", "font": "bold", "scale": fit("Show anything", "bold", 2), "color": "#ffffff",
-         "speed": 30, "seconds": 1, "valign": "middle"},
-        {"text": "News  -  Prices  -  Offers  -  Opening hours", "mode": "h", "font": "small",
-         "scale": big, "color": "#00d0ff", "speed": 110, "repeat": 1, "valign": "middle"},
-        {"text": "Big. Bold. Bright.", "mode": "word", "font": "large", "scale": fit("Big. Bold. Bright.", "large"),
-         "color": "#ffe600", "shadow": "#403000", "speed": 160, "valign": "middle"},
-        {"text": "SALE", "mode": "s", "font": "large", "scale": fit("SALE", "large"), "color": "#ff1e1e",
-         "shadow": "#400000", "effect": "blink", "rate": 9, "seconds": 2, "valign": "middle"},
-        {"text": "Any colour you like", "mode": "bounce", "font": "tall", "scale": big,
-         "color": "#ff0000", "effect": "rainbow", "rate": 8, "speed": 140, "seconds": 1,
-         "repeat": 1, "valign": "middle"},
-        {"text": "Up\nand\naway", "mode": "v", "font": "compact", "scale": big, "color": "#2aff6a",
-         "speed": 70, "repeat": 1},
-        {"text": "RAINBOW", "mode": "slide", "side": "top", "font": "bold", "scale": fit("RAINBOW", "bold", 3),
-         "colors": rainbow, "speed": 120, "seconds": 1, "valign": "middle"},
+        {"text": "HELLO!", "mode": "slide", "side": "bottom", "font": "large", "scale": 2,
+         "color": "#ff7a00", "shadow": "#401000", "speed": 120, "seconds": 1},
+        {"text": "This is the Text app", "mode": "type", "font": "bold", "scale": 2,
+         "color": "#cccccc", "speed": 30, "seconds": 1},
+        {"text": "Show whatever you want!", "mode": "h", "font": "bold", "scale": 3,
+         "color": "#ff0000", "speed": 200},
+        {"text": "Big. Bold. Bright.", "mode": "word", "font": "large", "scale": 3,
+         "color": "#ffe600", "shadow": "#403000", "speed": 160},
+        {"text": "and create...", "mode": "s", "font": "bold", "scale": 1,
+         "color": "#b0b0b0", "speed": 135, "seconds": 1},
+        {"text": "SALES", "mode": "s", "font": "tall", "scale": 4, "color": "#ff0000",
+         "shadow": "#4d0000", "effect": "pulse", "rate": 9, "seconds": 2},
+        {"text": "In all the colors\n\nof the rainbow", "mode": "s", "font": "bold", "scale": 2,
+         "color": "#ff0000", "effect": "rainbow", "rate": 9, "speed": 140, "seconds": 2},
         {"text": "Paste a whole paragraph and it just works: long text wraps to fit the display "
                  "and scrolls up line after line, all the way to the end. Menus, opening hours, "
                  "news, a welcome for your guests - anything you want to tell.",
-         "mode": "v", "font": "small", "scale": 1, "color": "#9ad8ff", "speed": 22, "repeat": 1},
-        {"text": "Your text here", "mode": "s", "font": "large" if wide else "small", "scale": 1,
-         "color": "#ffffff", "effect": "pulse", "rate": 7, "seconds": 3, "valign": "middle"},
-        {"text": "Set me up: " + address, "mode": "h", "font": "small", "scale": 1,
-         "color": "#ff7a00", "speed": 70, "repeat": 1, "valign": "middle"},
+         "mode": "v", "font": "small", "scale": 1, "color": "#ffa200", "speed": 30, "valign": "top"},
+        {"text": "WOW!", "mode": "s", "font": "large", "scale": 4, "color": "#9200e0",
+         "rate": 10, "speed": 70, "seconds": 1},
     ]
     messages = []
     for values in shown:
         message = dict(DEFAULTS)
+        message["valign"] = "middle"
         message.update(values)
+        message["scale"] = fit(message["text"], message["font"], message["scale"], message["mode"] == "h")
         messages.append(message)
 
     return messages
@@ -770,7 +764,7 @@ class TextDisplay:
     static one shows its seconds (per page, when it is taller than the screen)."""
 
     def __init__(self):
-        self.messages = showcase("http://" + str(wifi.radio.ipv4_address))
+        self.messages = showcase()
         self.index = 0         # the message on screen
         self.passes = 0        # times the message on screen has run through
         self.palette = displayio.Palette(_PALETTE_SIZE)
@@ -1557,8 +1551,11 @@ class TextDisplay:
     def _apply_colors(self, level=1.0, color=None):
         self.palette[_FOREGROUND] = dimmed(color or self.state["color"], level)
         self.palette[_SHADOW] = dimmed(self.state["shadow"], level)
+        rainbow = self.state["effect"] == "rainbow"   # every letter runs through the rainbow
         for slot in range(MAX_COLORS):
             hex_color = self.slot_colors[slot] if slot < len(self.slot_colors) else "#000000"
+            if rainbow and slot < len(self.slot_colors):
+                hex_color = color
             self.palette[_FIRST_CUSTOM + slot] = dimmed(hex_color, level)
 
     def next_mode(self):

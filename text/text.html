@@ -343,6 +343,7 @@ $("text-title").textContent=MSGS.length>1?"Text of message "+(SEL+1):"Text";
 // Shows message i in the editor and the settings.
 function showMessage(i){
 SEL=i;var w=S.w,h=S.h;S=JSON.parse(JSON.stringify(MSGS[i]));S.w=w;S.h=h;
+selection=[0,0];   // a selection in the message shown before isn't one in this message
 var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
 sceneKey="";sceneText=null;page=0;syncUI();redraw();renderList();
 }
@@ -579,7 +580,7 @@ $("seconds-help").textContent=m==="s"?"Before the next message, or per page when
 $("repeat-box").hidden=!(m==="h"||m==="v"||m==="bounce")||MSGS.length<2;
 $("mode-help").textContent={s:"",h:"",v:"",type:"Letters appear one by one, then the text holds.",slide:"Slides in, holds, then slides out.",bounce:"A line wider than the display moves to its end and back.",word:"One word at a time, as big as the scale."}[m]||"";
 $("rate-box").hidden=S.effect==="none";
-$("effect-help").textContent={none:"",blink:"On and off.",pulse:"Brightness breathes up and down.",rainbow:"The text colour runs through the rainbow; parts you coloured keep their colour."}[S.effect]||"";
+$("effect-help").textContent={none:"",blink:"On and off.",pulse:"Brightness breathes up and down.",rainbow:"Every letter runs through the rainbow, also parts coloured in the text."}[S.effect]||"";
 var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
@@ -888,7 +889,8 @@ return rgb.map(function(c){return c===0?0:Math.max(11,Math.trunc(c*level))});
 // Palette indexes 1.. as [r,g,b]: text, shadow, then the colours of parts of the text.
 function paletteNow(){
 var e=effectLevel(),out=[dimmed(e[1],e[0]),dimmed(S.shadow,e[0])];
-for(var k=0;k<MAX_COLORS;k++)out.push(dimmed(scene.slots[k]||"#000000",e[0]));
+// Rainbow runs every letter through the rainbow, parts coloured in the text too.
+for(var k=0;k<MAX_COLORS;k++)out.push(dimmed(S.effect==="rainbow"&&scene.slots[k]?e[1]:scene.slots[k]||"#000000",e[0]));
 return out;
 }
 
