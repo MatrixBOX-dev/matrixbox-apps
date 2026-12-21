@@ -997,10 +997,20 @@ def dk_load_departures(stop_id, api_key):
  print("DK departures:", len(results))
  return {"departures": results}
 
+def _mini_list():
+
+
+ try:
+  if not int(varinit.settings.get("listmode", 0)): return False
+  if varinit.rotated: return bool(int(varinit.settings.get("mini", 0)))
+  return varinit.display.width <= 64 or bool(int(varinit.settings.get("mini", 0)))
+ except Exception: return False
+
 def latin_arg(country):
 
 
- try: return "&latin=1" if str(country).lower() == "jp" and int(varinit.settings.get("romaji", 0)) else ""
+
+ try: return "&latin=1" if str(country).lower() == "jp" and (int(varinit.settings.get("romaji", 0)) or _mini_list()) else ""
  except Exception: return ""
 
 def dk_search_stop(name, api_key):

@@ -226,7 +226,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <script>
 function _ck(){var d=new Date(),h=d.getHours(),m=d.getMinutes();document.getElementById('clk').textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;}_ck();setInterval(_ck,15000);
 var OPS=JSON.parse(document.getElementById('opsdata').textContent);var STN=JSON.parse(document.getElementById('stndata').textContent);
-var CC='{CUR_CO}',CO='{CUR_OP}';
+var CC='{CUR_CO}',CO='{CUR_OP}',ML='{MINI_LIST}';
 function toggleDropdown(e){e.stopPropagation();var d=document.getElementById('opdd');d.classList.toggle('open');if(d.classList.contains('open')&&CC)pickC(CC);}
 document.addEventListener('click',function(e){var dd=document.getElementById('opdd');if(dd&&!dd.contains(e.target))dd.classList.remove('open');});
 function pickScr(n){fetch('/?screen='+n);var d=STN[n];if(!d)return;SCUR=String(n);document.querySelectorAll('.scr-btn').forEach(function(b){b.classList.toggle('act',b.textContent==String(n));});var co=d.co,op=d.op.toLowerCase();CC=co;CO=op;var el=document.querySelector('.dd-grid a[data-c="'+co+'"]');var f=el?el.textContent+' \u2013 ':'';var nm=d.op?d.op.toUpperCase():'OPERATOR';var ops=OPS[co]||[];for(var i=0;i<ops.length;i++){if(ops[i][0]===op){nm=ops[i][1];break;}}document.getElementById('opbtn').textContent=f+nm;document.getElementById('sstring').placeholder=d.ms||'';var cb={METRO:d.M,BUS:d.B,TRAIN:d.T,TRAM:d.R,SHIP:d.S,r:d.r,g:d.g,b:d.b};for(var k in cb){var e=document.getElementById(k);if(e)e.checked=!!cb[k];}var mf=document.getElementById('metrofilter');if(mf)mf.style.display=d.M?'':'none';var sl=document.getElementById('slsection');if(sl)sl.style.display=op==='sl'?'':'none';var rj=document.getElementById('romaji_row');if(rj)rj.style.display=co==='jp'?'':'none';var dk=document.getElementById('dk_key_section');if(dk)dk.style.display=(co==='dk'&&op==='dk_rt')?'':'none';var nb=document.getElementById('night_buses');if(nb)nb.checked=!!d.bo;var of2=document.getElementById('offset');if(of2)of2.value=d.of;var di=document.getElementById('direction');if(di)di.value=d.di;}
@@ -240,7 +240,7 @@ function chCO(c,o,n){CC=c;CO=o;fetch('/?country='+c+'&operator='+o);var el=docum
 var DS='{SEARCH_DS}',SSEL='{T_SEL_STN}';
 function _esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function _boardSearch(s){return fetch('/search?sstring='+encodeURIComponent(s)).then(function(r){return r.text();});}
-function _rj(){var e=document.getElementById('romaji');return CC==='jp'&&e&&e.checked?'&latin=1':'';}
+function _rj(){var e=document.getElementById('romaji');return CC==='jp'&&((e&&e.checked)||ML==='1')?'&latin=1':'';}
 function _webSearch(s){return fetch(DS+'/search_stop?country='+encodeURIComponent(CC)+'&operator='+encodeURIComponent(CO)+'&station='+encodeURIComponent(s)+_rj()).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){var k=Object.keys(d).sort(),h='<option value="0">'+_esc(SSEL)+'</option>';for(var i=0;i<k.length;i++)h+='<option value="'+_esc(d[k[i]])+'">'+_esc(k[i])+'</option>';return h;});}
 function doSearch(){var s=document.getElementById('sstring').value;if(!s)return;var b=document.getElementById('searchbtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';var direct=DS&&currentSkin===SKIN0&&!(CC==='dk'&&CO==='dk_rt');(direct?_webSearch(s).catch(function(){DS='';return _boardSearch(s);}):_boardSearch(s)).then(function(h){var sel=document.getElementById('newstation');sel.innerHTML=h;sel.disabled=false;sel.style.borderColor='#ff6060';sel.style.animation='guide-pulse 2.5s ease-in-out infinite';document.getElementById('sstring').style.animation='';b.disabled=false;b.textContent='{T_SEARCH}';}).catch(function(){b.disabled=false;b.textContent='{T_SEARCH}';});}
 
@@ -759,9 +759,10 @@ _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
 "T_APPEARANCE": T.get("appearance", "Display &amp; appearance"),
 "CURRENT_SKIN": cur_skin,
 "MULTIPLE_SECTION": mult_html,
+"MINI_LIST": "1" if functions._mini_list() else "0",
 
 "ROMAJI_SECTION": '<div id="romaji_row" style="' + ("" if str(co).lower() == "jp" else "display:none;") + '">'
-+ _sw("romaji", "Japanese names in Latin letters<br><small>Station names and destinations in romaji, as Shibuya instead of 渋谷. Search the station again after changing this, so its name changes too.</small>") + '</div>',
++ _sw("romaji", "Japanese names in Latin letters<br><small>Station names and destinations in romaji, as Shibuya instead of 渋谷. Always so in the Mini list font, which has no Japanese letters. Search the station again after changing this, so its name changes too.</small>") + '</div>',
 "COUNTRY_NAME": country_name, "T_COUNTRY": T.get("country", "Country"), "T_SEARCH_STATION": T.get("search_station", "Search station"), "T_SELECT_STATION": T.get("select_station", "Select station"), "T_EDITING_STATION": T.get("editing_station", "Editing station"), "CUR_CO": co, "CUR_OP": stn["operator"].lower(),
 "OPERATOR": op, "COMBINED_LIST": combined_list,
 "SCREEN_BUTTONS": screen_btns, "SCREEN_BTN_DISP": screen_btn_disp,
