@@ -230,8 +230,6 @@
 <span class="range-val" id="rate-val"></span>
 </div>
 </div>
-<div id="fade-box" class="toggle-row" style="margin-top:12px"><span class="toggle-label">Fade between messages</span>
-<label class="switch"><input type="checkbox" id="fade"><span class="slider"></span></label></div>
 </div>
 
 <details class="card dt-api">
@@ -269,7 +267,6 @@ Changes are shown right away but not kept over a restart until <code>/save</code
   "seconds": 4,                 // how long a static message (or each page) shows; hold; bounce pause
   "effect": "none",             // none, blink, pulse or rainbow
   "rate": 5,                    // effect rate, 1 to 10
-  "fade": 0,                    // 1 fades out and in when the next message takes over
   "side": "right",              // slide in from right, left, bottom or top
   "index": 0                    // which message: 0 is the first
 }</pre>
@@ -539,7 +536,6 @@ var c={};c[key]=parse?parse(b.dataset.v):b.dataset.v;update(c);
 }
 $("mode").addEventListener("change",function(){update({mode:this.value})});bindSeg("seg-side","side");
 $("effect").addEventListener("change",function(){update({effect:this.value})});
-$("fade").addEventListener("change",function(){update({fade:this.checked?1:0})});
 $("font").addEventListener("change",function(){update({font:this.value})});bindSeg("seg-align","align");
 bindSeg("seg-valign","valign");bindSeg("seg-reverse","reverse",Number);
 function bindRange(id){
@@ -563,7 +559,7 @@ $(id).innerHTML='<svg class="ic"><use href="#'+icon+'"/></svg>'+text;
 }
 function syncUI(){
 var m=S.mode;
-$("mode").value=m;setSeg("seg-side",S.side);$("font").value=S.font;$("effect").value=S.effect;$("fade").checked=!!S.fade;setSeg("seg-align",S.align);
+$("mode").value=m;setSeg("seg-side",S.side);$("font").value=S.font;$("effect").value=S.effect;setSeg("seg-align",S.align);
 setSeg("seg-valign",S.valign);setSeg("seg-reverse",S.reverse);
 $("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
 $("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
@@ -584,7 +580,6 @@ $("repeat-box").hidden=!(m==="h"||m==="v"||m==="bounce")||MSGS.length<2;
 $("mode-help").textContent={s:"",h:"",v:"",type:"Letters appear one by one, then the text holds.",slide:"Slides in, holds, then slides out.",bounce:"A line wider than the display moves to its end and back.",word:"One word at a time, as big as the scale."}[m]||"";
 $("rate-box").hidden=S.effect==="none";
 $("effect-help").textContent={none:"",blink:"On and off.",pulse:"Brightness breathes up and down.",rainbow:"The text colour runs through the rainbow; parts you coloured keep their colour."}[S.effect]||"";
-$("fade-box").hidden=MSGS.length<2;
 var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");

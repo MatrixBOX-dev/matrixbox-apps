@@ -111,7 +111,6 @@ MODES = ("s", "h", "v", "type", "slide", "bounce", "word")
 EFFECTS = ("none", "blink", "pulse", "rainbow")
 SIDES = ("right", "left", "bottom", "top")   # where a sliding text comes in from
 MAX_RATE = 10        # effect rate: 1 slow .. 10 fast
-FADE_SECONDS = 0.4   # fading out of one message and into the next
 ALIGNS = ("left", "center", "right")
 VALIGNS = ("top", "middle", "bottom")
 MAX_SCALE = 6
@@ -700,7 +699,6 @@ DEFAULTS = {
     "seconds": 4,    # how long a standing message (or each page) shows; pauses of bounce
     "effect": "none",  # blink, pulse or rainbow on top of any mode
     "rate": 5,       # how fast the effect goes, 1 to MAX_RATE
-    "fade": 0,       # 1: fades out and in when the next message takes over
     "side": "right", # where a sliding message comes in from
 }
 
@@ -752,9 +750,9 @@ def showcase(address):
                  "news, a welcome for your guests - anything you want to tell.",
          "mode": "v", "font": "small", "scale": 1, "color": "#9ad8ff", "speed": 22, "repeat": 1},
         {"text": "Your text here", "mode": "s", "font": "large" if wide else "small", "scale": 1,
-         "color": "#ffffff", "effect": "pulse", "rate": 7, "seconds": 3, "fade": 1, "valign": "middle"},
+         "color": "#ffffff", "effect": "pulse", "rate": 7, "seconds": 3, "valign": "middle"},
         {"text": "Set me up: " + address, "mode": "h", "font": "small", "scale": 1,
-         "color": "#ff7a00", "speed": 70, "repeat": 1, "valign": "middle", "fade": 1},
+         "color": "#ff7a00", "speed": 70, "repeat": 1, "valign": "middle"},
     ]
     messages = []
     for values in shown:
@@ -802,8 +800,6 @@ class TextDisplay:
         self.shift = [0, 0]    # panel pixels a sliding page is away from where it rests
         self.revealed = 0.0    # typewriter: characters typed so far
         self.effect_time = 0.0
-        self.fade = 1.0        # brightness of the fade between messages
-        self.fading = 0        # 1 fading in, -1 fading out
         self._shown_colors = None
         self.block_width = 1   # scene size in panel pixels
         self.block_height = 1
@@ -900,8 +896,6 @@ class TextDisplay:
     def _show_message(self):
         self.passes = 0
         self.page = 0
-        # A message that fades comes in from dark.
-        self.fade, self.fading = (0.0, 1) if self.state["fade"] else (1.0, 0)
         self.rebuild()
 
     def _has_text(self, message):
@@ -956,8 +950,6 @@ class TextDisplay:
             state["effect"] = value
         elif key == "rate":
             state["rate"] = clamp(int(value), 1, MAX_RATE)
-        elif key == "fade":
-            state["fade"] = 1 if int(value) else 0
         elif key == "side" and value in SIDES:
             state["side"] = value
         elif key in ("color", "shadow"):
@@ -1388,37 +1380,14 @@ class TextDisplay:
         """Moves the text on by the time since the last frame, runs the effect, and hands
         over to the next message when this one's turn is done."""
         self.effect_time += seconds
-        if self.fading < 0:
-            self.fade -= seconds / FADE_SECONDS
-            if self.fade <= 0:
-                self.fade = 0.0
-                self.fading = 0
-                if not self.next_message():
-                    self.fading = 1   # no other message to show after all
-            self._colors()
-            return
-
-        if self.fading > 0:
-            self.fade += seconds / FADE_SECONDS
-            if self.fade >= 1:
-                self.fade = 1.0
-                self.fading = 0
-
         if self._move(seconds):
             self._place()
         self._colors()
 
     def _end_turn(self):
-        """This message has had its turn: on to the next one (fading first when it fades).
-        True when another message takes over; False with only one message."""
-        if not self._taking_turns():
-            return False
-
-        if self.state["fade"]:
-            self.fading = -1
-            return True
-
-        return self.next_message()
+        """This message has had its turn: on to the next one. True when another message
+        takes over; False with only one message."""
+        return self._taking_turns() and self.next_message()
 
     def _move(self, seconds):
         """One step of the message's mode; True when the text has to be placed again."""
@@ -1579,7 +1548,6 @@ class TextDisplay:
 
     def _colors(self):
         level, color = self._effect_level()
-        level *= self.fade
         key = (level, color)
         if key == self._shown_colors:
             return
@@ -1727,7 +1695,7 @@ text_display.rebuild()
 # settings.json); a change takes the same path as one from the web page.
 _PHONE_KEYS = ("text", "mode", "font", "scale", "align", "valign", "offset_x",
                "offset_y", "speed", "reverse", "color", "shadow", "seconds", "repeat",
-               "effect", "rate", "fade", "side")
+               "effect", "rate", "side")
 
 def _phone_values():
     # The phone app shows the first message; more messages are set on the board's page.
