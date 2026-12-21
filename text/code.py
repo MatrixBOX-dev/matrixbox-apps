@@ -736,7 +736,7 @@ def showcase():
         {"text": "and create...", "mode": "s", "font": "bold", "scale": 1,
          "color": "#b0b0b0", "speed": 135, "seconds": 1},
         {"text": "SALES", "mode": "s", "font": "tall", "scale": 4, "color": "#ff0000",
-         "shadow": "#4d0000", "effect": "pulse", "rate": 9, "seconds": 2},
+         "shadow": "#4d0000", "effect": "blink", "rate": 4, "seconds": 2},
         {"text": "In all the colors\n\nof the rainbow", "mode": "s", "font": "bold", "scale": 2,
          "color": "#ff0000", "effect": "rainbow", "rate": 9, "speed": 140, "seconds": 2},
         {"text": "Paste a whole paragraph and it just works: long text wraps to fit the display "
@@ -744,7 +744,7 @@ def showcase():
                  "news, a welcome for your guests - anything you want to tell.",
          "mode": "v", "font": "small", "scale": 1, "color": "#ffa200", "speed": 30, "valign": "top"},
         {"text": "WOW!", "mode": "s", "font": "large", "scale": 4, "color": "#9200e0",
-         "rate": 10, "speed": 70, "seconds": 1},
+         "effect": "pulse", "rate": 10, "speed": 70, "seconds": 3},
     ]
     messages = []
     for values in shown:
