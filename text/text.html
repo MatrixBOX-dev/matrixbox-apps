@@ -26,7 +26,6 @@
 .dt-bar{display:flex;align-items:center;gap:8px;margin-top:10px}
 .dt-bar .nav-spacer{flex:1}
 .dt-bar label{margin:0}
-.dt-live{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
 .dt-hint{font-size:.72rem;color:var(--muted);margin-top:6px;min-height:1em}
 .btn.dt-on{background:#e03c3c !important;color:#fff !important;border-color:#e03c3c}
 .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;white-space:nowrap}
@@ -40,11 +39,18 @@
 .dt-color{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text)}
 .range-val{cursor:pointer;min-width:56px}
 [hidden]{display:none !important}
+.dt-msgs{display:flex;flex-direction:column;gap:6px}
+.dt-msg{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:8px 10px;color:var(--text);font-family:inherit;font-size:.85rem;cursor:pointer}
+.dt-msg:hover{border-color:var(--muted)}
+.dt-msg.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+.dt-msg-n{font-weight:700;color:var(--muted);min-width:1.4em}
+.dt-msg-t{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dt-msg-t.empty{color:var(--muted);font-style:italic}
+.dt-msg .ic{color:var(--muted)}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
-<symbol id="i-send" viewBox="0 0 16 16"><path d="M14 2 7 9M14 2 9.6 14 7 9 2 6.4z"/></symbol>
 <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M4 4.2l.7 9.3h6.6l.7-9.3M6.8 6.8v4.4M9.2 6.8v4.4"/></symbol>
 <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.5" y="1.8" width="5" height="8" rx="2.5"/><path d="M3.2 7.6a4.8 4.8 0 0 0 9.6 0M8 12.4v2"/></symbol>
 <symbol id="i-palette" viewBox="0 0 16 16"><path d="M8 2a6 6 0 1 0 0 12c1 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.4-1.2H12a2 2 0 0 0 2-2C14 4.5 11.3 2 8 2z"/><circle cx="5" cy="7.5" r=".6"/><circle cx="7" cy="5" r=".6"/><circle cx="10.2" cy="5.2" r=".6"/></symbol>
@@ -56,6 +62,7 @@
 <symbol id="i-scroll-v" viewBox="0 0 16 16"><path d="M8 1.8v12.4M5.3 4.5 8 1.8l2.7 2.7M5.3 11.5 8 14.2l2.7-2.7"/></symbol>
 <symbol id="i-left" viewBox="0 0 16 16"><path d="M13 8H3M7 4 3 8l4 4"/></symbol>
 <symbol id="i-right" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
 <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
 <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></symbol>
 </defs>
@@ -67,42 +74,100 @@
 <button class="dt-status" id="status" onclick="retrySave()"></button>
 </div>
 <div class="dt-panel"><canvas id="preview"></canvas></div>
-<div class="dt-meta"><span id="meta"></span><span id="draft-note" hidden>Not sent yet</span></div>
+<div class="dt-meta"><span id="meta"></span></div>
 </div>
 
 <div class="card">
-<div class="section-title">Text</div>
-<div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type a message. New lines start a new line on the display."></div>
+<div class="section-title">Messages</div>
+<div class="dt-msgs" id="msg-list"></div>
+<div class="dt-bar">
+<button class="btn btn-ghost btn-sm ibtn" id="msg-add" data-tip="Add a message" onclick="addMessage()"><svg class="ic"><use href="#i-plus"/></svg><span class="ib-t">Add</span></button>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-up" data-tip="Move up" onclick="moveMessage(-1)"><svg class="ic"><use href="#i-up"/></svg><span class="ib-t">Up</span></button>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-down" data-tip="Move down" onclick="moveMessage(1)"><svg class="ic"><use href="#i-down"/></svg><span class="ib-t">Down</span></button>
+<span class="nav-spacer"></span>
+<button class="btn btn-ghost btn-sm ibtn" id="msg-del" data-tip="Delete this message" onclick="deleteMessage()"><svg class="ic"><use href="#i-trash"/></svg><span class="ib-t">Delete</span></button>
+</div>
+<div class="field-help" id="msg-help">Messages take turns on the display, each with its own text and settings: a scrolling one runs through its Repeat times, a standing one shows for its seconds. Empty messages are skipped. The board shows the message you pick or change.</div>
+</div>
+
+<div class="card">
+<div class="section-title" id="text-title">Text</div>
+<div id="text" class="dt-text" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-placeholder="Type or paste a message. New lines start a new line on the display, except when it scrolls sideways."></div>
 <div class="dt-hint" id="hint"></div>
 <div class="dt-bar">
 <button class="btn btn-ghost btn-sm ibtn" id="mic" data-tip="Dictate" onclick="toggleMic()"><svg class="ic"><use href="#i-mic"/></svg><span class="ib-t">Dictate</span></button>
 <label class="btn btn-ghost btn-sm ibtn dt-pick" id="pick" data-tip="Color selection"><svg class="ic"><use href="#i-palette"/></svg><span class="ib-t">Color selection</span><input type="color" id="pick-color" tabindex="-1"></label>
 <button class="btn btn-ghost btn-sm ibtn" data-tip="Remove colors" onclick="removeColors()"><svg class="ic"><use href="#i-uncolor"/></svg><span class="ib-t">Remove colors</span></button>
 <button class="btn btn-ghost btn-sm ibtn" data-tip="Clear" onclick="clearText()"><svg class="ic"><use href="#i-trash"/></svg><span class="ib-t">Clear</span></button>
-<span class="nav-spacer"></span>
-<label class="dt-live" for="live" style="margin:0;text-transform:none;letter-spacing:0">Live</label>
-<label class="switch"><input type="checkbox" id="live" onchange="setLive(this.checked)"><span class="slider"></span></label>
-<button class="btn btn-sm" id="send" onclick="sendText()"><svg class="ic"><use href="#i-send"/></svg>Send</button>
 </div>
 </div>
 
 <div class="card">
 <div class="section-title">Display</div>
-<div class="seg" id="seg-mode">
-<button data-v="s"><svg class="ic"><use href="#i-static"/></svg>Static</button>
-<button data-v="h" title="Scroll horizontally"><svg class="ic"><use href="#i-scroll-h"/></svg>Scroll</button>
-<button data-v="v" title="Scroll vertically"><svg class="ic"><use href="#i-scroll-v"/></svg>Scroll</button>
+<label for="mode" style="margin-top:0">Mode</label>
+<select id="mode">
+<option value="s">Static</option>
+<option value="h">Scroll sideways</option>
+<option value="v">Scroll up or down</option>
+<option value="type">Typewriter</option>
+<option value="slide">Slide in and stop</option>
+<option value="bounce">Bounce</option>
+<option value="word">Word by word</option>
+</select>
+<div class="field-help" id="mode-help"></div>
+<div id="side-box">
+<label>Comes in from</label>
+<div class="seg" id="seg-side">
+<button data-v="right">Right</button>
+<button data-v="left">Left</button>
+<button data-v="bottom">Bottom</button>
+<button data-v="top">Top</button>
 </div>
-<label>Font</label>
-<div class="seg" id="seg-font">
-<button data-v="mini">Mini</button>
-<button data-v="small">Small</button>
-<button data-v="large">Large</button>
 </div>
+<div id="dir-box">
+<label>Direction</label>
+<div class="seg" id="seg-reverse">
+<button data-v="1" id="dir-a"></button>
+<button data-v="0" id="dir-b"></button>
+</div>
+</div>
+<div id="speed-box">
+<label for="speed">Speed</label>
+<div class="range-wrap">
+<input type="range" id="speed" min="1" max="200" step="1">
+<span class="range-val" id="speed-val"></span>
+</div>
+</div>
+<label for="font">Font</label>
+<select id="font">
+<option value="mini">Mini</option>
+<option value="compact">Compact</option>
+<option value="small">Small</option>
+<option value="bold">Bold</option>
+<option value="large">Large</option>
+<option value="tall">Tall</option>
+</select>
+<div class="field-help" id="font-help"></div>
 <label for="scale">Scale</label>
 <div class="range-wrap">
 <input type="range" id="scale" min="1" max="6" step="1">
 <span class="range-val" id="scale-val"></span>
+</div>
+<div id="seconds-box">
+<label for="seconds" id="seconds-label">Show for</label>
+<div class="range-wrap">
+<input type="range" id="seconds" min="1" max="60" step="1">
+<span class="range-val" id="seconds-val"></span>
+</div>
+<div class="field-help" id="seconds-help"></div>
+</div>
+<div id="repeat-box">
+<label for="repeat">Repeat</label>
+<div class="range-wrap">
+<input type="range" id="repeat" min="1" max="20" step="1">
+<span class="range-val" id="repeat-val"></span>
+</div>
+<div class="field-help">Times the text runs through before the next message.</div>
 </div>
 </div>
 
@@ -138,18 +203,6 @@
 <span class="range-val" id="offset_y-val" title="Reset"></span>
 </div>
 </div>
-<div id="motion-box">
-<label>Direction</label>
-<div class="seg" id="seg-reverse">
-<button data-v="1" id="dir-a"></button>
-<button data-v="0" id="dir-b"></button>
-</div>
-<label for="speed">Speed</label>
-<div class="range-wrap">
-<input type="range" id="speed" min="1" max="200" step="1">
-<span class="range-val" id="speed-val"></span>
-</div>
-</div>
 </div>
 
 <div class="card">
@@ -161,6 +214,24 @@
 <div class="field-help">A black shadow is off: it can't light up on the display.</div>
 </div>
 
+<div class="card">
+<div class="section-title">Effect</div>
+<select id="effect">
+<option value="none">None</option>
+<option value="blink">Blink</option>
+<option value="pulse">Pulse</option>
+<option value="rainbow">Rainbow</option>
+</select>
+<div class="field-help" id="effect-help"></div>
+<div id="rate-box">
+<label for="rate">Rate</label>
+<div class="range-wrap">
+<input type="range" id="rate" min="1" max="10" step="1">
+<span class="range-val" id="rate-val"></span>
+</div>
+</div>
+</div>
+
 <details class="card dt-api">
 <summary>Remote API documentation <span class="caret">&#x25BE;</span></summary>
 <p>This page is the API: everything above calls these routes, so any device on the network can drive the
@@ -168,27 +239,36 @@ display with the same JSON. Base URL: <code id="api-base"></code></p>
 
 <div class="api-route">
 <div class="route"><span class="verb verb-get">GET</span><span class="path">/state</span></div>
-<p>The current settings, with the same keys as below, plus the panel size in <code>w</code> and <code>h</code>.</p>
+<p>All messages in <code>messages</code> (each with the keys below), the one on the display in
+<code>index</code>, the panel size in <code>w</code> and <code>h</code>, and the first message's keys at the top level.</p>
 </div>
 
 <div class="api-route">
 <div class="route"><span class="verb verb-post">POST</span><span class="path">/state</span></div>
-<p>Changes any of the settings at once and answers with the new state. Keys left out stay as they are.
+<p>Changes any settings of one message at once, shows that message and answers with the new state.
+<code>index</code> picks the message (0 is the first, also when left out); keys left out stay as they are.
+<code>{"messages": [..], "index": 0}</code> replaces all messages instead (up to 20, 4000 characters in all).
 Changes are shown right away but not kept over a restart until <code>/save</code>.</p>
 <pre>{
   "text": "Hello\nworld",       // \n starts a new line
-  "mode": "s",                  // s static, h scroll sideways, v scroll up
-  "font": "small",              // mini, small or large
+  "mode": "s",                  // s static, h scroll sideways, v scroll up, type, slide, bounce, word
+  "font": "small",              // mini, compact, small, bold, large or tall
   "scale": 2,                   // 1 to 6
   "align": "left",              // left, center or right
   "valign": "middle",           // top, middle or bottom
   "offset_x": 0,                // pixels, up to the panel width either way
   "offset_y": 0,                // pixels, up to the panel height either way
-  "speed": 60,                  // scroll speed, 1 to 200 pixels per second
+  "speed": 60,                  // 1 to 200: pixels a second, letters a second (type), words a minute (word)
   "reverse": 1,                 // 1 or 0, flips the scroll direction
   "color": "#ff8a1f",           // text color
   "shadow": "#000000",          // shadow color, black is off
-  "colors": [[0, 5, "#00ff00"]] // [start, end, color] by character, new text clears them
+  "colors": [[0, 5, "#00ff00"]], // [start, end, color] by character, new text clears them
+  "repeat": 1,                  // times a scrolling message runs through before the next one
+  "seconds": 4,                 // how long a static message (or each page) shows; hold; bounce pause
+  "effect": "none",             // none, blink, pulse or rainbow
+  "rate": 5,                    // effect rate, 1 to 10
+  "side": "right",              // slide in from right, left, bottom or top
+  "index": 0                    // which message: 0 is the first
 }</pre>
 </div>
 
@@ -201,9 +281,10 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <script>
 // The preview lays text out with the same rules as the device (TextLayout and
 // TextDisplay in code.py): keep the two in step.
-var S=null,FONTS={},LIVE=localStorage.getItem("dt-live")==="1",SENT="",MAX_COLORS=7;
-var position=0,lastFrame=0,scene=null,sceneKey="";
-var saveTimer=null,textTimer=null,saving=false;
+var S=null,FONTS={},FONT_ERRORS={},SENT="",MAX_COLORS=7,MAX_TEXT=4000,MAX_MESSAGES=20,GAP="   ",MSGS=[],SEL=0;
+var position=0,lastFrame=0,scene=null,sceneKey="",sceneText=null,page=0,pageTime=0;
+var phase="",phaseTime=0,travel=0,shift=[0,0],revealed=0,effectTime=0;
+var saveTimer=null,textTimer=null,saving=false,textQueue=[],textBusy=false;
 var $=function(id){return document.getElementById(id)};
 $("api-base").textContent=location.origin+"/";
 
@@ -232,10 +313,65 @@ if(window._toast)_toast("Settings could not be saved: "+e.message,"error");
 }
 function retrySave(){if($("status").classList.contains("failed"))save()}
 
+function failed(e){if(window._toast)_toast("The display didn't take the change: "+e.message,"error")}
+// Changes are for the message picked in the list (and the board shows it).
 function update(changes){
-for(var k in changes)S[k]=changes[k];
-syncUI();redraw();
-post("/state",changes).then(scheduleSave,function(e){if(window._toast)_toast("The display didn't take the change: "+e.message,"error")});
+for(var k in changes){S[k]=changes[k];MSGS[SEL][k]=changes[k]}
+syncUI();redraw();renderList();
+var body={index:SEL};for(var k in changes)body[k]=changes[k];
+post("/state",body).then(function(j){
+if("font" in changes){FONT_ERRORS=j.font_errors||{};syncUI()}
+scheduleSave();
+},failed);
+}
+
+// ---- messages ----
+function renderList(){
+var box=$("msg-list");box.innerHTML="";
+MSGS.forEach(function(m,i){
+var b=document.createElement("button"),t=(i===SEL?draft().text:m.text).replace(/\s+/g," ").trim();
+b.className="dt-msg"+(i===SEL?" on":"");
+b.innerHTML='<span class="dt-msg-n">'+(i+1)+'</span><span class="dt-msg-t'+(t?'':' empty')+'"></span><svg class="ic"><use href="#'+(m.mode==="v"?"i-scroll-v":m.mode==="h"||m.mode==="bounce"?"i-scroll-h":"i-static")+'"/></svg>';
+b.querySelector(".dt-msg-t").textContent=t?t.slice(0,80):"Empty";
+b.onclick=function(){pickMessage(i)};
+box.appendChild(b);
+});
+$("msg-add").disabled=MSGS.length>=MAX_MESSAGES;$("msg-del").disabled=MSGS.length<2;
+$("msg-up").disabled=SEL===0;$("msg-down").disabled=SEL===MSGS.length-1;
+$("text-title").textContent=MSGS.length>1?"Text of message "+(SEL+1):"Text";
+}
+// Shows message i in the editor and the settings.
+function showMessage(i){
+SEL=i;var w=S.w,h=S.h;S=JSON.parse(JSON.stringify(MSGS[i]));S.w=w;S.h=h;
+selection=[0,0];   // a selection in the message shown before isn't one in this message
+var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
+sceneKey="";sceneText=null;page=0;syncUI();redraw();renderList();
+}
+// A text typed but not sent yet goes with it before another message is picked.
+function keepDraft(){if(draftKey(draft())!==SENT)sendText()}
+function pickMessage(i){
+if(i===SEL)return;
+keepDraft();showMessage(i);
+post("/state",{index:i}).catch(failed);
+}
+function sendMessages(i){
+textQueue=[];showMessage(i);
+post("/state",{messages:MSGS,index:i}).then(scheduleSave,failed);
+}
+function addMessage(){
+if(MSGS.length>=MAX_MESSAGES)return;
+keepDraft();
+// A new message takes the settings of the one picked, with no text yet.
+var m=JSON.parse(JSON.stringify(MSGS[SEL]));m.text="";m.colors=[];
+MSGS.splice(SEL+1,0,m);sendMessages(SEL+1);editor.focus();
+}
+function moveMessage(d){
+var j=SEL+d;if(j<0||j>=MSGS.length)return;
+keepDraft();var m=MSGS.splice(SEL,1)[0];MSGS.splice(j,0,m);sendMessages(j);
+}
+function deleteMessage(){
+if(MSGS.length<2)return;
+MSGS.splice(SEL,1);sendMessages(Math.min(SEL,MSGS.length-1));
 }
 
 // ---- text: colored parts are spans in the box; the device gets plain text plus color runs ----
@@ -308,17 +444,28 @@ return colors;
 }
 function draft(){var d=readEditor();return {chars:d.chars,text:d.chars.join(""),colors:toRuns(d.colors)}}
 function draftKey(d){return d.text+"\u0001"+JSON.stringify(d.colors)}
-function sendText(){var d=draft();SENT=draftKey(d);update({text:d.text,colors:d.colors})}
+// The text goes to the board as it is typed: one request at a time, the newest text per message.
+function sendText(){
+clearTimeout(textTimer);
+var d=draft();if(draftKey(d)===SENT)return;SENT=draftKey(d);
+S.text=MSGS[SEL].text=d.text;S.colors=MSGS[SEL].colors=d.colors;
+var body={index:SEL,text:d.text,colors:d.colors},last=textQueue[textQueue.length-1];
+if(last&&last.index===body.index)textQueue[textQueue.length-1]=body;else textQueue.push(body);
+nextText();
+}
+function nextText(){
+if(textBusy||!textQueue.length)return;
+textBusy=true;
+post("/state",textQueue.shift()).then(scheduleSave,failed).then(function(){textBusy=false;nextText()});
+}
 function clearText(){editor.textContent="";selection=[0,0];onText()}
 function onText(){
+var n=readEditor().chars.length;
+if(MSGS.length)renderList();
+if(n>MAX_TEXT)$("hint").textContent="The board shows the first "+MAX_TEXT+" characters ("+n+" now).";
+else if(/^The board shows the first/.test($("hint").textContent))$("hint").textContent="";
 redraw();
-if(LIVE){clearTimeout(textTimer);textTimer=setTimeout(sendText,150)}
-}
-function setLive(on){
-LIVE=on;localStorage.setItem("dt-live",on?"1":"0");
-$("send").hidden=on;
-if(on&&draftKey(draft())!==SENT)sendText();
-syncUI();
+clearTimeout(textTimer);textTimer=setTimeout(sendText,300);
 }
 function insertText(text){
 var s=window.getSelection(),range=selection;
@@ -388,14 +535,16 @@ var b=e.target.closest("button");if(!b)return;
 var c={};c[key]=parse?parse(b.dataset.v):b.dataset.v;update(c);
 });
 }
-bindSeg("seg-mode","mode");bindSeg("seg-font","font");bindSeg("seg-align","align");
+$("mode").addEventListener("change",function(){update({mode:this.value})});bindSeg("seg-side","side");
+$("effect").addEventListener("change",function(){update({effect:this.value})});
+$("font").addEventListener("change",function(){update({font:this.value})});bindSeg("seg-align","align");
 bindSeg("seg-valign","valign");bindSeg("seg-reverse","reverse",Number);
 function bindRange(id){
 var r=$(id);
 r.addEventListener("input",function(){S[id]=Number(r.value);syncUI();redraw()});
 r.addEventListener("change",function(){var c={};c[id]=Number(r.value);update(c)});
 }
-["scale","offset_x","offset_y","speed"].forEach(bindRange);
+["scale","offset_x","offset_y","speed","seconds","repeat","rate"].forEach(bindRange);
 ["offset_x","offset_y"].forEach(function(id){$(id+"-val").addEventListener("click",function(){var c={};c[id]=0;update(c)})});
 ["color","shadow"].forEach(function(id){
 $(id).addEventListener("input",function(){S[id]=this.value;redraw()});
@@ -411,24 +560,33 @@ $(id).innerHTML='<svg class="ic"><use href="#'+icon+'"/></svg>'+text;
 }
 function syncUI(){
 var m=S.mode;
-setSeg("seg-mode",m);setSeg("seg-font",S.font);setSeg("seg-align",S.align);
+$("mode").value=m;setSeg("seg-side",S.side);$("font").value=S.font;$("effect").value=S.effect;setSeg("seg-align",S.align);
 setSeg("seg-valign",S.valign);setSeg("seg-reverse",S.reverse);
 $("scale").value=S.scale;$("scale-val").textContent=S.scale+"×";
 $("offset_x").min=-S.w;$("offset_x").max=S.w;$("offset_x").value=S.offset_x;$("offset_x-val").textContent=S.offset_x;
 $("offset_y").min=-S.h;$("offset_y").max=S.h;$("offset_y").value=S.offset_y;$("offset_y-val").textContent=S.offset_y;
-$("speed").value=S.speed;$("speed-val").textContent=S.speed+" px/s";
+$("speed").value=S.speed;$("speed-val").textContent=S.speed+(m==="type"?" letters/s":m==="word"?" words/min":" px/s");
+$("rate").value=S.rate;$("rate-val").textContent=S.rate;
+$("seconds").value=S.seconds;$("seconds-val").textContent=S.seconds+" s";
+$("repeat").value=S.repeat;$("repeat-val").textContent=S.repeat+"×";
 $("color").value=S.color;$("shadow").value=S.shadow;
-// Only the settings that move the text in the current mode are shown.
-$("offset-x-box").hidden=m==="h";
+// Only the settings that matter in the current mode are shown.
+$("offset-x-box").hidden=m==="h"||m==="bounce";
 $("valign-box").hidden=m==="v";$("offset-y-box").hidden=m==="v";
-$("motion-box").hidden=m==="s";
+$("speed-box").hidden=m==="s";$("dir-box").hidden=m!=="h"&&m!=="v";$("side-box").hidden=m!=="slide";
+$("seconds-box").hidden=m==="h"||m==="v"||m==="word";
+$("seconds-label").textContent=m==="bounce"?"Pause at each end":m==="type"||m==="slide"?"Hold":"Show for";
+$("seconds-help").textContent=m==="s"?"Before the next message, or per page when the text is taller than the display.":m==="bounce"?"A text that fits stands still for this long.":"Once the text is all there, before the next page or message.";
+$("repeat-box").hidden=!(m==="h"||m==="v"||m==="bounce")||MSGS.length<2;
+$("mode-help").textContent={s:"",h:"",v:"",type:"Letters appear one by one, then the text holds.",slide:"Slides in, holds, then slides out.",bounce:"A line wider than the display moves to its end and back.",word:"One word at a time, as big as the scale."}[m]||"";
+$("rate-box").hidden=S.effect==="none";
+$("effect-help").textContent={none:"",blink:"On and off.",pulse:"Brightness breathes up and down.",rainbow:"Every letter runs through the rainbow, also parts coloured in the text."}[S.effect]||"";
 var v=m==="v";
 // Plain text, not spans: the dark theme forces span text white, even on the white selected segment.
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
 setButton("dir-b",v?"i-down":"i-right",v?"Downwards":"Left to right");
-$("send").hidden=LIVE;$("live").checked=LIVE;
-$("draft-note").hidden=draftKey(draft())===SENT;
-$("meta").textContent=S.w+"×"+S.h+" · "+S.font.charAt(0).toUpperCase()+S.font.slice(1)+" · "+S.scale+"×";
+$("meta").textContent=S.w+"×"+S.h+" · "+$("font").selectedOptions[0].textContent+" · "+S.scale+"×";
+$("font-help").textContent=FONT_ERRORS[S.font]?"This font couldn't be loaded ("+FONT_ERRORS[S.font]+"), so Large stands in.":"";
 }
 
 // ---- layout, mirroring TextLayout in code.py: text is arrays of characters so colors line up ----
@@ -437,6 +595,31 @@ if(!lowercase)return chars;
 return chars.map(function(ch){var l=ch.toLowerCase();return Array.from(l).length===1?l:ch});
 }
 function glyphFor(font,ch){return font.glyphs[ch]||font.glyphs["_"]||null}
+// Characters pasted text often has but the fonts lack, with stand-ins in order of preference (as _TIDY in code.py).
+var TIDY={"\t":[" "],"\u00a0":[" "],"\u2002":[" "],"\u2003":[" "],"\u2007":[" "],"\u2009":[" "],"\u200a":[" "],"\u202f":[" "],"\u3000":[" "],
+"\u200b":[""],"\u200c":[""],"\u200d":[""],"\u2060":[""],"\ufeff":[""],"\u00ad":[""],"\u2028":["\n"],"\u2029":["\n"],
+"\u2018":["'"],"\u2019":["'"],"\u201a":["'"],"\u201b":["'"],"\u2032":["'"],"\u00b4":["'"],"`":["'"],
+"\u201c":["\"","'"],"\u201d":["\"","'"],"\u201e":["\"","'"],"\u2033":["\"","'"],"\u00ab":["\"","'"],"\u00bb":["\"","'"],"\"":["'"],
+"\u2010":["-"],"\u2011":["-"],"\u2012":["\u2013","-"],"\u2013":["-"],"\u2014":["\u2013","-"],"\u2015":["\u2013","-"],"\u2212":["-"],
+"\u2026":["..."],"\u2022":["*","-"],"\u00b7":["*","-"]};
+var TIDY_CHARS=Object.keys(TIDY).map(function(k){return TIDY[k].join("")}).join("");
+function tidy(chars,idx,font){
+var out=[],oi=[];
+chars.forEach(function(ch,i){
+if(TIDY[ch]&&!font.glyphs[ch]){var c=TIDY[ch];ch=c[c.length-1];for(var k=0;k<c.length;k++)if(Array.from(c[k]).every(function(p){return font.glyphs[p]})){ch=c[k];break}}
+Array.from(ch).forEach(function(p){out.push(p);oi.push(idx[i])});
+});
+return [out,oi];
+}
+function oneLine(chars,idx){
+var out=[],oi=[],gap=false;
+chars.forEach(function(ch,i){
+if(ch==="\n"){gap=out.length>0;return}
+if(gap){Array.from(GAP).forEach(function(g){out.push(g);oi.push(1)});gap=false}
+out.push(ch);oi.push(idx[i]);
+});
+return [out,oi];
+}
 function pixelSet(g,row,col){
 var d=g[row+1];
 if(typeof d==="number")return (d>>(g[0]-col))&1;
@@ -462,8 +645,10 @@ return [l,t,r,b];
 }
 var NO_HY=" -/.,:;!?\"'()[]0123456789";
 function wrap(line,font,maxWidth,shadow){
-var extra=shadow?1:0;
-function fits(a,b,hy){return textWidth(hy?line.slice(a,b).concat(["-"]):line.slice(a,b),font)+extra<=maxWidth}
+var limit=maxWidth-(shadow?1:0),hyW=textWidth(["-"],font),pre=[0];
+line.forEach(function(ch){var g=glyphFor(font,ch);pre.push(pre[pre.length-1]+(g?g[0]:0))});
+function fits(a,b,hy){return pre[b]-pre[a]+(hy?hyW:0)<=limit}
+function lastCut(a,b,hy){var lo=a+1,hi=b-1;while(lo<hi){var m=(lo+hi+1)>>1;if(fits(a,m,hy))lo=m;else hi=m-1}return lo}
 function letter(c){return NO_HY.indexOf(c)<0}
 var slices=[],start=0,end=0,wordStart=0,words=line.join("").split(" ");
 words.forEach(function(word){
@@ -472,10 +657,9 @@ if(fits(candStart,wordEnd)||(start===end&&wordStart===wordEnd)){start=candStart;
 if(start!==end)slices.push([start,end,false]);
 start=wordStart;end=wordEnd;
 while(end-start>1&&!fits(start,end)){
-var cut=end-1;
-while(cut>start+1&&!fits(start,cut,true))cut--;
+var cut=lastCut(start,end,true);
 var hy=cut>start+1&&letter(line[cut-1])&&letter(line[cut]);
-if(!hy){cut=end-1;while(cut>start+1&&!fits(start,cut))cut--}
+if(!hy)cut=lastCut(start,end,false);
 slices.push([start,cut,hy]);start=cut;
 }
 wordStart=wordEnd+1;
@@ -490,7 +674,7 @@ return -box[0];
 }
 function placeBlock(lines,font,shadow,align,pitch){
 var placed=[];
-lines.forEach(function(line,i){var box=inkBox(line[0],font,shadow);if(box)placed.push([line[0],line[1],alignX(box,align),i*pitch])});
+lines.forEach(function(line,i){var box=inkBox(line[0],font,shadow);if(box)placed.push([line[0],line[1],alignX(box,align),i*pitch,i])});
 return placed;
 }
 function bounds(placed,font,shadow){
@@ -502,14 +686,14 @@ res=res?[Math.min(res[0],box[0]),Math.min(res[1],box[1]),Math.max(res[2],box[2])
 });
 return res;
 }
-function render(placed,font,box,shadow){
-var w=Math.max(1,box[2]-box[0]),h=Math.max(1,box[3]-box[1]),px=new Uint8Array(w*h);
+function render(placed,font,box,shadow,limit){
+var w=Math.max(1,box[2]-box[0]),h=Math.max(1,box[3]-box[1]),px=new Uint8Array(w*h),first=0;
 var passes=shadow?[[1,2],[0,null]]:[[0,null]];
 placed.forEach(function(p){
 passes.forEach(function(pass){
 var cursor=p[2]-box[0]+pass[0],y=p[3]-box[1]+pass[0];
 p[0].forEach(function(ch,index){
-var g=glyphFor(font,ch);if(!g)return;
+var g=glyphFor(font,ch);if(!g||first+index>=limit)return;
 var value=pass[1]!==null?pass[1]:p[1][index],rows=Math.min(font.height,g.length-1);
 for(var row=0;row<rows;row++){
 var py=y+row;if(py<0||py>=h)continue;
@@ -518,6 +702,7 @@ for(var col=0;col<g[0];col++){var pxx=cursor+col;if(pxx>=0&&pxx<w&&pixelSet(g,ro
 cursor+=g[0];
 });
 });
+first+=p[0].length;
 });
 return {w:w,h:h,px:px};
 }
@@ -541,39 +726,172 @@ if(align==="center"||align==="middle")return Math.floor(free/2);
 return 0;
 }
 function hasShadow(){return S.shadow.toLowerCase()!=="#000000"}
-function buildScene(font,d){
-var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars,S.font==="mini");
-var cs=colorSlots(d.colors,chars.length),lines=[],start=0;
-for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines.push([start,i]);start=i+1}
-var lineH=font.height+1,placed;
-if(S.mode==="h")placed=placeBlock(lines.map(function(l){return [chars.slice(l[0],l[1]),cs.indexes.slice(l[0],l[1])]}),font,shadow,S.align,lineH);
-else{
-var wrapped=[];
-lines.forEach(function(l){
-wrap(chars.slice(l[0],l[1]),font,Math.floor(S.w/scale),shadow).forEach(function(sl){
-var pc=chars.slice(l[0]+sl[0],l[0]+sl[1]),pi=cs.indexes.slice(l[0]+sl[0],l[0]+sl[1]);
+function wrappedLines(chars,idx,a,b,font,width,shadow){
+var out=[];
+wrap(chars.slice(a,b),font,width,shadow).forEach(function(sl){
+var pc=chars.slice(a+sl[0],a+sl[1]),pi=idx.slice(a+sl[0],a+sl[1]);
 if(sl[2]){pc=pc.concat(["-"]);pi=pi.concat(pi.slice(-1))}
-wrapped.push([pc,pi]);
+out.push([pc,pi]);
 });
+return out;
+}
+function buildScene(font,d){
+var shadow=hasShadow(),scale=S.scale,chars=prepare(d.chars.slice(0,MAX_TEXT),S.font==="mini"),m=S.mode;
+var cs=colorSlots(d.colors,chars.length),t=tidy(chars,cs.indexes,font),idx=t[1],lines=[],groups=null,start=0,width=Math.floor(S.w/scale);
+chars=t[0];
+var lineH=font.height+1;
+// Scrolling sideways and bouncing run everything on one line: line breaks become a gap.
+if(m==="h"||m==="bounce")lines=[oneLine(chars,idx)];
+else if(m==="word"){
+// One word at a time: each word is a page (a word too long for a line wraps).
+groups=[];var n=0,ws=-1;
+for(var i=0;i<=chars.length;i++){
+var sp=i===chars.length||chars[i]===" "||chars[i]==="\n";
+if(sp&&ws>=0){wrappedLines(chars,idx,ws,i,font,width,shadow).forEach(function(l){lines.push(l);groups.push(n)});n++;ws=-1}
+else if(!sp&&ws<0)ws=i;
+}
+}
+else{
+// The wrapped lines follow each other, so a long text scrolls through whole.
+for(var i=0;i<=chars.length;i++)if(i===chars.length||chars[i]==="\n"){lines=lines.concat(wrappedLines(chars,idx,start,i,font,width,shadow));start=i+1}
+}
+var placed=placeBlock(lines,font,shadow,S.align,lineH);
+var box=bounds(placed,font,shadow)||[0,0,1,1];
+var sc={placed:placed,box:box,font:font,shadow:shadow,slots:cs.slots,limit:-1};
+sc.total=placed.reduce(function(n,p){return n+p[0].length},0);
+sc.w=Math.max(1,box[2]-box[0]);sc.h=Math.max(1,box[3]-box[1]);sc.bw=sc.w*scale;sc.bh=sc.h*scale;
+// A text taller than the screen (or word by word, each word) shows a page at a time:
+// [top,bottom,first,end] per page, its ink's rows and its characters among all placed ones.
+sc.pages=[];
+if(placed.length&&(m==="s"||m==="type"||m==="slide"||m==="word")&&(groups||sc.bh>S.h)){
+var per=Math.max(1,Math.floor((Math.floor(S.h/scale)+1)/lineH)),num=-1,ch=0;
+placed.forEach(function(p){
+var ib=inkBox(p[0],font,shadow),top=p[3]+ib[1]-box[1],bot=p[3]+ib[3]-box[1],g=groups?groups[p[4]]:Math.floor(p[4]/per);
+if(g!==num){num=g;sc.pages.push([top,bot,ch,ch+p[0].length])}
+else{var q=sc.pages[sc.pages.length-1];q[1]=Math.max(q[1],bot);q[3]=ch+p[0].length}
+ch+=p[0].length;
 });
-var pitch=S.mode==="s"||S.h>S.w?lineH:Math.max(Math.floor(S.h/scale),lineH);
-placed=placeBlock(wrapped,font,shadow,S.align,pitch);
 }
-var box=bounds(placed,font,shadow)||[0,0,1,1],bmp=render(placed,font,box,shadow);
-bmp.bw=bmp.w*scale;bmp.bh=bmp.h*scale;bmp.slots=cs.slots;
-return bmp;
+return sc;
 }
+// The scene's pixels; typewriter: only the characters typed so far.
+function sceneLimit(){return S.mode==="type"?Math.floor(revealed):1e9}
+function ensureRender(){
+var lim=sceneLimit();
+if(scene.limit===lim&&scene.px)return;
+scene.limit=lim;scene.px=render(scene.placed,scene.font,scene.box,scene.shadow,lim).px;
+}
+
+// ---- motion, mirroring TextDisplay in code.py (one message: its turn starts again) ----
+function pageChars(){return scene.pages.length?[scene.pages[page][2],scene.pages[page][3]]:[0,scene.total]}
 function horizontalStart(){
 var free=S.w-scene.bw;
 return free<0?S.offset_x:alignedOffset(free,S.align)+S.offset_x;
 }
 function verticalStart(){
+if(scene.pages.length){var p=scene.pages[page],f=S.h-(p[1]-p[0])*S.scale;return alignedOffset(Math.max(0,f),S.valign)+S.offset_y-p[0]*S.scale}
 var free=S.h-scene.bh;
 return free<0?free+S.offset_y:alignedOffset(free,S.valign)+S.offset_y;
 }
 function resetMotion(){
 if(S.mode==="h")position=S.reverse?S.w:-scene.bw;
 else if(S.mode==="v")position=S.reverse?S.h:-scene.bh;
+else if(S.mode==="bounce")position=scene.bw>S.w?0:horizontalStart();
+}
+function slideDistances(){
+var side=S.side,rest,size,screen,axis;
+if(side==="right"||side==="left"){rest=horizontalStart();size=scene.bw;screen=S.w;axis=0}
+else{rest=verticalStart();screen=S.h;axis=1;
+if(scene.pages.length){var p=scene.pages[page];size=(p[1]-p[0])*S.scale;rest+=p[0]*S.scale}else size=scene.bh}
+var before=Math.max(0,rest+size),after=Math.max(0,screen-rest);
+return side==="right"||side==="bottom"?[axis,-1,after,before]:[axis,1,before,after];
+}
+function startTurn(atEnd){
+phaseTime=0;travel=0;shift=[0,0];pageTime=0;effectTime=0;
+page=atEnd?Math.max(0,scene.pages.length-1):0;
+revealed=pageChars()[atEnd?1:0];
+var m=S.mode;
+phase=m==="type"?(atEnd?"hold":"typing"):m==="slide"?(atEnd?"hold":"in"):m==="bounce"?"start":"";
+resetMotion();
+if(phase==="in"){var d=slideDistances();shift[d[0]]=Math.trunc(-d[1]*d[2])}
+}
+function nextPage(){
+page=page<scene.pages.length-1?page+1:0;
+revealed=pageChars()[0];phase=S.mode==="type"?"typing":"in";phaseTime=0;travel=0;shift=[0,0];
+if(S.mode==="slide"){var d=slideDistances();shift[d[0]]=Math.trunc(-d[1]*d[2])}
+}
+function advance(seconds){
+effectTime+=seconds;
+var m=S.mode;
+if(m==="h"||m==="v"){
+var screen=m==="h"?S.w:S.h,block=m==="h"?scene.bw:scene.bh,dist=S.speed*seconds;
+if(S.reverse){position-=dist;if(position<=-block)position+=screen+block}
+else{position+=dist;if(position>=screen)position-=screen+block}
+return;
+}
+if(m==="s"||m==="word"){
+var hold=m==="s"?S.seconds:60/S.speed;
+if(scene.pages.length>1){pageTime+=seconds;if(pageTime>=hold){pageTime=0;page=(page+1)%scene.pages.length}}
+return;
+}
+if(m==="type"){
+var pc=pageChars();
+if(phase==="typing"){revealed=Math.min(pc[1],revealed+S.speed*seconds);if(revealed>=pc[1]){phase="hold";phaseTime=0}return}
+phaseTime+=seconds;if(phaseTime>=S.seconds)nextPage();
+return;
+}
+if(m==="slide"){
+var d=slideDistances();
+if(phase==="hold"){phaseTime+=seconds;if(phaseTime>=S.seconds){phase="out";travel=0}return}
+travel+=S.speed*seconds;
+if(phase==="in"){if(travel>=d[2]){phase="hold";phaseTime=0;shift[d[0]]=0}else shift[d[0]]=Math.trunc(-d[1]*(d[2]-travel));return}
+if(travel>=d[3]){shift[d[0]]=0;nextPage();return}
+shift[d[0]]=Math.trunc(d[1]*travel);
+return;
+}
+if(m==="bounce"){
+if(scene.bw<=S.w)return;
+var end=S.w-scene.bw;
+if(phase==="start"||phase==="end"){phaseTime+=seconds;if(phaseTime>=S.seconds)phase=phase==="start"?"to_end":"to_start";return}
+var dist=S.speed*seconds;
+if(phase==="to_end"){position=Math.max(end,position-dist);if(position<=end){phase="end";phaseTime=0}}
+else{position=Math.min(0,position+dist);if(position>=0){phase="start";phaseTime=0}}
+}
+}
+// Where the scene's top left lands on the panel, and the scene rows that show.
+function placement(){
+var m=S.mode;
+var gx=(m==="h"||m==="bounce"?Math.trunc(position):horizontalStart())+shift[0];
+var gy=(m==="v"?Math.trunc(position):verticalStart())+shift[1];
+var rows=scene.pages.length?[scene.pages[page][0],scene.pages[page][1]]:[0,scene.h];
+return {gx:gx,gy:gy,rows:rows};
+}
+
+// ---- colours and effects, as in code.py ----
+function rainbowColor(turn){
+var h=(turn%1)*6,i=Math.trunc(h),f=h-i,up=Math.trunc(255*f),down=Math.trunc(255*(1-f));
+var c=[[255,up,0],[down,255,0],[0,255,up],[0,down,255],[up,0,255],[255,0,down]][i%6];
+return "#"+c.map(function(v){return ("0"+v.toString(16)).slice(-2)}).join("");
+}
+function effectLevel(){
+if(S.effect==="none"||!S.effect)return [1,S.color];
+var period=4/S.rate,t=effectTime;
+if(S.effect==="blink")return [t%period<period/2?1:0,S.color];
+if(S.effect==="pulse")return [0.2+0.8*(0.5+0.5*Math.cos(2*Math.PI*t/(2*period))),S.color];
+return [1,rainbowColor(t/(4*period))];
+}
+function dimmed(hex,level){
+var rgb=displayRgb(hex);
+if(level>=1)return rgb;
+if(level<=0)return [0,0,0];
+return rgb.map(function(c){return c===0?0:Math.max(11,Math.trunc(c*level))});
+}
+// Palette indexes 1.. as [r,g,b]: text, shadow, then the colours of parts of the text.
+function paletteNow(){
+var e=effectLevel(),out=[dimmed(e[1],e[0]),dimmed(S.shadow,e[0])];
+// Rainbow runs every letter through the rainbow, parts coloured in the text too.
+for(var k=0;k<MAX_COLORS;k++)out.push(dimmed(S.effect==="rainbow"&&scene.slots[k]?e[1]:scene.slots[k]||"#000000",e[0]));
+return out;
 }
 
 // ---- drawing ----
@@ -581,7 +899,7 @@ var DOT=8,grid=null;
 function fontFor(name,text,done){
 var f=FONTS[name]||(FONTS[name]={height:0,glyphs:{},asked:{}});
 var need="";
-for(var ch of text+"_")if(!f.asked[ch]){f.asked[ch]=1;need+=ch}
+for(var ch of text+"_"+TIDY_CHARS)if(!f.asked[ch]){f.asked[ch]=1;need+=ch}
 if(!need&&f.height){done(f);return}
 fetch("/glyphs?font="+name+"&c="+encodeURIComponent(need)).then(function(r){return r.json()}).then(function(j){
 // Replies can land out of order, so redraw from the current text with the scene forced stale.
@@ -592,10 +910,13 @@ function redraw(){
 if(!S)return;
 editor.style.color=S.color;
 var d=draft(),text=prepare(d.chars,S.font==="mini").join("");
-$("draft-note").hidden=draftKey(d)===SENT;
 fontFor(S.font,text,function(font){
 var key=[draftKey(d),S.mode,S.font,S.scale,S.align,hasShadow()].join("\u0001");
-if(key!==sceneKey){scene=buildScene(font,d);sceneKey=key;resetMotion()}
+if(key!==sceneKey){
+// just typed: shows the end, where the new text is
+var typed=sceneText!==null&&sceneText!==d.text;sceneText=d.text;
+scene=buildScene(font,d);sceneKey=key;startTurn(typed);
+}
 else if(S.mode!=="s"&&scene.dir!==S.reverse+S.mode)resetMotion();
 scene.dir=S.reverse+S.mode;
 paint();
@@ -612,11 +933,14 @@ for(var y=0;y<H;y++)for(var x=0;x<W;x++){g.beginPath();g.arc(x*DOT+DOT/2,y*DOT+D
 }
 ctx.drawImage(grid,0,0);
 if(!scene)return;
-var gx=S.mode==="h"?Math.trunc(position):horizontalStart();
-var gy=S.mode==="v"?Math.trunc(position):verticalStart();
-var colors=[null,S.color,S.shadow].concat(scene.slots),s=S.scale;
-for(var by=0;by<scene.h;by++)for(var bx=0;bx<scene.w;bx++){
-var v=scene.px[by*scene.w+bx];if(!v)continue;
+ensureRender();
+var pl=placement(),gx=pl.gx,gy=pl.gy,s=S.scale;
+var colors=[null].concat(paletteNow().map(function(c){return "rgb("+c.join(",")+")"}));
+var bx0=Math.max(0,Math.floor(-gx/s)),bx1=Math.min(scene.w,Math.ceil((W-gx)/s)),by0=Math.max(0,Math.floor(-gy/s)),by1=Math.min(scene.h,Math.ceil((H-gy)/s));
+// text in pages shows only the current page's rows
+by0=Math.max(by0,pl.rows[0]);by1=Math.min(by1,pl.rows[1]);
+for(var by=by0;by<by1;by++)for(var bx=bx0;bx<bx1;bx++){
+var v=scene.px[by*scene.w+bx];if(!v||colors[v]==="rgb(0,0,0)")continue;
 ctx.fillStyle=colors[v];
 for(var j=0;j<s;j++){var y=gy+by*s+j;if(y<0||y>=H)continue;
 for(var i=0;i<s;i++){var x=gx+bx*s+i;if(x<0||x>=W)continue;
@@ -625,18 +949,13 @@ ctx.beginPath();ctx.arc(x*DOT+DOT/2,y*DOT+DOT/2,DOT*.4,0,6.2832);ctx.fill();
 }
 }
 function tick(now){
-if(S&&scene&&S.mode!=="s"){
-var seconds=Math.min((now-(lastFrame||now))/1000,.1),screen=S.mode==="h"?S.w:S.h,block=S.mode==="h"?scene.bw:scene.bh;
-if(S.reverse){position-=S.speed*seconds;if(position<=-block)position+=screen+block}
-else{position+=S.speed*seconds;if(position>=screen)position-=screen+block}
-paint();
-}
+if(S&&scene){advance(Math.min((now-(lastFrame||now))/1000,.1));paint()}
 lastFrame=now;requestAnimationFrame(tick);
 }
 
 fetch("/state").then(function(r){return r.json()}).then(function(j){
-S=j;var chars=Array.from(S.text);writeEditor(chars,fromRuns(chars.length,S.colors));SENT=draftKey(draft());
-syncUI();redraw();setStatus("saved","Saved");
+S={w:j.w,h:j.h};MSGS=j.messages;FONT_ERRORS=j.font_errors||{};
+showMessage(Math.min(j.index||0,MSGS.length-1));setStatus("saved","Saved");
 requestAnimationFrame(tick);
 });
 </script>
