@@ -13,7 +13,7 @@ from check_button import check_if_button_pressed
 
 IMAGE_EXTS = (".gif",)
 exit = False
-brightness = 0.25
+brightness = 1.0
 MAX_GIF_BRIGHTNESS = 0.5
 selected_gif = None
 odg = None
@@ -86,7 +86,7 @@ def load_settings():
  try:
   with open("gif_settings.json") as f:
    s = json.loads(f.read())
-  brightness = s.get("brightness", 0.25)
+  brightness = s.get("brightness", 1.0)
   if brightness == 0.125:
    brightness = 0.25
   selected_gif = s.get("selected_gif")
