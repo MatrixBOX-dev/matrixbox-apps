@@ -730,7 +730,7 @@ def showcase():
 {"text": "This is the Text app", "mode": "type", "font": "bold", "scale": 2,
 "color": "#cccccc", "speed": 30, "seconds": 1},
 {"text": "Show whatever you want!", "mode": "h", "font": "bold", "scale": 3,
-"color": "#ff0000", "speed": 200},
+"color": "#00ff11", "speed": 200},
 {"text": "Big. Bold. Bright.", "mode": "word", "font": "large", "scale": 3,
 "color": "#ffe600", "shadow": "#403000", "speed": 160},
 {"text": "and create...", "mode": "s", "font": "bold", "scale": 1,
