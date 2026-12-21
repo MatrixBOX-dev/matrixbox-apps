@@ -747,6 +747,10 @@ def showcase(address):
          "speed": 70, "repeat": 1},
         {"text": "RAINBOW", "mode": "slide", "side": "top", "font": "bold", "scale": fit("RAINBOW", "bold", 3),
          "colors": rainbow, "speed": 120, "seconds": 1, "valign": "middle"},
+        {"text": "Paste a whole paragraph and it just works: long text wraps to fit the display "
+                 "and scrolls up line after line, all the way to the end. Menus, opening hours, "
+                 "news, a welcome for your guests - anything you want to tell.",
+         "mode": "v", "font": "small", "scale": 1, "color": "#9ad8ff", "speed": 22, "repeat": 1},
         {"text": "Your text here", "mode": "s", "font": "large" if wide else "small", "scale": 1,
          "color": "#ffffff", "effect": "pulse", "rate": 7, "seconds": 3, "fade": 1, "valign": "middle"},
         {"text": "Set me up: " + address, "mode": "h", "font": "small", "scale": 1,
@@ -1442,8 +1446,14 @@ class TextDisplay:
             if through and self._taking_turns():
                 # Run through: off the screen, so the next message can take over.
                 self.passes += 1
-                if self.passes >= state["repeat"] and self._end_turn():
-                    return False
+                if self.passes >= state["repeat"]:
+                    # The last frame showed the text's last pixel line at the edge: the screen
+                    # is cleared first, or that line stays while the next message is made.
+                    self.position = -block if state["reverse"] else screen
+                    self._place()
+                    display.refresh()
+                    if self._end_turn():
+                        return False
             return True
 
         if mode in ("s", "word"):
@@ -1492,6 +1502,10 @@ class TextDisplay:
                     self.shift[axis] = int(-direction * (near - self.travel))
                 return True
             if self.travel >= far:
+                # Fully off before the next page or message (see the scroll above).
+                self.shift[axis] = direction * far
+                self._place()
+                display.refresh()
                 self.shift[axis] = 0
                 return self._next_page()
             self.shift[axis] = int(direction * self.travel)
@@ -1702,46 +1716,10 @@ def btc_text():
         return str(e)
 
 # ---------------------------------------------------------
-#  SPLASH
-# ---------------------------------------------------------
-
-SPLASH_TEXT = "text"
-SPLASH_SCALE = 1
-_SPLASH_GREY = 14          # dedicated palette slot for the splash's grey shadow
-
-def splash():
-    """Startup splash: SPLASH_TEXT in orange with a grey drop shadow scrolls once,
-    right to left, across the screen at SPLASH_SCALE x. Any button press skips it."""
-    font = font_large
-    text_w = strlen(SPLASH_TEXT, font) + 1  # +1 for the shadow's offset
-    palette[_SPLASH_GREY] = (25, 25, 25)
-
-    # Everything below is in pre-scale units: the group's scale multiplies them.
-    view_w = DISPLAY_WIDTH // SPLASH_SCALE
-    view_h = DISPLAY_HEIGHT // SPLASH_SCALE
-    bmp = displayio.Bitmap(text_w, view_h, 16)
-    pprint(
-        SPLASH_TEXT, line=0, font=font, color="orange", _refresh=False,
-        window=bmp, block=True, shadow_color=_SPLASH_GREY,
-        top_offset=max(0, (view_h - font["fontheight"]) // 2 - 1),
-    )
-    tg = displayio.TileGrid(bmp, pixel_shader=palette, x=view_w, y=0)
-    group = displayio.Group(scale=SPLASH_SCALE)
-    group.append(tg)
-    display.root_group = group
-
-    for x in range(view_w, -text_w - 1, -1):
-        tg.x = x
-        display.refresh()
-        if check_if_button_pressed():
-            break
-
-# ---------------------------------------------------------
 #  INITIALIZE
 # ---------------------------------------------------------
 
 clearscreen()
-splash()
 text_display.load()
 text_display.rebuild()
 
