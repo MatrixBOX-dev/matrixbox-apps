@@ -407,6 +407,7 @@ SETTINGS = (
     ("listcolor_time", "flip", None, "redraw"),
     ("listcolor", "flip", None, "colours"),
     ("show_line_id", "flip", None, "redraw"),
+    ("romaji", "flip", None, "redraw"),
     ("show_clock_row", "flip", None, "redraw"),
     ("dest_scroll", "flip", "state", "redraw"),
     ("invert", "flip", None, "colours"),
@@ -446,6 +447,7 @@ settingstxt = {"password": "none",
             "offset": 0, 
             "mini":0,
             "large_list":0,
+            "romaji": 0,          # Japan: station names and destinations in Latin letters (romaji)
             "show_line_id": 1,    # line ID in every list mode and the scroll view (was xs_line_id / multi_station_line_id)
             "line_align": "left",     # line IDs in the list: left (standard) or right aligned in their column
             "time_align": "right",    # times in the list: right (standard) or left aligned (all start in one column)

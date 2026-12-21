@@ -997,6 +997,12 @@ def dk_load_departures(stop_id, api_key):
     print("DK departures:", len(results))
     return {"departures": results}
 
+def latin_arg(country):
+    # "&latin=1" for a station in Japan when "Japanese names in Latin letters" is on: the data
+    # server then sends station names and destinations in romaji ("Shibuya", not "渋谷")
+    try: return "&latin=1" if str(country).lower() == "jp" and int(varinit.settings.get("romaji", 0)) else ""
+    except Exception: return ""
+
 def dk_search_stop(name, api_key):
     # Returns {stop name: stop id}, same shape as the server's /search_stop.
     q = str(name).strip().replace(" ", "%20")
@@ -1339,7 +1345,7 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
             # Own Rejseplanen key: call the API directly, bypassing the shared server key
             data = dk_load_departures(str(_stn["siteid"]), _dk_key)
         else:
-            _data = fetch_data(*data_server(), args='/get_departures?country=' + _stn["country"] + '&operator=' + _stn["operator"] + "&station=" + str(_stn["siteid"]))
+            _data = fetch_data(*data_server(), args='/get_departures?country=' + _stn["country"] + '&operator=' + _stn["operator"] + "&station=" + str(_stn["siteid"]) + latin_arg(_stn["country"]))
             if _data:
                 _bg_tick()
                 data = _loads_stepwise(_data) if _smooth["fn"] else json.loads(_data)
