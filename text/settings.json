@@ -11,7 +11,7 @@
      "multiline": true,
      "max": 4000,
      "placeholder": "Type a message",
-     "hint": "New lines start a new line on the display. Colours for parts of the text are set on the board's page."
+     "hint": "The first message: more messages, each with its own settings, are added on the board's page. New lines start a new line on the display, except when it scrolls sideways. Colours for parts of the text are set on the board's page."
     }
    ]
   },
@@ -35,6 +35,22 @@
       [
        "v",
        "Scroll up or down"
+      ],
+      [
+       "type",
+       "Typewriter"
+      ],
+      [
+       "slide",
+       "Slide in and stop"
+      ],
+      [
+       "bounce",
+       "Bounce"
+      ],
+      [
+       "word",
+       "Word by word"
       ]
      ]
     },
@@ -49,14 +65,27 @@
        "Mini"
       ],
       [
+       "compact",
+       "Compact"
+      ],
+      [
        "small",
        "Small"
       ],
       [
+       "bold",
+       "Bold"
+      ],
+      [
        "large",
        "Large"
+      ],
+      [
+       "tall",
+       "Tall"
       ]
-     ]
+     ],
+     "hint": "Compact, Bold and Tall come with the app."
     },
     {
      "key": "scale",
@@ -124,7 +153,13 @@
      "hint": "In pixels, up to the display's width either way. Not used when scrolling sideways.",
      "show_if": {
       "key": "mode",
-      "not": "h"
+      "in": [
+       "s",
+       "v",
+       "type",
+       "slide",
+       "word"
+      ]
      }
     },
     {
@@ -139,6 +174,71 @@
      }
     },
     {
+     "key": "seconds",
+     "type": "range",
+     "label": "Show for",
+     "default": 4,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "hint": "Seconds: how long a standing text shows (or each page of a text taller than the display); in Typewriter and Slide how long it holds; in Bounce the pause at each end.",
+     "show_if": {
+      "key": "mode",
+      "in": [
+       "s",
+       "type",
+       "slide",
+       "bounce"
+      ]
+     }
+    },
+    {
+     "key": "repeat",
+     "type": "range",
+     "label": "Repeat",
+     "default": 1,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "hint": "Times the text runs through before the next message.",
+     "show_if": {
+      "key": "mode",
+      "in": [
+       "h",
+       "v",
+       "bounce"
+      ]
+     }
+    },
+    {
+     "key": "side",
+     "type": "choice",
+     "label": "Comes in from",
+     "default": "right",
+     "options": [
+      [
+       "right",
+       "Right"
+      ],
+      [
+       "left",
+       "Left"
+      ],
+      [
+       "bottom",
+       "Bottom"
+      ],
+      [
+       "top",
+       "Top"
+      ]
+     ],
+     "show_if": {
+      "key": "mode",
+      "equals": "slide"
+     }
+    },
+    {
      "key": "reverse",
      "type": "choice",
      "label": "Direction",
@@ -146,17 +246,20 @@
      "options": [
       [
        1,
-       "Right to left or upwards"
+       "Right to left / upwards"
       ],
       [
        0,
-       "Left to right or downwards"
+       "Left to right / downwards"
       ]
      ],
      "hint": "When the text scrolls.",
      "show_if": {
       "key": "mode",
-      "not": "s"
+      "in": [
+       "h",
+       "v"
+      ]
      }
     },
     {
@@ -167,7 +270,7 @@
      "min": 1,
      "max": 200,
      "step": 1,
-     "hint": "Pixels per second, when the text scrolls.",
+     "hint": "Pixels a second; in Typewriter letters a second, in Word by word words a minute.",
      "show_if": {
       "key": "mode",
       "not": "s"
@@ -190,6 +293,48 @@
      "label": "Shadow",
      "default": "#000000",
      "hint": "A black shadow is off: it can't light up on the display."
+    }
+   ]
+  },
+  {
+   "title": "Effect",
+   "settings": [
+    {
+     "key": "effect",
+     "type": "choice",
+     "label": "Effect",
+     "default": "none",
+     "options": [
+      [
+       "none",
+       "None"
+      ],
+      [
+       "blink",
+       "Blink"
+      ],
+      [
+       "pulse",
+       "Pulse"
+      ],
+      [
+       "rainbow",
+       "Rainbow"
+      ]
+     ]
+    },
+    {
+     "key": "rate",
+     "type": "range",
+     "label": "Rate",
+     "default": 5,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "show_if": {
+      "key": "effect",
+      "not": "none"
+     }
     }
    ]
   }
