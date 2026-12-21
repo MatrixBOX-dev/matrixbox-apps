@@ -83,13 +83,9 @@
       [
        "tall",
        "Tall"
-      ],
-      [
-       "clock",
-       "Clock (digits)"
       ]
      ],
-     "hint": "Compact, Bold, Tall and Clock are downloaded the first time they are chosen. Clock has digits and a few letters."
+     "hint": "Compact, Bold and Tall come with the app."
     },
     {
      "key": "scale",
@@ -250,11 +246,11 @@
      "options": [
       [
        1,
-       "Right to left or upwards"
+       "Right to left / upwards"
       ],
       [
        0,
-       "Left to right or downwards"
+       "Left to right / downwards"
       ]
      ],
      "hint": "When the text scrolls.",

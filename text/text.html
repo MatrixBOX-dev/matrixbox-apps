@@ -115,6 +115,29 @@
 <option value="word">Word by word</option>
 </select>
 <div class="field-help" id="mode-help"></div>
+<div id="side-box">
+<label>Comes in from</label>
+<div class="seg" id="seg-side">
+<button data-v="right">Right</button>
+<button data-v="left">Left</button>
+<button data-v="bottom">Bottom</button>
+<button data-v="top">Top</button>
+</div>
+</div>
+<div id="dir-box">
+<label>Direction</label>
+<div class="seg" id="seg-reverse">
+<button data-v="1" id="dir-a"></button>
+<button data-v="0" id="dir-b"></button>
+</div>
+</div>
+<div id="speed-box">
+<label for="speed">Speed</label>
+<div class="range-wrap">
+<input type="range" id="speed" min="1" max="200" step="1">
+<span class="range-val" id="speed-val"></span>
+</div>
+</div>
 <label for="font">Font</label>
 <select id="font">
 <option value="mini">Mini</option>
@@ -123,7 +146,6 @@
 <option value="bold">Bold</option>
 <option value="large">Large</option>
 <option value="tall">Tall</option>
-<option value="clock">Clock (digits)</option>
 </select>
 <div class="field-help" id="font-help"></div>
 <label for="scale">Scale</label>
@@ -181,29 +203,6 @@
 <span class="range-val" id="offset_y-val" title="Reset"></span>
 </div>
 </div>
-<div id="side-box">
-<label>Comes in from</label>
-<div class="seg" id="seg-side">
-<button data-v="right">Right</button>
-<button data-v="left">Left</button>
-<button data-v="bottom">Bottom</button>
-<button data-v="top">Top</button>
-</div>
-</div>
-<div id="dir-box">
-<label>Direction</label>
-<div class="seg" id="seg-reverse">
-<button data-v="1" id="dir-a"></button>
-<button data-v="0" id="dir-b"></button>
-</div>
-</div>
-<div id="speed-box">
-<label for="speed">Speed</label>
-<div class="range-wrap">
-<input type="range" id="speed" min="1" max="200" step="1">
-<span class="range-val" id="speed-val"></span>
-</div>
-</div>
 </div>
 
 <div class="card">
@@ -255,7 +254,7 @@ Changes are shown right away but not kept over a restart until <code>/save</code
 <pre>{
   "text": "Hello\nworld",       // \n starts a new line
   "mode": "s",                  // s static, h scroll sideways, v scroll up, type, slide, bounce, word
-  "font": "small",              // mini, compact, small, bold, large, tall or clock
+  "font": "small",              // mini, compact, small, bold, large or tall
   "scale": 2,                   // 1 to 6
   "align": "left",              // left, center or right
   "valign": "middle",           // top, middle or bottom
@@ -591,7 +590,7 @@ var v=m==="v";
 setButton("dir-a",v?"i-up":"i-left",v?"Upwards":"Right to left");
 setButton("dir-b",v?"i-down":"i-right",v?"Downwards":"Left to right");
 $("meta").textContent=S.w+"×"+S.h+" · "+$("font").selectedOptions[0].textContent+" · "+S.scale+"×";
-$("font-help").textContent=FONT_ERRORS[S.font]?"This font couldn't be loaded ("+FONT_ERRORS[S.font]+"), so Large stands in.":S.font==="clock"?"Clock has digits, : . - ° and a few letters; other characters show as _.":"";
+$("font-help").textContent=FONT_ERRORS[S.font]?"This font couldn't be loaded ("+FONT_ERRORS[S.font]+"), so Large stands in.":"";
 }
 
 // ---- layout, mirroring TextLayout in code.py: text is arrays of characters so colors line up ----

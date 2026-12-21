@@ -47,7 +47,7 @@ FONTS = {"mini": font_mini, "small": font_small, "large": font_large}
 # Shared fonts (MatrixBOX-dev/matrixbox-fonts), by the name the app uses: read from /fonts when
 # another app put them there, else downloaded the first time they are chosen and kept in /fonts.
 # Not listed in the version file, so a board only stores the ones someone picks.
-SHARED_FONTS = {"compact": "compact", "bold": "bold", "tall": "tall", "clock": "seg24"}
+SHARED_FONTS = {"compact": "compact", "bold": "bold", "tall": "tall"}
 FONT_NAMES = ("mini", "small", "large") + tuple(SHARED_FONTS)
 FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
 _font_errors = {}   # font name -> why it couldn't be loaded (Large stands in)
@@ -55,7 +55,7 @@ _font_errors = {}   # font name -> why it couldn't be loaded (Large stands in)
 
 def _with_other_case(font):
     """A copy of a font where a letter it lacks takes its other case, when the font has
-    that (the Clock font has only some letters, some only in capitals)."""
+    that."""
     font = dict(font)
     for code in range(65, 91):
         upper, lower = chr(code), chr(code + 32)
@@ -162,7 +162,16 @@ _SHADOW = 2
 _FIRST_CUSTOM = 3
 _PALETTE_SIZE = _FIRST_CUSTOM + MAX_COLORS
 
-with open("text.html") as f: html_body = f.read()
+# The page's own part is read once, as bytes, and sent as it is from /page: the board's free
+# memory comes in pieces (about 90 KB at most on a 2X), and joining it to the system's header
+# on each visit needed one piece the size of both.
+with open("text.html", "rb") as f: html_body = f.read()
+
+# The system's header and footer with a loader that puts the page in and runs its script.
+_LOADER = ('<div id="text-app"></div><script>fetch("/page").then(function(r){return r.text()})'
+           '.then(function(h){var d=document.getElementById("text-app");d.innerHTML=h;'
+           'd.querySelectorAll("script").forEach(function(o){var s=document.createElement("script");'
+           's.textContent=o.textContent;o.replaceWith(s)})})</script>')
 
 
 def parse_hex_color(raw):
@@ -696,6 +705,62 @@ DEFAULTS = {
 }
 
 
+def showcase(address):
+    """The messages of a fresh install: a quick round of what the app can do, like an
+    advertising board, sized for the board it runs on; last the page's address."""
+    wide = DISPLAY_WIDTH >= 128
+    big = 2 if wide else 1
+
+    def fit(text, name, most=4):
+        # The biggest scale (up to most) at which the text's longest word fits the screen
+        # without wrapping (with a pixel for a shadow).
+        font = FONTS.get(name)
+        if font is None:
+            try:   # a shared font that came with the app; never downloaded here
+                module = "font_" + SHARED_FONTS[name]
+                font = getattr(__import__(module), module)
+            except Exception:
+                font = font_large
+        widest = max(sum(TextLayout.widths(TextLayout.codes(word), font)) for word in text.split())
+        scale = most
+        while scale > 1 and (widest + 1 > DISPLAY_WIDTH // scale or (font["fontheight"] + 1) * scale > DISPLAY_HEIGHT):
+            scale -= 1
+        return scale
+
+    rainbow = [[0, 1, "#ff2a2a"], [1, 2, "#ff9a00"], [2, 3, "#ffe600"], [3, 4, "#2aff4a"],
+               [4, 5, "#00c8ff"], [5, 6, "#4a5cff"], [6, 7, "#c040ff"]]
+    shown = [
+        {"text": "HELLO!", "mode": "slide", "side": "right", "font": "large", "scale": fit("HELLO!", "large"),
+         "color": "#ff7a00", "shadow": "#401000", "speed": 180, "seconds": 1, "valign": "middle"},
+        {"text": "Show anything", "mode": "type", "font": "bold", "scale": fit("Show anything", "bold", 2), "color": "#ffffff",
+         "speed": 30, "seconds": 1, "valign": "middle"},
+        {"text": "News  -  Prices  -  Offers  -  Opening hours", "mode": "h", "font": "small",
+         "scale": big, "color": "#00d0ff", "speed": 110, "repeat": 1, "valign": "middle"},
+        {"text": "Big. Bold. Bright.", "mode": "word", "font": "large", "scale": fit("Big. Bold. Bright.", "large"),
+         "color": "#ffe600", "shadow": "#403000", "speed": 160, "valign": "middle"},
+        {"text": "SALE", "mode": "s", "font": "large", "scale": fit("SALE", "large"), "color": "#ff1e1e",
+         "shadow": "#400000", "effect": "blink", "rate": 9, "seconds": 2, "valign": "middle"},
+        {"text": "Any colour you like", "mode": "bounce", "font": "tall", "scale": big,
+         "color": "#ff0000", "effect": "rainbow", "rate": 8, "speed": 140, "seconds": 1,
+         "repeat": 1, "valign": "middle"},
+        {"text": "Up\nand\naway", "mode": "v", "font": "compact", "scale": big, "color": "#2aff6a",
+         "speed": 70, "repeat": 1},
+        {"text": "RAINBOW", "mode": "slide", "side": "top", "font": "bold", "scale": fit("RAINBOW", "bold", 3),
+         "colors": rainbow, "speed": 120, "seconds": 1, "valign": "middle"},
+        {"text": "Your text here", "mode": "s", "font": "large" if wide else "small", "scale": 1,
+         "color": "#ffffff", "effect": "pulse", "rate": 7, "seconds": 3, "fade": 1, "valign": "middle"},
+        {"text": "Set me up: " + address, "mode": "h", "font": "small", "scale": 1,
+         "color": "#ff7a00", "speed": 70, "repeat": 1, "valign": "middle", "fade": 1},
+    ]
+    messages = []
+    for values in shown:
+        message = dict(DEFAULTS)
+        message.update(values)
+        messages.append(message)
+
+    return messages
+
+
 class TextDisplay:
     """The app's messages and the scene drawn from the one on screen: pieces of the
     text, placed (and moved, when scrolling) in panel pixels. With more than one
@@ -703,9 +768,7 @@ class TextDisplay:
     static one shows its seconds (per page, when it is taller than the screen)."""
 
     def __init__(self):
-        first = dict(DEFAULTS)
-        first["text"] = "http://" + str(wifi.radio.ipv4_address)
-        self.messages = [first]
+        self.messages = showcase("http://" + str(wifi.radio.ipv4_address))
         self.index = 0         # the message on screen
         self.passes = 0        # times the message on screen has run through
         self.palette = displayio.Palette(_PALETTE_SIZE)
@@ -1581,7 +1644,12 @@ def web_glyphs(request):
 
 @ampule.route("/", method="GET")
 def web_page(request):
-    return (200, {}, header("Text", app=True) + html_body + footer())
+    return (200, {}, header("Text", app=True) + _LOADER + footer())
+
+
+@ampule.route("/page", method="GET")
+def web_page_body(request):
+    return (200, {}, html_body)
 
 
 @ampule.route("/", method="POST")
