@@ -53,5 +53,9 @@
   ],
   "v1.012": [
     "Weather: choose whose forecast the board shows. Automatic is as before; or pick MET Norway (Yr), DMI, DWD, KNMI, the UK Met Office, NOAA, Environment Canada, JMA or ECMWF. Where the chosen service has no forecast for the place, the automatic one is shown"
+  ],
+  "v1.013": [
+    "Calendar on the XS: an event with an end shows 14:00-15:30 sliding back and forth in the time column, instead of the start and the end taking turns",
+    "Calendar: the list and long titles move more softly: slowly at the start, fastest halfway, slowly at the end"
   ]
 }
