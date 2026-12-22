@@ -1563,12 +1563,6 @@ class TextDisplay:
                 hex_color = color
             self.palette[_FIRST_CUSTOM + slot] = dimmed(hex_color, level)
 
-    def next_mode(self):
-        """Button 1: the next message, or with only one message, the next mode."""
-        if self._taking_turns() and self.next_message():
-            return
-        self.apply({"mode": MODES[(MODES.index(self.state["mode"]) + 1) % len(MODES)]}, self.index)
-
 text_display = TextDisplay()
 
 # ---------------------------------------------------------
@@ -1729,10 +1723,8 @@ while not exit:
     last_frame = now
     refresh()
 
-    button = check_if_button_pressed()
-    if button == 1:
-        text_display.next_mode()
-    if button == 2:
+    # Only the hold: a short press switches the display off and on, and is the system's (1.059)
+    if check_if_button_pressed() == 2:
         sys.exit()
 
 clearscreen()

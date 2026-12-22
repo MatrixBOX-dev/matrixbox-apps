@@ -313,12 +313,6 @@ def _page_get(request):
         functions.savesettings()
         x = json.dumps(functions.wifi.radio.connected)
         return (200, {}, x)
-    elif "button_mode" in request.params:
-        # 0 = Turn off, 1 = Switch mode (dropdown on the page); "switch" flips it (older pages)
-        v = request.params["button_mode"]
-        if v in ("0", "1"): varinit.settings["button_mode"] = int(v)
-        else: varinit.settings["button_mode"] = 1 - int(varinit.settings.get("button_mode", 0))
-        return (200, {}, "")
     elif "buses_option" in request.params:
         varinit.settings["stations"][num]["buses_option"] = request.params["buses_option"]
         varinit.use_cached_data = True
@@ -564,7 +558,6 @@ def _phone_values():
     if not _font_offered(): hidden.append("font_size")
     if varinit.if_long <= 64 or varinit.rotated: hidden.append("merged_list")
     if varinit.if_long <= 128: hidden.append("long")
-    if not (varinit.if_long > 64 and varinit.display.height <= 32): hidden.append("button_mode")
     if skin in ("tfl_dlr", "ubahn"): hidden += ["show_clock_row", "clock_row_align", "clock_row_color"]
     if not any(st.get("country") == "dk" and str(st.get("operator", "")).lower() == "dk_rt"
                for n, st in s["stations"].items() if n in _stop_slots()): hidden.append("dk_api_key")
@@ -706,7 +699,6 @@ _VIA_PAGE = {
     "mins": lambda v: {"mins": _enc(str(v)[:5])},
     "line_color": lambda v: {"line_color": str(v)},
     "mins_color": lambda v: {"mins_color": str(v)},
-    "button_mode": lambda v: {"button_mode": str(int(v))},
     "long": lambda v: {"width": "xl" if int(v) == 1 else "x"},
     "show_lines": lambda v: {"show_lines": ",".join(_texts(v))},
     "strip_dest": lambda v: {"strip_dest": ",".join(_enc(x) for x in _texts(v))},

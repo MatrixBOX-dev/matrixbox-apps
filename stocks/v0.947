@@ -1,6 +1,6 @@
 {
   "description": "Live prices of shares, gold, silver and crypto on the board, as a scrolling ticker, a list or a graph",
-  "system": "1.057",
+  "system": "1.059",
   "v0.931": [
     "Every setting saves itself when you change it: the Save Settings button is gone",
     "If a change does not reach the board, the page says so and shows the board's real settings again",
@@ -21,5 +21,6 @@
   "v0.943": ["No start screen: Stocks goes straight to your stocks"],
   "v0.944": ["Dark colours stay right on a 2X with system 1.049: the panel behind the list and graph stays dark grey (not blue), and the grid and stripes stay visible at lower brightness"],
   "v0.945": ["The list, the ticker and the graph are drawn faster, and look the same (needs system 1.057)"],
-  "v0.946": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"]
+  "v0.946": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"],
+  "v0.947": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Scroll, list or graph is chosen on the app's page"]
 }

@@ -132,5 +132,4 @@ while load_settings.app_running:
     refresh()
     ampule.listen(socket)
 
-    b = check_if_button_pressed()
-    if b: sys.exit()
+    if check_if_button_pressed() == 2: sys.exit()

@@ -573,13 +573,6 @@ while not exit:
             print("brightness error:", e)
     refresh()
 
-    b = check_if_button_pressed()
-    if b == 1:
-        _index += 1
-        try:
-            load_img()
-        except Exception as e:
-            print("load_img failed:", e)
-        time.sleep(0.2)
-    elif b == 2:
+    # Only the hold: a short press switches the display off and on, and is the system's (1.059)
+    if check_if_button_pressed() == 2:
         sys.exit()
