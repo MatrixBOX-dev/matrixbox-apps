@@ -3,6 +3,7 @@ import sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
+import mxdraw         # the system's shared drawing: letter bitmaps, copies, filled rectangles
 
 microcontroller.cpu.frequency = 160000000
 
@@ -248,14 +249,7 @@ def _pset(bmp, x, y, c):
     if 0 <= x < bmp.width and 0 <= y < bmp.height:
         bmp[x, y] = c
 
-def _rect(bmp, x, y, w, h, c):
-    x0 = max(0, x)
-    y0 = max(0, y)
-    x1 = min(bmp.width, x + w)
-    y1 = min(bmp.height, y + h)
-    for yy in range(y0, y1):
-        for xx in range(x0, x1):
-            bmp[xx, yy] = c
+def _rect(bmp, x, y, w, h, c): mxdraw.rect(bmp, x, y, x + w, y + h, c)
 
 def _card(bmp, x, y, w, h, fill, edge):
     """Card panel. Background off: black instead of the panel colour.
@@ -299,29 +293,17 @@ def _safe_pset_bmp(bmp, x, y, c, bmp_w, bmp_h):
 
 def _render_text_to_bmp(bmp, string, start_x, y_top, color_idx, f, bmp_w, bmp_h, clip_x=None):
     """Draw a string with a bitmap font. Pixels at x >= clip_x are left out (used for reveals)."""
-    fh = f["fontheight"]
     px = start_x
+    t = 1 if color_idx == 0 else 0                  # "no pixel" in the letter bitmaps
+    values = 1 << getattr(bmp, "bits_per_value", 4)
     for ch in str(string):
         if ch not in f:
             ch = "_"
-        glyph = f[ch]
-        gw = glyph[0]
-        is_bitmap = isinstance(glyph[1], int)
-        if is_bitmap:
-            for w in range(gw):
-                sx = px + w
-                if sx < 0 or sx >= bmp_w:
-                    continue
-                if clip_x is not None and sx >= clip_x:
-                    continue
-                inv_w = gw - w
-                for h in range(fh):
-                    sy = y_top + h
-                    if sy < 0 or sy >= bmp_h:
-                        continue
-                    bit = (glyph[h + 1] >> inv_w) & 1
-                    if bit:
-                        bmp[sx, sy] = color_idx
+        gw = f[ch][0]
+        if clip_x is None or px < clip_x:
+            g = mxdraw.glyph(f, ch, color_idx, t, values)
+            if g is not None:
+                mxdraw.blit(bmp, g, px, y_top, t, x2=None if clip_x is None else clip_x - px)
         px += gw
     return px
 
@@ -708,8 +690,7 @@ def build_graph_bitmap():
 
         # Shaded area under the line
         for xi in range(DISP_W):
-            for yy in range(ys[xi] + 1, y1 + 1):
-                bmp[xi, yy] = area_col
+            mxdraw.rect(bmp, xi, ys[xi] + 1, xi + 1, y1 + 1, area_col)
 
         # Dashed baseline at the opening price
         base_y = py(closes[0])
@@ -724,8 +705,7 @@ def build_graph_bitmap():
                 ya, yb = y, y
             else:
                 ya, yb = min(prev_y, y), max(prev_y, y)
-            for yy in range(ya, yb + 1):
-                bmp[xi, yy] = col
+            mxdraw.rect(bmp, xi, ya, xi + 1, yb + 1, col)
             prev_y = y
 
         # Bright dot on the latest value

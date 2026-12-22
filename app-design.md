@@ -116,6 +116,20 @@ while load_settings.app_running:
   150 ms. Poll from your own page no more often than every 3 s, and not at
   all when the tab is hidden.
 
+### Drawing: use the system's, not your own copy
+
+Since system 1.057 the system has one shared drawing module, `mxdraw` (`lib/mxdraw.py`). Setting
+pixels one by one from Python is slow on a board; `mxdraw` makes each letter once as a small bitmap
+and copies it with `bitmaptools`. An app does not bring its own letter store, copy or fill function.
+
+- `mxdraw.text(bmp, s, x, y, colour, font)` draws a text and returns where it ended;
+  `mxdraw.text_w(s, font)` measures it.
+- `mxdraw.glyph(font, ch, colour, bg)` gives one letter as a bitmap, `mxdraw.blit(dst, src, x, y,
+  skip)` copies a bitmap cut at the edges, `mxdraw.rect(bmp, x0, y0, x1, y1, colour)` fills an area,
+  and `mxdraw.pixels(bmp, data, x, y, w, h)` copies a ready-made picture row by row.
+- For lines and shapes call `bitmaptools` directly (`draw_line`, `fill_region`).
+- An app that uses `mxdraw` says `"system": "1.057"` (or newer) in its version file.
+
 ## 3. The web page
 
 Every app's page is a settings page for that app, opened from the board's

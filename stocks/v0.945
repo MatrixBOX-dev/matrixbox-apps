@@ -1,6 +1,6 @@
 {
   "description": "Live prices of shares, gold, silver and crypto on the board, as a scrolling ticker, a list or a graph",
-  "system": "1.022",
+  "system": "1.057",
   "v0.931": [
     "Every setting saves itself when you change it: the Save Settings button is gone",
     "If a change does not reach the board, the page says so and shows the board's real settings again",
@@ -19,5 +19,6 @@
   "v0.941": ["Large now works at Scale 2 in the list on boards 32 pixels high (X and XL): the rows are a little tighter there, so the bigger letters fit", "New setting Time per stock for the graph: 5, 8, 15 or 30 seconds before the next stock (8 s as before)"],
   "v0.942": ["No more flicker on the 2X: the board runs faster while Stocks is on the screen, and back at its normal speed when you leave the app"],
   "v0.943": ["No start screen: Stocks goes straight to your stocks"],
-  "v0.944": ["Dark colours stay right on a 2X with system 1.049: the panel behind the list and graph stays dark grey (not blue), and the grid and stripes stay visible at lower brightness"]
+  "v0.944": ["Dark colours stay right on a 2X with system 1.049: the panel behind the list and graph stays dark grey (not blue), and the grid and stripes stay visible at lower brightness"],
+  "v0.945": ["The list, the ticker and the graph are drawn faster, and look the same (needs system 1.057)"]
 }
