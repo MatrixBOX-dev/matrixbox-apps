@@ -185,22 +185,16 @@ def _blit_text(bmp, text, font, x, y, color=1):
 
 
  lower = font is fonts[2] if len(fonts) > 2 else False
- fh = font["fontheight"]
- bw, bh = bmp.width, bmp.height
+ t = 1 if color == 0 else 0
+ values = 1 << getattr(bmp, "bits_per_value", 4)
  for ch in text:
   if lower: ch = ch.lower()
   if ch not in font: ch = "_"
   g = font[ch]
   if not isinstance(g[1], int): continue
-  gw = g[0]
-  for wx in range(gw):
-   px = x + wx
-   if px < 0 or px >= bw: continue
-   shift = gw - wx
-   for h in range(fh):
-    py = y + h
-    if 0 <= py < bh and (g[h + 1] >> shift) & 1: bmp[px, py] = color
-  x += gw
+  b = mxdraw.glyph(font, ch, color, t, values)
+  if b is not None: mxdraw.blit(bmp, b, x, y, t)
+  x += g[0]
  return x
 
 def _text_width(text, font):
@@ -351,6 +345,7 @@ def dest_scroll_tick():
 
 try: import bitmaptools
 except: bitmaptools = None
+import mxdraw
 CELL_W = 200
 _cell_bmps = {}
 

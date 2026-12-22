@@ -18,6 +18,7 @@ from web_interface import navbar as web_navbar, css as web_css, _html_cls
 
 
 import load_screen
+import mxdraw
 window = load_screen.window
 display = load_screen.display
 palette = load_screen.palette
@@ -280,22 +281,10 @@ def _render_row(string, y_px, color="white", font=None):
    if px >= window.width:
     break
    continue
-  glyph = font[ch]
-  gw    = glyph[0]
-  if isinstance(glyph[1], int):
-   for w in range(gw):
-    sx = px + w
-    if sx >= window.width:
-     break
-    inv_w = gw - w
-    for h in range(fh):
-     sy = y_px + h
-     if sy < 0:
-      continue
-     if sy >= window.height:
-      break
-     if (glyph[h + 1] >> inv_w) & 1:
-      window[sx, sy] = c
+  gw = font[ch][0]
+  t = 1 if c == 0 else 0
+  g = mxdraw.glyph(font, ch, c, t)
+  if g is not None: mxdraw.blit(window, g, px, y_px, t)
   px += gw
   if px >= window.width:
    break
@@ -950,9 +939,7 @@ def _draw_basemap():
   h = min(height, DISPLAY_HEIGHT)
   for row in range(h):
    file_row = row if top_down else (height - 1 - row)
-   base = data_start + file_row * row_stride
-   for x in range(w):
-    window[x, row] = data[base + x]
+   mxdraw.pixels(window, data, 0, row, w, 1, data_start + file_row * row_stride)
  except Exception as e:
   print("flights basemap draw error:", type(e).__name__, e)
   window.fill(0)

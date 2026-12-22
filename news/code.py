@@ -3,8 +3,7 @@ import sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
-try: import bitmaptools
-except: bitmaptools = None
+import mxdraw
 
 
 FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
@@ -260,35 +259,28 @@ def _overrides(f):
 
 _GL = {}
 GSTAT = [0, 0]
+mxdraw.clear(1500)
 
 def glyph(f, ch, c):
 
+ ov = _overrides(f)
+ rows = ov.get(ch) if ov else None
+ if not rows:
+  n = mxdraw.made
+  _t0 = ticks_ms()
+  g = mxdraw.glyph(f, ch, c, T, 16, f_height(f))
+  if mxdraw.made != n: GSTAT[0] += 1; GSTAT[1] += ticks_diff(ticks_ms(), _t0)
+  return g
  key = (id(f), ch, c)
  if key in _GL: return _GL[key]
  _t0 = ticks_ms()
- if len(_GL) > 1500: _GL.clear()
- ov = _overrides(f)
- rows = ov.get(ch) if ov else None
- fh = f_height(f)
- g = None
- if rows:
-  gw = len(rows[0])
-  g = displayio.Bitmap(gw, fh, 16)
-  g.fill(T)
-  for y in range(len(rows)):
-   r = rows[y]
-   for x in range(gw):
-    if r[x] == "#": g[x, y] = c
- elif ch in f and isinstance(f[ch][1], int):
-  fg = f[ch]
-  gw = fg[0]
-  if gw > 0:
-   g = displayio.Bitmap(gw, fh, 16)
-   g.fill(T)
-   for x in range(gw):
-    sh = gw - x
-    for y in range(min(fh, len(fg) - 1)):
-     if (fg[y + 1] >> sh) & 1: g[x, y] = c
+ gw = len(rows[0])
+ g = displayio.Bitmap(gw, f_height(f), 16)
+ g.fill(T)
+ for y in range(len(rows)):
+  r = rows[y]
+  for x in range(gw):
+   if r[x] == "#": g[x, y] = c
  _GL[key] = g
  GSTAT[0] += 1; GSTAT[1] += ticks_diff(ticks_ms(), _t0)
  return g
@@ -339,20 +331,7 @@ def text_w(s, f):
  for ch in _chars(s, f): w += ch_w(f, ch, ov)
  return w
 
-def _blit(dst, g, x, y):
- x1, y1, x2, y2 = 0, 0, g.width, g.height
- if x < 0: x1 = -x
- if y < 0: y1 = -y
- if x + x2 > dst.width: x2 = dst.width - x
- if y + y2 > dst.height: y2 = dst.height - y
- if x2 <= x1 or y2 <= y1: return
- if bitmaptools:
-  bitmaptools.blit(dst, g, x + x1, y + y1, x1=x1, y1=y1, x2=x2, y2=y2, skip_source_index=T)
- else:
-  for yy in range(y1, y2):
-   for xx in range(x1, x2):
-    v = g[xx, yy]
-    if v != T: dst[x + xx, y + yy] = v
+def _blit(dst, g, x, y): mxdraw.blit(dst, g, x, y, T)
 
 def draw_text(bmp, s, x, y, c, f, x_max=None):
 
@@ -365,13 +344,7 @@ def draw_text(bmp, s, x, y, c, f, x_max=None):
   x += g.width
  return x
 
-def rect(bmp, x0, y0, x1, y1, c):
- x0 = max(0, x0); y0 = max(0, y0); x1 = min(bmp.width, x1); y1 = min(bmp.height, y1)
- if x1 <= x0 or y1 <= y0: return
- if bitmaptools: bitmaptools.fill_region(bmp, x0, y0, x1, y1, c)
- else:
-  for yy in range(y0, y1):
-   for xx in range(x0, x1): bmp[xx, yy] = c
+rect = mxdraw.rect
 
 _NO_HY = " -/.,:;!?\"'()[]0123456789"
 

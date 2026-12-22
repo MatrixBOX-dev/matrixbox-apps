@@ -1,6 +1,6 @@
 {
   "description": "Time, weather and calendar in one: a clock, the weather now, the coming days and your calendar take turns on the board",
-  "system": "1.022",
+  "system": "1.057",
   "fonts": [
     "compact",
     "seg24",
@@ -57,5 +57,8 @@
   "v1.013": [
     "Calendar on the XS: an event with an end shows 14:00-15:30 sliding back and forth in the time column, instead of the start and the end taking turns",
     "Calendar: the list and long titles move more softly: slowly at the start, fastest halfway, slowly at the end"
+  ],
+  "v1.014": [
+    "Dashboard draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"
   ]
 }
