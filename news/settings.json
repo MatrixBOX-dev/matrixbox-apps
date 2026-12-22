@@ -19,7 +19,7 @@
        "Ticker"
       ]
      ],
-     "hint": "Feed: whole headlines scroll upwards, like a news feed. Ticker: each row scrolls headlines sideways, one after another."
+     "hint": "Feed: whole headlines scroll upwards, like a news feed. Ticker: each row scrolls headlines sideways, one after another. Two quick presses on the button change between them."
     },
     {
      "key": "hl_font",

@@ -33,7 +33,7 @@
               "Calendar"
             ]
           ],
-          "hint": "The pages that take turns on the board. The button on the board: a short press switches the display off and on, a long press leaves the app."
+          "hint": "The pages that take turns on the board. The button on the board: a short press switches the display off and on, two quick presses show the next page, a long press leaves the app."
         },
         {
           "key": "secs",
