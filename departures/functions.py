@@ -945,12 +945,8 @@ def lights(switch):
  varinit.group.hidden = True
  if switch: colors()
 
-def nightcheck(force=False, _switch=False, turnon=False):
- if _switch: varinit.on_off_counter = 1 - varinit.on_off_counter
- if turnon:
-  varinit.group.hidden = 1 - varinit.group.hidden
-  varinit.shared["nightcount"] = 0
-  return
+def nightcheck(force=False):
+
 
  if force: return lights(True)
  elif varinit.on_off_counter == 0 or int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1:
@@ -1734,7 +1730,6 @@ def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertco
  if dicts.language[varinit.settings["language"]]["display"]["no_more_departures"] in _string: varinit.shared["nightcount"] += 1
  elif str(_string).strip() in _fault_texts(): pass
  else:
-  if varinit.shared["nightcount"] > 1: varinit.on_off_counter = 1
   varinit.shared["nightcount"] = 0
  nightcheck()
  _color = False
@@ -3333,8 +3328,7 @@ varinit.low_state = ""
 varinit.low_next = 0
 
 def dark_reason():
- if not int(varinit.on_off_counter): return "off"
- if _sched is not None and _sched.dark(): return "timer"
+ if _sched is not None and _sched.dark(): return "off"
  try:
   if int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1: return "sleep"
  except: pass
@@ -3359,21 +3353,18 @@ def low_fetch():
   return False
  return True
 
-def led_hook(toggle=True):
+def wake_hook():
 
 
-
- if toggle:
-  varinit.on_off_counter = 1 - int(varinit.on_off_counter)
-  nightcheck()
-  refresh()
- return not int(varinit.on_off_counter)
+ if int(varinit.settings["sleep"]) != 1 or varinit.shared["nightcount"] <= 1: return False
+ varinit.shared["nightcount"] = 0
+ nightcheck(); refresh()
+ return True
 
 try:
  import load_settings as _ls
- _ls.led_hook = led_hook
- _ls.led_off = False
-except Exception as e: print("led_hook:", e)
+ _ls.wake_hook = wake_hook
+except Exception as e: print("wake_hook:", e)
 
 def savesettings(_settings=varinit.settings, saved=None):
 

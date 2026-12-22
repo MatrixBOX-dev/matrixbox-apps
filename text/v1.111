@@ -4,7 +4,7 @@
   "v1.1": ["New page: a live preview of the display, a Live switch that sends text as you type, and dictation that fills the text box", "Static, horizontal scroll and vertical scroll modes; Typewriter is now Static with Live on", "Scale up to 6x, without shifting the text", "Horizontal and vertical alignment and offsets, scroll speed in pixels per second", "Settings are saved automatically, with the result shown on the page", "Text color, shadow color and colors for selected parts of the text, in every mode"],
   "icon": 0,
   "emoji": "🔤",
-  "system": "1.057",
+  "system": "1.059",
   "v1.101": ["The row at the top of the app's page (logo, name and the \"x\" button that leaves the app) comes from the system, the same in every app"],
   "v1.102": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v1.103": ["Ready for the MatrixBOX phone app: the text, how it is shown and its colours can be shown and changed from the app (needs system 1.032)"],
@@ -15,5 +15,6 @@
   "fonts": ["bold", "compact", "tall"],
   "v1.108": ["The first messages of a new install: SALES blinks, WOW! pulses and shows for 3 seconds"],
   "v1.109": ["The first messages of a new install: \"Show whatever you want!\" is green"],
-  "v1.110": ["Text draws its letters with the system's shared drawing instead of its own copy: it looks the same (needs system 1.057)"]
+  "v1.110": ["Text draws its letters with the system's shared drawing instead of its own copy: it looks the same (needs system 1.057)"],
+  "v1.111": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Messages and modes are chosen on the app's page"]
 }

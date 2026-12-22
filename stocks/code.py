@@ -128,20 +128,14 @@ def _fetch_one(sym):
   except: pass
   return None
 
-_short_press = False
-
 def _button_wants_out():
 
 
 
- global _short_press
  for i in range(3):
-  b = check_if_button_pressed()
-  if b == 2:
+  if check_if_button_pressed() == 2:
    load_settings.app_running = False
    return True
-  if b == 1:
-   _short_press = True
   time.sleep(0.025)
  return False
 
@@ -950,19 +944,7 @@ while load_settings.app_running:
  time.sleep(spd)
  ampule.listen(socket)
 
- b = check_if_button_pressed()
- if b == 0 and _short_press:
-  b = 1
- _short_press = False
- if b == 1:
-
-  _modes = ["scroll", "list", "graph"]
-  cur = cfg["mode"] if cfg["mode"] in _modes else "scroll"
-  cfg["mode"] = _modes[(_modes.index(cur) + 1) % len(_modes)]
-  if cfg["mode"] == "graph":
-   graph_sym = ""
-  _rebuild_current_mode()
- elif b == 2:
+ if check_if_button_pressed() == 2:
   load_settings.app_running = False
   break
 

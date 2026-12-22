@@ -70,13 +70,21 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 
 | Press | Does |
 |---|---|
-| Short (`check_if_button_pressed() == 1`) | Next page or view of the app |
+| Short | Display off and on. The system does it in every app (since 1.059); the app is not told |
 | Long, 0.8 s (`== 2`) | Leave the app |
 
 **Every app must leave on a long press. No exceptions.** The button is the
 only way to get out of an app without the web page, so an app that does not
-react to it traps the user until the board is restarted. An app with one view
-may ignore short presses, but never the long press.
+react to it traps the user until the board is restarted. The short press
+belongs to the system: put a choice of page or view on the app's web page.
+Since system 1.059 the system also reads the button itself, at every
+`ampule.listen()`, and ends an app that is still running 3 seconds after a long
+press. Leave by yourself, so that your app can save and tidy up first.
+
+No app has a display switch or a button setting of its own. An app that hides its
+picture by itself for a while (Departures, when there are no more departures) sets
+`load_settings.wake_hook` to a function that shows it again and returns True, or
+returns False when the app was not asleep: a short press then wakes it.
 
 - Check the button in the main loop, often enough that a long press leaves
   within about a second, also during scrolling, waiting and retries.
@@ -92,7 +100,6 @@ while load_settings.app_running:
     if b == 2:                                # long press: leave the app
         load_settings.app_running = False
         break
-    if b == 1: next_view()                    # short press: next view
     draw_frame()
 ```
 

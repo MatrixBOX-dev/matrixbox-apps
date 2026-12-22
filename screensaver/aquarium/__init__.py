@@ -540,16 +540,9 @@ for _x, _y, _c in ((0, 0, 2),
 (9, 0, 3), (8, 1, 1), (10, 1, 2), (9, 2, 1),
 (13, 0, 2), (14, 0, 3), (12, 1, 1), (15, 1, 2), (12, 2, 1), (15, 2, 1), (13, 3, 1), (14, 3, 1)):
  bub_bmp[_x, _y] = _c
-food_bmp = displayio.Bitmap(2, 1, 3)
-food_pal = displayio.Palette(3)
-food_pal.make_transparent(0)
-food_pal[1] = (238, 128, 42); food_pal[2] = (176, 100, 42)
-food_bmp[0, 0] = 1
-food_bmp[1, 0] = 2
 
 fx_group = displayio.Group()
 _bpool = []
-_fpool = []
 
 def _sprite(pool, bmp, pal, tw, th):
  if pool:
@@ -583,38 +576,6 @@ class Bubble:
   self.tg.x = _r(self.x)
   self.tg.y = int(self.y)
   return True
-
-class Food:
- def __init__(self, x):
-  self.x0 = x
-  self.x = x
-  self.y = 1.0
-  self.vy = random.uniform(3, 5) * K
-  self.ph = random.uniform(0, 6.28)
-  self.rest = 0.0
-  self.tg = _sprite(_fpool, food_bmp, food_pal, 1, 1)
-  self.tg[0] = random.randint(0, 1)
-
- def update(self, dt):
-  floor = sand_top[_cl(self.x)] - 1
-  if self.y < floor:
-   self.y += self.vy * dt
-   self.ph += dt * 2
-   self.x = self.x0 + math.sin(self.ph) * 1.2 * K
-  else:
-   self.y = floor
-   self.rest += dt
-  if self.rest >= 10:
-   self.drop()
-   return False
-  self.tg.x = _r(self.x)
-  self.tg.y = int(self.y)
-  return True
-
- def drop(self):
-  if not self.tg.hidden:
-   self.tg.hidden = True
-   _fpool.append(self.tg)
 
 
 
@@ -816,7 +777,6 @@ _frs = None
 
 far_group = displayio.Group()
 near_group = displayio.Group()
-food_list = []
 
 class Fish:
  def __init__(self, kind, far, onscreen=False):
@@ -840,7 +800,6 @@ class Fish:
   self.ph = random.uniform(0, 6.28)
   self.pause = 0.0
   self.leaving = False
-  self.target = None
   self.dead = False
   self.fr = 0
   self._flip()
@@ -870,47 +829,22 @@ class Fish:
  def update(self, dt, t):
   m = self.m
   want = self.sp
-  if self.target is not None and self.target not in food_list:
-   self.target = None
-  if self.target is None and food_list and not self.leaving:
-   bd = 90 * K
-   for fd in food_list:
-    d = abs(fd.x - self.x) + abs(fd.y - self.y)
-    if d < bd:
-     bd = d
-     self.target = fd
-  if self.target is not None:
-   fd = self.target
-   dx = fd.x - (self.x + self.dir * self.w * 0.4)
-   if abs(dx) > 1.5:
-    self._turn(1 if dx > 0 else -1)
-   want = self.sp * (2.2 if abs(dx) > 4 else 0.5)
-   dy = fd.y - self.y
-   st = 14 * K * dt
-   self.y += dy if abs(dy) < st else (st if dy > 0 else -st)
-   self.ty = self.y
-   if abs(dx) < 2.5 and abs(fd.y - self.y) < self.h / 2 + 1:
-    food_list.remove(fd)
-    fd.drop()
-    self.target = None
-    self.pause = 0.8
-  else:
-   if self.pause > 0:
-    self.pause -= dt
-    want = self.sp * 0.15
-   elif random.random() < dt * 0.05:
-    self.pause = random.uniform(1, 3)
-   if random.random() < dt * 0.04 and m < self.x < W - m:
+  if self.pause > 0:
+   self.pause -= dt
+   want = self.sp * 0.15
+  elif random.random() < dt * 0.05:
+   self.pause = random.uniform(1, 3)
+  if random.random() < dt * 0.04 and m < self.x < W - m:
+   self._turn(-self.dir)
+  if random.random() < dt * 0.15:
+   lo, hi = self._yband()
+   self.ty = random.uniform(lo, hi)
+  self.y += (self.ty - self.y) * min(1, dt * 0.5)
+  if not self.leaving and ((self.x < m + 1 and self.dir < 0) or (self.x > W - m - 1 and self.dir > 0)):
+   if random.random() < 0.3:
+    self.leaving = True
+   else:
     self._turn(-self.dir)
-   if random.random() < dt * 0.15:
-    lo, hi = self._yband()
-    self.ty = random.uniform(lo, hi)
-   self.y += (self.ty - self.y) * min(1, dt * 0.5)
-   if not self.leaving and ((self.x < m + 1 and self.dir < 0) or (self.x > W - m - 1 and self.dir > 0)):
-    if random.random() < 0.3:
-     self.leaving = True
-    else:
-     self._turn(-self.dir)
   self.vx += (self.dir * want - self.vx) * min(1, dt * 2)
   self.x += self.vx * dt
   lo = 2 + self.h / 2
@@ -1085,7 +1019,6 @@ try:
    for f in fish_list:
     if not f.leaving:
      f.leaving = True
-     f.target = None
      break
   alive = []
   for f in fish_list:
@@ -1127,21 +1060,10 @@ try:
     balive.append(bu)
   bubble_list = balive
 
-  falive = []
-  for fd in food_list:
-   if fd.update(dt):
-    falive.append(fd)
-  food_list = falive
-
   refresh()
   ampule.listen(socket)
 
-  b = check_if_button_pressed()
-  if b == 1:
-   _fx = random.uniform(10 * K, W - 10 * K)
-   for _ in range(random.randint(3, 5)):
-    food_list.append(Food(_fx + random.uniform(-6, 6) * K))
-  elif b == 2:
+  if check_if_button_pressed() == 2:
    sys.exit()
 finally:
  for _o in _mine:

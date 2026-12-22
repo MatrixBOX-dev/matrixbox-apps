@@ -109,6 +109,7 @@ for all in settingstxt:
 
 
 if settings.get("language") not in dicts.language: settings["language"] = "en"
+settings.pop("button_mode", None)
 settings.pop("no_more_departures", None)
 try: settings["mins"] = str(settings["mins"])[:5]
 except Exception as e: print("mins:", e)

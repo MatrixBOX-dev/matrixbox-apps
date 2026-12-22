@@ -93,9 +93,6 @@ max(level - 190, 0) * 3,
 
   return True
 
- def next_color(self):
-  self.choose_color(COLOR_NAMES[(self.color_order + 1) % len(COLORS)])
-
  def save(self):
   try:
    with open(SETTINGS_FILE, "w") as file:
@@ -184,11 +181,7 @@ try:
    refresh()
 
   ampule.listen(socket)
-  button = check_if_button_pressed()
-
-  if button == 1:
-   fire.next_color()
-  elif button == 2:
+  if check_if_button_pressed() == 2:
    sys.exit()
 
 

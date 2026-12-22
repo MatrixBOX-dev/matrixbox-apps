@@ -1521,13 +1521,7 @@ while load_settings.app_running:
   ampule.listen(socket)
  if ticks_diff(t, last_btn) >= 30:
   last_btn = t
-  b = check_if_button_pressed()
-  if b == 1:
-
-   if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock":
-    sw_toggle(); redraw(); display.refresh()
-   else: next_page()
-  elif b == 2: load_settings.app_running = False; break
+  if check_if_button_pressed() == 2: load_settings.app_running = False; break
  sw_check()
  if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock" and sw["state"] in (SW_RUNNING, SW_FINISHED) and ticks_diff(t, last_tmr) >= (100 if cfg["tenths"] else 250):
   last_tmr = t

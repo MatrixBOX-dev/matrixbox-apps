@@ -1,6 +1,6 @@
 {
   "description": "Time, weather and calendar in one: a clock, the weather now, the coming days and your calendar take turns on the board",
-  "system": "1.057",
+  "system": "1.059",
   "fonts": [
     "compact",
     "seg24",
@@ -64,5 +64,6 @@
   "v1.015": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"],
   "v1.016": [
     "Calendar on the XS: events show only when they start. An event still counts as passed when it has ended"
-  ]
+  ],
+  "v1.017": ["A short press on the button switches the display off and on, as in the other apps (needs system 1.059). Tap a page's name on the app's page to show it; the stopwatch and countdown are started and paused there too"]
 }

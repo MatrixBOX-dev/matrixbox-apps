@@ -34,7 +34,7 @@
 "v1.020" : ["Traffic messages follow the station: after picking another station the board kept the old station's messages (or none) for up to ten minutes", "A failed fetch of the messages is tried again after a minute, not after ten"],
 "v1.021" : ["Platform in the list: the platform or stop position shows as a small sign before the time, in the Small list font (X, XL and 2X). Switch it on under Vehicle icons and pick its colour (orange as standard, or white, gray or amber). Only for traffic operators that send it: SL, V\u00e4sttrafik and, in Germany, VVO, DB trains and gtfs.de; a departure without a platform shows none"],
 "v1.022" : ["New traffic operators to choose: Boston (MBTA), Minneapolis-St Paul (Metro Transit) and Denver (RTD) under United States, Brisbane / South East Queensland (Translink) and Adelaide Metro under the new country Australia, Bucharest under the new country Romania, Renfe Cercan\u00edas under Spain, Krakow buses and Krakow trams under Poland", "Letters the fonts have no glyph for (Romanian \u021b \u0219 \u0103 \u00ee, Spanish \u00f1, \u00e7) are drawn as their plain letter (t, s, a, i, n, c) instead of \"_\"", "Crowding icons: the explanation no longer names one operator; they show where the traffic operator sends crowding status"],
-"system":"1.057",
+"system":"1.059",
 "icon":0,
 "emoji":"🚉",
   "v1.023": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
@@ -60,5 +60,6 @@
 "v1.044" : ["SL Scroll is back to how the scroller in the SL metro works: the text stays as it is until new departures come from the server", "New setting \"Update during scroll\" (SL Scroll only, off as standard): on, the minutes count down between two updates and the top row changes at once when its departure leaves, as in 1.035 to 1.043"],
 "v1.045" : ["The message line and the station name are drawn faster, and look the same (needs system 1.057)"],
   "v1.046" : ["The display on/off schedule has moved to the board's Settings, where it applies to every app. Hours you had set here are moved there by themselves, so the display keeps switching off and on as before", "During off hours a press on the button turns the display on until the next off time", "Hours can now run past midnight (16:00 to 02:00), and a day can be off all day"],
-"v1.047" : ["Long destination names in the list start and stop softly when they move back and forth, like the calendar in Dashboard"]
+"v1.047" : ["Long destination names in the list start and stop softly when they move back and forth, like the calendar in Dashboard"],
+"v1.048" : ["The button works as in every other app: a short press switches the display off and on, a long press closes the app. The setting \"Button behavior\" is gone; list or scroll view is chosen on the app's page (needs system 1.059)", "A short press while the display sleeps because there are no more departures shows the board again"]
 }
