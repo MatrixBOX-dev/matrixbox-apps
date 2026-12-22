@@ -65,5 +65,6 @@
   "v1.016": [
     "Calendar on the XS: events show only when they start. An event still counts as passed when it has ended"
   ],
-  "v1.017": ["A short press on the button switches the display off and on, as in the other apps (needs system 1.059). Tap a page's name on the app's page to show it; the stopwatch and countdown are started and paused there too"]
+  "v1.017": ["A short press on the button switches the display off and on, as in the other apps (needs system 1.059). Tap a page's name on the app's page to show it; the stopwatch and countdown are started and paused there too"],
+  "v1.018": ["Weather: the moving picture is drawn faster, and looks the same"]
 }

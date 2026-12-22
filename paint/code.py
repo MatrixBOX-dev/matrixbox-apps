@@ -5,6 +5,7 @@ import sys
 
 import ampule
 import bitmaptools
+import mxdraw  # the system's shared drawing: letter bitmaps, copies, filled rectangles
 import wifi
 from check_button import check_if_button_pressed
 from load_screen import (
@@ -99,11 +100,16 @@ def _grid_rows():
 
 def _apply_grid_rows(rows) -> None:
     window.fill(0)
+    last, slot = None, 0
     for y in range(min(h, len(rows))):
+        line = bytearray(w)
         for x in range(min(w, len(rows[y]))):
             cell = rows[y][x]
             if cell:
-                window[x, y] = color_slot(str(cell))
+                if cell != last:  # a run of one color is looked up once
+                    last, slot = cell, color_slot(str(cell))
+                line[x] = slot
+        mxdraw.pixels(window, line, 0, y, w)  # a row per call
     display.refresh()
 
 
@@ -131,26 +137,10 @@ def circle_points(cx: int, cy: int, r: int):
 
 
 def draw_text(text: str, font: dict, slot: int, x0: int, y0: int) -> None:
-    is_mini = font is font_mini
-    fh = font["fontheight"]
-    px = 0
-
-    for ch in text:
-        lookup = ch.lower() if is_mini else ch
-        glyph = font.get(lookup, font.get("_"))
-        if glyph is None:
-            continue
-
-        gw = glyph[0]
-        for col in range(gw):
-            inv = gw - col
-            for row in range(fh):
-                if (glyph[row + 1] >> inv) & 1:
-                    x, y = x0 + px + col, y0 + row
-                    if 0 <= x < w and 0 <= y < h:
-                        window[x, y] = slot
-
-        px += gw
+    if font is font_mini:
+        text = text.lower()
+    text = "".join([ch if ch in font else "_" for ch in text])
+    mxdraw.text(window, text, x0, y0, slot, font, x_max=w, cut=True)
 
 
 @ampule.route("/exit", method="GET")

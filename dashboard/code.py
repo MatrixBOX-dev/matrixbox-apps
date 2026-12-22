@@ -846,7 +846,7 @@ S_SKY, S_SUN, S_GLOW, S_WHITE, S_CLA, S_CLB, S_PART, S_X1, S_X2, S_X3 = 5, 6, 7,
 SKY_H = DISP_H - 8
 _SKY = {"clear": (10, 25, 40), "partly_cloudy": (8, 20, 38), "cloudy": (8, 20, 38), "snow": (8, 20, 38),
         "fog": (30, 31, 34), "drizzle": (5, 18, 40), "rain": (5, 18, 40), "storm": (3, 4, 7)}
-scn = {"key": None, "frame": 0, "clouds": [], "parts": [], "birds": [], "bolt": [], "age": 9999, "next": 0}
+scn = {"key": None, "frame": 0, "clouds": [], "parts": [], "birds": [], "bolt": [], "age": 9999, "next": 0, "still": {}}
 
 def wx_cond(code):
     if code <= 1: return "clear"
@@ -881,6 +881,7 @@ def scene_init():
     W, H = DISP_W, DISP_H
     cond = scn["key"][0]
     scn["clouds"], scn["parts"], scn["birds"], scn["bolt"] = [], [], [], []
+    scn["still"] = {}
     scn["age"] = 9999
     scn["next"] = scn["frame"] + random.randint(60, 120)
     if cond in ("clear", "partly_cloudy"):
@@ -915,6 +916,23 @@ def _fill(x, y, w, h, c):
     x1, y1, x2, y2 = max(0, x), max(0, y), min(DISP_W, x + w), min(SKY_H, y + h)
     if x2 > x1 and y2 > y1: rect_fill(x1, y1, x2, y2, c)
 
+def _still(name, draw, x0, y0, x1, y1):
+    """A part of the scene that does not move. draw() makes it pixel by pixel the first time; after
+    that the area x0..x1, y0..y1 is copied from its own small bitmap."""
+    global bmp
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(DISP_W, x1), min(SKY_H, y1)
+    g = scn["still"].get(name)
+    if g is None:
+        screen, bmp = bmp, displayio.Bitmap(DISP_W, SKY_H, 16)
+        try:
+            bmp.fill(T)
+            draw()
+            g = displayio.Bitmap(x1 - x0, y1 - y0, 16)
+            mxdraw.blit(g, bmp, 0, 0, None, x0, y0, x1, y1)
+        finally: bmp = screen
+        scn["still"][name] = g
+    _blit(bmp, g, x0, y0)
+
 def _disc(cx, cy, r, c):
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
@@ -930,6 +948,10 @@ def scene_cloud(x, y, w, c):                    # a body with three bumps
 def scene_sun(night):
     r = min(5, DISP_H // 7)
     cx, cy = DISP_W - r - 4, r + 2
+    phase = (scn["frame"] // 6) % 2             # eight rays, long and short taking turns
+    _still(("sun", phase), lambda: _sun(night, r, cx, cy, phase), cx - r - 3, cy - r - 3, cx + r + 4, cy + r + 4)
+
+def _sun(night, r, cx, cy, phase):
     if night:                                   # a crescent: a disc without the part a second disc covers
         sx, sy = cx - r // 3, cy - 1
         for dy in range(-r, r + 1):
@@ -941,7 +963,6 @@ def scene_sun(night):
         for dx in range(-r - 1, r + 2):
             if r * r < dx * dx + dy * dy <= (r + 1) * (r + 1): _sp(cx + dx, cy + dy, S_GLOW)
     _disc(cx, cy, r, S_SUN)
-    phase = (scn["frame"] // 6) % 2             # eight rays, long and short taking turns
     for i, (rx, ry) in enumerate(((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))):
         for l in range(1, (2 if (i + phase) % 2 == 0 else 1) + 1):
             _sp(cx + rx * (r + 1 + l), cy + ry * (r + 1 + l), S_GLOW)
@@ -950,12 +971,17 @@ def scene_beach():
     W = DISP_W
     sea_y, sand_y = SKY_H * 2 // 3, SKY_H - 3
     rect_fill(0, sea_y, W, sand_y, S_X3)
-    for x in range(W):                          # foam on a gentle wave
-        wv = int(math.sin(scn["frame"] * 0.06 + x * 0.25) * 1.2)
-        _sp(x, sea_y + wv, S_WHITE)
-        if wv < 0: _sp(x, sea_y + wv + 1, S_X3)
+    x0, last = 0, None                          # foam on a gentle wave, a stretch of even height at a time
+    for x in range(W + 1):
+        wv = int(math.sin(scn["frame"] * 0.06 + x * 0.25) * 1.2) if x < W else None
+        if wv != last:
+            if x: rect_fill(x0, sea_y + last, x, sea_y + last + 1, S_WHITE)
+            x0, last = x, wv
     rect_fill(0, sand_y, W, SKY_H, S_X2)
-    px, top, pr = W // 4, sand_y - 7, max(4, W // 10)      # the parasol
+    px, top, pr = W // 4, sand_y - 7, max(4, W // 10)
+    _still("parasol", lambda: _parasol(px, top, pr, sand_y), px - pr, top - pr, px + pr + 1, sand_y + 1)
+
+def _parasol(px, top, pr, sand_y):
     for y in range(top, sand_y + 1): _sp(px, y, S_PART)
     for dy in range(0, pr + 1):
         for dx in range(-pr, pr + 1):
@@ -975,7 +1001,9 @@ def _pine(cx, ground_y, h, c):
             _sp(cx - hw, top + row, S_WHITE); _sp(cx + hw, top + row, S_WHITE)
     _sp(cx, top, S_WHITE); _sp(cx, top + 1, S_WHITE)
 
-def scene_winter():
+def scene_winter(): _still("winter", _winter, 0, SKY_H // 2 - 5, DISP_W, SKY_H)
+
+def _winter():                                  # the village: house, trees, snowman and the ground
     W = DISP_W
     gy = SKY_H - 2                              # the ground is 2 px
     hx, hw, hh = W * 3 // 5, max(10, W // 5), max(7, SKY_H // 4)       # the red house
@@ -1062,8 +1090,7 @@ def scene_draw():
         _sp(p[0], p[1], S_PART)
         if not snow: _sp(p[0] - 1, p[1] - 1, S_PART)                                       # a slanted streak
     if cond == "storm" and 3 <= scn["age"] < 12:
-        for bx, by in scn["bolt"]:
-            _sp(bx, by, S_X1); _sp(bx + 1, by, S_X1)
+        for bx, by in scn["bolt"]: _fill(bx, by, 2, 1, S_X1)
 
 def draw_weather(t):
     """The moving picture, and one line under it: now on the left, today's highest and lowest on the right."""
@@ -1168,8 +1195,7 @@ def _line_bmp(s, c, f):
 def _mark_bmp(w, x0, x1, y0, y1, c):
     b = displayio.Bitmap(w, 7, 16)
     b.fill(T)
-    for y in range(y0, y1):
-        for x in range(x0, x1): b[x, y] = c
+    mxdraw.rect(b, x0, y0, x1, y1, c)
     return b
 
 def cal_prepare(t):

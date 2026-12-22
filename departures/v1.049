@@ -61,5 +61,6 @@
 "v1.045" : ["The message line and the station name are drawn faster, and look the same (needs system 1.057)"],
   "v1.046" : ["The display on/off schedule has moved to the board's Settings, where it applies to every app. Hours you had set here are moved there by themselves, so the display keeps switching off and on as before", "During off hours a press on the button turns the display on until the next off time", "Hours can now run past midnight (16:00 to 02:00), and a day can be off all day"],
 "v1.047" : ["Long destination names in the list start and stop softly when they move back and forth, like the calendar in Dashboard"],
-"v1.048" : ["The button works as in every other app: a short press switches the display off and on, a long press closes the app. The setting \"Button behavior\" is gone; list or scroll view is chosen on the app's page (needs system 1.059)", "A short press while the display sleeps because there are no more departures shows the board again"]
+"v1.048" : ["The button works as in every other app: a short press switches the display off and on, a long press closes the app. The setting \"Button behavior\" is gone; list or scroll view is chosen on the app's page (needs system 1.059)", "A short press while the display sleeps because there are no more departures shows the board again"],
+  "v1.049": ["List: rows with a long, moving destination name are drawn faster, and look the same"]
 }
