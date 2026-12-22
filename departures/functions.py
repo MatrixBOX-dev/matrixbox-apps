@@ -2639,9 +2639,12 @@ def _mask_overlay(x0, x1, y0, y1):
 
  _bmp = varinit.overlay_bmp
  x0 = max(0, x0); x1 = min(x1, _bmp.width); y1 = min(y1, _bmp.height)
- for _yy in range(y0, y1):
-  for _xx in range(x0, x1):
-   if not _bmp[_xx, _yy]: _bmp[_xx, _yy] = 10
+ if x1 <= x0 or y1 <= y0: return
+
+ _piece = displayio.Bitmap(x1 - x0, y1 - y0, 11)
+ _piece.fill(10)
+ mxdraw.blit(_piece, _bmp, 0, 0, 0, x0, y0, x1, y1)
+ mxdraw.blit(_bmp, _piece, x0, y0)
 
 def _recent(num, secs=90):
 
