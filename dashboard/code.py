@@ -1346,6 +1346,16 @@ def next_page():
     redraw(True)
     display.refresh()
 
+# A double press on the button (system 1.061): the next page. The system's call only notes it; the main
+# loop changes the page. With only one page ticked there is nothing to change to (offer_double).
+page_due = False
+
+def double_hook():
+    global page_due
+    page_due = True
+
+def offer_double(): load_settings.double_hook = double_hook if sum(cfg["pages"]) > 1 else None
+
 # -- WEB -----------------------------------------------------------------------
 with open("dashboard.html") as f: html_body = f.read()
 
@@ -1547,7 +1557,11 @@ while load_settings.app_running:
         ampule.listen(socket)
     if ticks_diff(t, last_btn) >= 30:
         last_btn = t
+        offer_double()
         if check_if_button_pressed() == 2: load_settings.app_running = False; break
+        if page_due:
+            page_due = False
+            next_page()
     sw_check()
     if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock" and sw["state"] in (SW_RUNNING, SW_FINISHED) and ticks_diff(t, last_tmr) >= (100 if cfg["tenths"] else 250):
         last_tmr = t                          # the tenths and the flashing move on faster than once a second

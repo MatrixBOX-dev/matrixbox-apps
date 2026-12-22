@@ -1162,6 +1162,26 @@ try:
     app_settings.hook = {"get": lambda: cfg, "set": _app_settings_set}
 except ImportError: pass      # a system before 1.031
 
+# A double press on the button (system 1.061): the other mode, feed or ticker. The system's call only
+# notes it; the main loop changes the mode. It is saved when it has been left alone for MODE_SAVE
+# seconds (the display goes dark for a moment at a write), or when the app closes.
+MODE_SAVE = 10
+mode_due = False
+mode_save_at = None
+
+def double_hook():
+    global mode_due
+    mode_due = True
+
+def next_mode():
+    global mode_due, mode_save_at
+    mode_due = False
+    cfg["mode"] = "ticker" if cfg["mode"] == "feed" else "feed"
+    build_mode()
+    mode_save_at = time.monotonic() + MODE_SAVE
+
+load_settings.double_hook = double_hook
+
 # -- MAIN LOOP -----------------------------------------------------------------
 # Smooth movement needs every one-pixel step to come at exactly the same interval.
 # Each frame gets a fixed time slot (STEP_MS by speed): the screen moves and is refreshed
@@ -1216,6 +1236,13 @@ while load_settings.app_running:
             d = ticks_diff(ticks_ms(), t)
             if d > op_ms: op, op_ms = k, d
 
+    if mode_due:
+        next_mode()
+        next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late
+    elif mode_save_at is not None and time.monotonic() > mode_save_at:
+        mode_save_at = None
+        save_cfg()
+
     # 2. the frame: one step of movement, then the refresh
     t0 = ticks_ms()
     step = STEP_MS.get(cfg.get("speed", 3), 32)
@@ -1256,3 +1283,5 @@ while load_settings.app_running:
             if m == "ticker" and TK.get("empty"): build_mode()
             elif m == "feed" and not FD["items"]: build_mode()
         next_t = prev_t = ticks_ms()        # a still moment: no frame counts as late
+
+if mode_save_at is not None: save_cfg()       # closed soon after a double press

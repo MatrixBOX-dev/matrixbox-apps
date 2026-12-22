@@ -57,7 +57,8 @@
        "graph",
        "Graph"
       ]
-     ]
+     ],
+     "hint": "Two quick presses on the button on the board show the next one."
     },
     {
      "key": "graph_range",

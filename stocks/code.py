@@ -898,6 +898,29 @@ try:
     app_settings.hook = {"get": _phone_values, "set": _app_settings_set}
 except ImportError: pass      # a system before 1.031
 
+# A double press on the button (system 1.061): the next display mode, scroll, list, graph and round
+# again. The system's call only notes it; the main loop changes the mode. It is saved when it has
+# been left alone for MODE_SAVE seconds (the display goes dark for a moment at a write), or when
+# the app closes.
+MODES = ("scroll", "list", "graph")
+MODE_SAVE = 10
+mode_due = False
+mode_save_at = None
+
+def double_hook():
+    global mode_due
+    mode_due = True
+
+def next_mode():
+    global mode_due, mode_save_at, graph_sym
+    mode_due = False
+    cfg["mode"] = MODES[(MODES.index(cfg["mode"]) + 1) % 3 if cfg["mode"] in MODES else 0]
+    if time.monotonic() - graph_last_adv > 60: graph_sym = ""     # an old graph is fetched again
+    _rebuild_current_mode()
+    mode_save_at = time.monotonic() + MODE_SAVE
+
+load_settings.double_hook = double_hook
+
 # Main loop
 # No start screen (removed in 0.943): a black screen until the first quotes are drawn.
 display.root_group = displayio.Group()
@@ -948,6 +971,11 @@ while load_settings.app_running:
         load_settings.app_running = False
         break
 
+    if mode_due: next_mode()
+    elif mode_save_at is not None and time.monotonic() > mode_save_at:
+        mode_save_at = None
+        _save_cfg()
+
     # Periodic refresh
     if time.monotonic() - last_fetch > cfg.get("interval", 60) and not asleep():
         fetch_quotes()
@@ -957,3 +985,5 @@ while load_settings.app_running:
             _rebuild_current_mode()
         last_fetch = time.monotonic()
         gc.collect()
+
+if mode_save_at is not None: _save_cfg()       # closed soon after a double press
