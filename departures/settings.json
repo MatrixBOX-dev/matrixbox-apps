@@ -100,9 +100,8 @@
     {
      "key": "live_scroll",
      "type": "switch",
-     "label": "Update during scroll",
+     "label": "Efficient scroll update",
      "default": 0,
-     "hint": "On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.",
      "show_if": {
       "key": "skin",
       "equals": "scroll"

@@ -18,8 +18,12 @@ DK_REGISTER_URL = "https://labs.rejseplan.dk/hc/da"
 
 
 def _ascii_json(text):
-    """The text with every letter outside ASCII written as \\uXXXX, built from the pieces
-    between such letters (not letter by letter, which takes a lot of memory)."""
+    """The JSON text with every letter outside ASCII written as \\uXXXX. Only the strings in it
+    that have such letters are gone through letter by letter: that is slow and leaves a lot of
+    garbage in the memory (3.5 s for the list of operators, 0.8 s this way)."""
+    return '"'.join([w if len(w.encode("utf-8")) == len(w) else _ascii_word(w) for w in text.split('"')])
+
+def _ascii_word(text):
     out = []
     start = 0
     for i, ch in enumerate(text):
@@ -612,11 +616,11 @@ def html():
         + '</div>'
     )
 
-    # SL Scroll's own setting: live times (off as standard, as the SL metro scroller).
+    # SL Scroll's own setting (off as standard, as the SL metro scroller): see functions._live_on.
     _scroll_active = cur_skin == "scroll"
     slscroll_settings_html = (
         '<div id="slscroll_settings_rows" style="' + ("" if _scroll_active else "display:none;") + '">'
-        + _sw("live_scroll", "Update during scroll<br><small>SL Scroll only. On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.</small>")
+        + _sw("live_scroll", "Efficient scroll update")
         + '</div>'
     )
 
@@ -823,4 +827,14 @@ def html():
     for _frag, _key in _PARTS:
         _out.append(_frag)
         if _key: _out.append(_v.get(_key, ""))
-    return "".join(_out)
+    # One piece of memory of the page's size, filled part by part. Joined as text the page would need
+    # two (the text, and its bytes for sending), and the free memory is seldom in pieces that big.
+    _n = 0
+    for _p in _out: _n += len(_p.encode("utf-8"))
+    _page = bytearray(_n)
+    _n = 0
+    for _p in _out:
+        _p = _p.encode("utf-8")
+        _page[_n:_n + len(_p)] = _p
+        _n += len(_p)
+    return _page
