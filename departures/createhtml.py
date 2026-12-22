@@ -27,8 +27,11 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
         varinit.settings["stations"][num]["siteid"] = varinit.newstation
         varinit.settings["stations"][num]["mystation"] = s[0:15]
 
+    varinit.html_cache = ""
+    functions.tidy_memory()
     h = web.html()
-    varinit.html_cache = h
+    # Kept only while there is no WiFi (the setup page, see _page_get): it is about 85 KB.
+    if not functions.wifi.radio.connected: varinit.html_cache = h
     return h
 
 # -------------------------------------------------------------------------------------------------
@@ -114,7 +117,6 @@ def _page_post(request):
     
     print("Generating HTML:")
     __html = mkhtml(0)
-    varinit.html_cache = __html
     functions.reset_scroll()
     varinit.saving_state = False
     return (200, {}, __html)
@@ -488,8 +490,7 @@ def _page_get(request):
         return (200, {}, varinit.html_cache)
     else: 
         print("Generating new HTML")
-        varinit.html_cache = mkhtml(0)
-        return (200, {}, varinit.html_cache)
+        return (200, {}, mkhtml(0))
         
 
 def _saving(handler, request):

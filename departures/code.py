@@ -77,14 +77,18 @@ while not varinit.exit:
             _skin = get_skin()       # re-read: set_skin() falls back to "list" on failure
         if _skin == "list":
             # (waits for a moment when no text is moving; see list_update_due)
-            if functions.list_update_due(): varinit.shared["scroll_timer"] = list_mode()
+            if functions.list_update_due():
+                functions.tidy_memory()
+                varinit.shared["scroll_timer"] = list_mode()
         elif _skin == "scroll":
             # one pixel per frame, at a steady pace; rows 3 and 4 of a 2X with two stations too
             if varinit.display.width > 64: functions.scroll_frame()
         elif varinit.active_skin_ns:
             _ns = varinit.active_skin_ns
             if not _ns["animate_tick"]():
-                if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay: varinit.shared["scroll_timer"] = _ns["render"]()
+                if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay:
+                    functions.tidy_memory()
+                    varinit.shared["scroll_timer"] = _ns["render"]()
         # Traffic disruption messages on the last row (XS)
         if _skin == "list": ticker_tick()
         else: ticker_hide()

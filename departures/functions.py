@@ -2107,11 +2107,14 @@ def scroll_timed():
     while _tdiff(nxt, _ticks()) > 0: pass
     _sf["next"] = _tadd(nxt, period)
     _scroll_step()
-    # The line runs to its end before new departures come in (it used to start over when the wait
-    # was up, wherever it was: only 500-750 px of it were ever shown). Meanwhile the top row's time
-    # counts down (_live_top). The start-up pages still end on the wait.
-    if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
-    elif varinit.shared["loop_counter"] == 0 and time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay: scroll_mode()
+    # New departures come in when the wait is up, wherever the line is, and it starts over with the
+    # first of them. With "Efficient scroll update" the line runs to its end first (the
+    # start-up pages end on the wait all the same).
+    lc = varinit.shared["loop_counter"]
+    if lc >= 0 and (lc == 0 or not _live_on()) and time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay:
+        _sf["page"].pop("1", None)                 # (from the first page: the nearest departures)
+        scroll_mode()
+    elif varinit.tg2.x < -varinit.scrollsum: scroll_mode()
     elif varinit.shared["loop_counter"] > 0: _live_top("1")
 
 def scroll_frame():
@@ -2255,10 +2258,13 @@ def _top_key(data):
         return (a[1], a[2], a[3], a[12])
     except Exception: return None
 
+SCROLL_MAX = 7       # departures on the moving line, at most (the top row's comes on top of these)
+
 def _dep_line(data, r="1", deferred=False):
     # The moving line for these departures, page by page (the top row is drawn by reformat_data,
     # or put in _top_defer when deferred). Remembers the rows for the next page, the countdown
     # and the live top row (_live_top).
+    data = data[:SCROLL_MAX + 1]
     _sf["pdata"][r] = _rows_copy(data)
     pick = _sf["page"].get(r, 0)
     _page["pick"] = pick; _page["n"] = 1
@@ -2275,9 +2281,10 @@ def _dep_line(data, r="1", deferred=False):
 LIVE_EVERY = 1        # seconds between two looks at the top row's time during a pass
 
 def _live_on():
-    # "Update during scroll" (live_scroll, off as standard): the times count down between two fetches and
-    # the top row changes during a pass. Off: as the SL metro scroller, the line and the top row
-    # keep their text until new departures come from the server.
+    # "Efficient scroll update" (live_scroll, off as standard): the moving line runs to its end before
+    # new departures come in; meanwhile the times count down and the top row changes during a pass.
+    # Off: as the SL metro scroller, the line and the top row keep their text until new departures
+    # come from the server, and those come when the wait is up (a 2X always finishes its line).
     return bool(int(varinit.settings.get("live_scroll", 0)))
 
 def _top_now(r):
@@ -2331,8 +2338,8 @@ def _live_top(r):
 def _rows_now(r):
     # The row's departures as last drawn, counted down against the board's own clock (no call to
     # the server): minutes from each departure's own time, departures that have left (or come
-    # within "Hide within") taken out. None when there is nothing to count down. With "Update
-    # during scroll" off: the rows as they are.
+    # within "Hide within") taken out. None when there is nothing to count down. With "Efficient
+    # scroll update" off: the rows as they are.
     rows = _sf["pdata"].get(r)
     if not rows: return None
     rows = _rows_copy(rows)
@@ -2541,6 +2548,14 @@ def intro_end():
         _sf["intro2"] = False; varinit.scroll2_on = False
         cls(varinit.top2); cls(varinit.bottom2)
 
+GC_LOW = 500000       # bytes free
+
+def tidy_memory():
+    # The memory's clean-up stops everything for up to 0.8 s. On its own it comes when the memory is
+    # full, at any moment. Called where a stop shows least (right before new departures are fetched
+    # or the settings page is built), it runs only when it would come soon anyway.
+    if gc.mem_free() < GC_LOW: gc.collect()
+
 def scroll_mode():
     # The start-up pages, and the first departures after a change of the settings (at once). In
     # between, rows 1 and 2 start over through the frame clock (_row_end). On X and XL (scroll_timed)
@@ -2592,6 +2607,7 @@ def scroll_mode():
             varinit.active_message = False
         elif time.monotonic() > varinit.shared["scroll_timer"] + updatedelay:
             cls(bottom, _refresh=True)
+            tidy_memory()
             if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
                 try: 
                     ad = ad_message() 

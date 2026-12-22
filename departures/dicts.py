@@ -456,7 +456,7 @@ settingstxt = {"password": "none",
             "clock_row_align":"center",
             "clock_row_color":"white",
             "dest_scroll":1,
-            "live_scroll":0,      # SL Scroll: times count down and the top row changes between fetches
+            "live_scroll":0,      # SL Scroll, "Efficient scroll update": see functions._live_on
             "dest_color": "orange",   # destination names in the list: white, gray or orange
 
             "dlr_scroll_delay": 15,
