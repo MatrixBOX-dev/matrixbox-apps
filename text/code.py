@@ -1,6 +1,7 @@
 import sys, json, time, math
 import displayio
 import bitmaptools
+import mxdraw         # the system's shared drawing: letter bitmaps made once and copied
 import gc
 import wifi
 import storage
@@ -483,13 +484,17 @@ class TextLayout:
     @staticmethod
     def glyph_image(font, code, value):
         """The glyph's cell as a small bitmap in one palette index, made once and reused."""
+        table = TextLayout.glyphs(font)
+        glyph = TextLayout.glyph_for(table, code)
+        if isinstance(glyph[1], int) and glyph[0] > 0:      # an ordinary letter: the system keeps it
+            return mxdraw.glyph(font, chr(code) if code in table else "_", value, 0, _PALETTE_SIZE)
+
         key = (id(font), code, value)
         image = TextLayout._images.get(key)
         if image is None:
             if len(TextLayout._images) > 400:
                 TextLayout._images.clear()
 
-            glyph = TextLayout.glyph_for(TextLayout.glyphs(font), code)
             height = font["fontheight"]
             image = displayio.Bitmap(glyph[0], height, _PALETTE_SIZE)
             for row in range(min(height, len(glyph) - 1)):

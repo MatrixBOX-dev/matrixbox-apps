@@ -5,6 +5,7 @@ from check_button import check_if_button_pressed
 from load_screen import *
 try: import bitmaptools
 except: bitmaptools = None
+import mxdraw         # the system's shared drawing: letter bitmaps, copies, filled rectangles
 # Shared fonts (listed in the version file, installed into /fonts with the app on system 1.020+).
 # Without them (an older system) the system fonts stand in, and the web page says why.
 _MISSING_FONTS = []
@@ -194,7 +195,6 @@ TXT = {
 def tx(): return TXT["en"]           # English only
 
 # -- LETTERS -------------------------------------------------------------------
-_GL = {}
 _FONTS = {}
 
 def font(name):
@@ -221,24 +221,8 @@ def _ch(f, ch):
     return None
 
 def glyph(f, ch, c):
-    key = (id(f), ch, c)
-    g = _GL.get(key)
-    if g is not None or key in _GL: return g
-    if len(_GL) > 600: _GL.clear()
-    g = None
     k = _ch(f, ch)
-    if k is not None:
-        fg = f[k]
-        gw, fh = fg[0], f["fontheight"]
-        if gw > 0:
-            g = displayio.Bitmap(gw, fh, 16)
-            g.fill(T)
-            for x in range(gw):
-                sh = gw - x
-                for y in range(min(fh, len(fg) - 1)):
-                    if (fg[y + 1] >> sh) & 1: g[x, y] = c
-    _GL[key] = g
-    return g
+    return None if k is None else mxdraw.glyph(f, k, c, T)
 
 def text_w(s, f):
     w = 0
@@ -247,20 +231,7 @@ def text_w(s, f):
         if k is not None: w += f[k][0]
     return w
 
-def _blit(dst, g, x, y):
-    x1, y1, x2, y2 = 0, 0, g.width, g.height
-    if x < 0: x1 = -x
-    if y < 0: y1 = -y
-    if x + x2 > dst.width: x2 = dst.width - x
-    if y + y2 > dst.height: y2 = dst.height - y
-    if x2 <= x1 or y2 <= y1: return
-    if bitmaptools:
-        bitmaptools.blit(dst, g, x + x1, y + y1, x1=x1, y1=y1, x2=x2, y2=y2, skip_source_index=T)
-    else:
-        for yy in range(y1, y2):
-            for xx in range(x1, x2):
-                v = g[xx, yy]
-                if v != T: dst[x + xx, y + yy] = v
+def _blit(dst, g, x, y): mxdraw.blit(dst, g, x, y, T)
 
 def text(bmp, s, x, y, c, f):
     for ch in s:
@@ -1247,13 +1218,7 @@ def _blit_clip(src, sx, x, y, w, ytop):
     y2 = min(src.height, DISP_H - y)
     w = min(w, src.width - sx, DISP_W - x)
     if y2 <= y1 or w <= 0: return
-    if bitmaptools:
-        bitmaptools.blit(bmp, src, x, y + y1, x1=sx, y1=y1, x2=sx + w, y2=y2, skip_source_index=T)
-    else:
-        for yy in range(y1, y2):
-            for xx in range(w):
-                v = src[sx + xx, yy]
-                if v != T: bmp[x + xx, y + yy] = v
+    mxdraw.blit(bmp, src, x, y + y1, T, x1=sx, y1=y1, x2=sx + w, y2=y2)
 
 PAUSE = 25            # steps a title waits at each end before it slides back
 def _ease(k, n): return (1 - math.cos(math.pi * k / n)) / 2     # 0 to 1 in n steps: slow, fast, slow
@@ -1283,11 +1248,7 @@ def cal_draw_list():
         elif tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
         if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
 
-def rect_fill(x0, y0, x1, y1, c=C_BG):
-    if bitmaptools: bitmaptools.fill_region(bmp, x0, y0, x1, y1, c)
-    else:
-        for yy in range(y0, y1):
-            for xx in range(x0, x1): bmp[xx, yy] = c
+def rect_fill(x0, y0, x1, y1, c=C_BG): mxdraw.rect(bmp, x0, y0, x1, y1, c)
 
 LIST_HOLD = 60        # steps the list stands still between moves (about 3 s)
 LIST_MOVE = 12        # steps one move of the list takes
@@ -1427,7 +1388,7 @@ def _apply(q):
         except: return {"error": "bad place"}
     if q.get("wx_src") in WX_SRC and q["wx_src"] != cfg["wx_src"]: cfg["wx_src"] = q["wx_src"]; refetch = True
     if pal: setup_palette()
-    _GL.clear()
+    mxdraw.clear()
     if refetch: fetch_weather()
     save_cfg()
     redraw(True); display.refresh()
@@ -1486,7 +1447,7 @@ def _app_settings_set(key, value):
         except Exception: return "Send the place as {city, lat, lon, cc}"
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return "Not a place on Earth"
         cfg["lat"], cfg["lon"], cfg["city"], cfg["cc"] = round(lat, 4), round(lon, 4), city, cc
-        _GL.clear()
+        mxdraw.clear()
         fetch_weather()
         save_cfg()
         redraw(True); display.refresh()

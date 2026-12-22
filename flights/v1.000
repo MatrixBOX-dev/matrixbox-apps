@@ -1,5 +1,5 @@
 {"description":"Live airplane positions",
-"system": "1.022",
+"system": "1.057",
 "v0.985" : ["first version"],
 "v0.986" : ["Screen stays off after saving settings when it was switched off in the menu", "No data is fetched while the screen is off"],
 "v0.987" : ["Live map is the default view; airport board (departures, arrivals, both) is optional", "Airport board: country dropdown (Sweden for now), own API key entered in the app", "Built-in API key removed", "Page layout matches Departures"],
@@ -16,5 +16,6 @@
   "v0.996": ["A new board starts with southern Sweden at zoom 5 and every aircraft shown (Most aircraft: All)", "The OpenSky API key settings are no longer hidden under Advanced"],
   "v0.997": ["The map is always the grey map: the Grayscale basemap switch is gone"],
   "v0.998": ["The board shows about the area that the map on the app's page shows again: since 18 December it showed only the middle of it, much more zoomed in", "The planes are in the right places on the map", "In the MatrixBOX phone app the frame still shows exactly what the board shows"],
-  "v0.999": ["Less flicker on X, XS and XL: Flights now drives the screen like the other apps, so the panel draws its picture about twice as often (filmed with a phone, the screen shows far fewer rolling bands)", "The roads on the map are a little lighter, so they still show", "No start screen: Flights goes straight to the map", "The aircraft are fetched every 10 minutes as standard (was every minute); you can still choose 1 or 5 minutes"]
+  "v0.999": ["Less flicker on X, XS and XL: Flights now drives the screen like the other apps, so the panel draws its picture about twice as often (filmed with a phone, the screen shows far fewer rolling bands)", "The roads on the map are a little lighter, so they still show", "No start screen: Flights goes straight to the map", "The aircraft are fetched every 10 minutes as standard (was every minute); you can still choose 1 or 5 minutes"],
+  "v1.000" : ["The map and the flight list are drawn faster, and look the same (needs system 1.057)"]
 }
