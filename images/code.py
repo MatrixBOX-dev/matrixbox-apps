@@ -536,6 +536,32 @@ def slide_next(now):
   shown_since = now
   return False
 
+
+
+
+
+IMAGE_SAVE = 10
+image_due = False
+image_save_at = None
+count_at = 0.0
+
+def double_hook():
+ global image_due
+ image_due = True
+
+def offer_double(now):
+
+
+ global count_at
+ if now < count_at: return
+ count_at = now + 2
+ sys.modules["load_settings"].double_hook = double_hook if len(list_images()) > 1 else None
+
+def next_image(now):
+ global image_due, image_save_at
+ image_due = False
+ if slide_next(now) and not slideshow: image_save_at = now + IMAGE_SAVE
+
 while not exit:
  ampule.listen(socket)
  time.sleep(0.01)
@@ -571,8 +597,15 @@ while not exit:
     apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
   except Exception as e:
    print("brightness error:", e)
+ offer_double(now)
+ if image_due:
+  next_image(now)
+ elif image_save_at is not None and now >= image_save_at:
+  image_save_at = None
+  save_settings()
  refresh()
 
 
  if check_if_button_pressed() == 2:
+  if image_save_at is not None: save_settings()
   sys.exit()
