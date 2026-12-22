@@ -305,6 +305,7 @@ NAME_HOLD = 10
 FETCH_EARLY = 6
 GAP_MAX = 3
 _smooth = {"idle": False, "fails": 0, "off": False, "dest_at": 0,
+"stopped": 0,
 "fn": None,
 "poll": 0.01}
 
@@ -341,6 +342,40 @@ def _ease(k):
 
  return (1 - math.cos(math.pi * k)) / 2
 
+def _scroll_pos(rs, now):
+
+ ov = rs["overflow"]
+ k = max(0, min(1, (now - rs["pause_end"]) / (max(ov, 10) * DEST_STEP * scroll_factor())))
+ e = round(ov * _ease(k))
+ return (e if rs["dir"] > 0 else ov - e), k
+
+def _scroll_keep(old, key, text, overflow, start_x):
+
+
+
+
+ best = None
+ for k in old:
+  if k // 100 == key // 100 and old[k]["text"] == text and old[k]["overflow"] > 0:
+
+   if best is None or (k < key, abs(k - key)) < (best < key, abs(best - key)): best = k
+ if best is None or overflow <= 0:
+  return {"overflow": overflow, "pos": 0, "dir": 1, "text": text,
+"pause_end": time.monotonic() + 2.0, "start_x": start_x}
+ st = old.pop(best)
+ st["start_x"] = start_x
+ if st["overflow"] != overflow:
+  st["overflow"] = overflow
+  st["pos"] = _scroll_pos(st, _smooth["stopped"])[0]
+ return st
+
+def _scroll_resume():
+
+ now = time.monotonic()
+ for rs in varinit.dest_scroll_state.values():
+  t = rs["pause_end"]
+  rs["pause_end"] = max(t, min(now, t + now - _smooth["stopped"]))
+
 def dest_scroll_tick():
 
 
@@ -353,19 +388,15 @@ def dest_scroll_tick():
   for _rx, _rs in varinit.dest_scroll_state.items():
    _ov = _rs["overflow"]
    if _ov <= 0: continue
-   _t0 = _rs.get("pause_end", 0)
-   if _nt < _t0: continue
-   _dir = _rs.get("dir", 1)
-   _k = min(1, (_nt - _t0) / (max(_ov, 10) * DEST_STEP * scroll_factor()))
-   _e = round(_ov * _ease(_k))
-   _pos = _e if _dir > 0 else _ov - _e
+   if _nt < _rs["pause_end"]: continue
+   _pos, _k = _scroll_pos(_rs, _nt)
    if _pos != _rs["pos"]:
     _rs["pos"] = _pos
     if "bmp" in _rs: _copy_window(topbottom, _rs["bmp"], _rs["start_x"], _rs["y"], _pos, _rs["w"])
     else: varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
     _scrolled = True
    if _k >= 1:
-    _rs["dir"] = -_dir
+    _rs["dir"] = -_rs["dir"]
     _rs["pause_end"] = _nt + 1.5
   if _scrolled: refresh()
   _smooth["dest_at"] = _nt + 0.04
@@ -2727,6 +2758,7 @@ def _list_clear():
  _os = {}
  try:
   _os = varinit.dest_scroll_state
+  if _os: _smooth["stopped"] = time.monotonic()
   for _dtg in varinit.dest_tgs: _dtg.hidden = True
   varinit.overlay_tg.hidden = True
   varinit.overlay_bmp.fill(0)
@@ -3203,10 +3235,7 @@ and _full_dest_w > max(0, _max_px))
   _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini,
 target_bmp=varinit.dest_bmps[x], target_offs=0)
   _overflow = _dest_px - (_clip_r - _tg_x)
-  _st = _old_scroll.get(x)
-  if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
-   _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
-"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+  _st = _scroll_keep(_old_scroll, x, dest, _overflow, _tg_x)
   varinit.dest_scroll_state[x] = _st
   varinit.dest_tgs[x].x = _tg_x - _st["pos"]
   varinit.dest_tgs[x].y = extrarow + x * _row_step
@@ -3248,10 +3277,7 @@ clear_from=mins_start_x, pad_after=_t_tail)
    _dest_px = renderstring(dest, 100+x, 0, 0, inv, mini=mini, sys_msg=dest_color, target_bmp=_cb, target_offs=0)
    _tg_x = multiple_offset + added_space_w
    _overflow = _dest_px - _max_px
-   _st = _old_scroll.get(_key)
-   if not (_st and _st.get("text") == dest and _st["overflow"] == _overflow and _st["start_x"] == _tg_x):
-    _st = {"overflow": _overflow, "pos": 0, "dir": 1, "text": dest,
-"pause_end": time.monotonic() + 2.0, "start_x": _tg_x}
+   _st = _scroll_keep(_old_scroll, _key, dest, _overflow, _tg_x)
    _st["bmp"] = _cb; _st["w"] = _max_px; _st["y"] = x * _row_step
    if _overflow > 0 and _copy_window(topbottom, _cb, _tg_x, x * _row_step, _st["pos"], _max_px):
     varinit.dest_scroll_state[_key] = _st
@@ -3296,6 +3322,7 @@ def _list_mode(mini=False, half=False):
     draw_centered(c._centre_msgs, top_min=c._lr[1] + 2, _refresh=False)
 
  except Exception as e: print("ERROR ", e)
+ _scroll_resume()
  refresh()
 
  return time.monotonic()
