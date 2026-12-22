@@ -536,6 +536,32 @@ def slide_next(now):
         shown_since = now
         return False
 
+# A double press on the button (system 1.061): the next image. The system's call only notes it; the main
+# loop changes the image. It is saved as the image to show when it has been left alone for IMAGE_SAVE
+# seconds (the display goes dark for a moment at a write), or when the app closes; not while the
+# slideshow runs, as with its own steps.
+IMAGE_SAVE = 10
+image_due = False
+image_save_at = None
+count_at = 0.0
+
+def double_hook():
+    global image_due
+    image_due = True
+
+def offer_double(now):
+    # Only while there is another image to change to: else a short press need not wait. (Images come
+    # and go from the page and the phone app: counted now and then.)
+    global count_at
+    if now < count_at: return
+    count_at = now + 2
+    sys.modules["load_settings"].double_hook = double_hook if len(list_images()) > 1 else None
+
+def next_image(now):
+    global image_due, image_save_at
+    image_due = False
+    if slide_next(now) and not slideshow: image_save_at = now + IMAGE_SAVE
+
 while not exit:
     ampule.listen(socket)
     time.sleep(0.01)
@@ -571,8 +597,15 @@ while not exit:
                 apply_brightness(dim_bmp, odg.bitmap, black_bmp, brightness)
         except Exception as e:
             print("brightness error:", e)
+    offer_double(now)
+    if image_due:
+        next_image(now)
+    elif image_save_at is not None and now >= image_save_at:
+        image_save_at = None
+        save_settings()
     refresh()
 
     # Only the hold: a short press switches the display off and on, and is the system's (1.059)
     if check_if_button_pressed() == 2:
+        if image_save_at is not None: save_settings()     # closed soon after a double press
         sys.exit()

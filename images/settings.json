@@ -16,7 +16,7 @@
           "type": "choice",
           "label": "Image shown",
           "live": true,
-          "hint": "The image on the panel now."
+          "hint": "The image on the panel now. Two quick presses on the button show the next one."
         },
         {
           "key": "slideshow",
