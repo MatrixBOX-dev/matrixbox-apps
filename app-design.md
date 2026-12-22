@@ -77,6 +77,9 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 only way to get out of an app without the web page, so an app that does not
 react to it traps the user until the board is restarted. The short press
 belongs to the system: put a choice of page or view on the app's web page.
+Since system 1.059 the system also reads the button itself, at every
+`ampule.listen()`, and ends an app that is still running 3 seconds after a long
+press. Leave by yourself, so that your app can save and tidy up first.
 
 - Check the button in the main loop, often enough that a long press leaves
   within about a second, also during scrolling, waiting and retries.
