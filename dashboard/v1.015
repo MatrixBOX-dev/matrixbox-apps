@@ -60,5 +60,6 @@
   ],
   "v1.014": [
     "Dashboard draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"
-  ]
+  ],
+  "v1.015": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"]
 }

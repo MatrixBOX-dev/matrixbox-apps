@@ -683,7 +683,7 @@
      "label": "Monday",
      "max": 11,
      "placeholder": "07:00-22:00",
-     "hint": "The hours the display is on, as 07:00-22:00. Empty: on all day. 00:00 as off time is midnight."
+     "hint": "For every app on this board. The hours the display is on, as 07:00-22:00. Empty: on all day. off: off all day. An off time earlier than the on time runs past midnight."
     },
     {
      "key": "timer_Tuesday",

@@ -19,6 +19,13 @@ from __main__ import (
 from check_button import check_if_button_pressed
 import load_screen
 from load_screen import font_large, font_small, pprint, refresh, strlen, window
+# The display on/off schedule in the board's Settings (system 1.056, lib/screen_schedule.py):
+# while it keeps the display off, nobody sees the data, so Last.fm is asked only every SLEEP_POLL
+# seconds (still asked: a song playing keeps the app from closing itself). Asked at once when the
+# display comes back on. (On an older system the display is never off.)
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
+SLEEP_POLL = 300
 
 SETTINGS_FILE = "lastfm_settings.json"
 POLL_INTERVAL = 5
@@ -414,6 +421,7 @@ def poll() -> bool:
     """Fetch now-playing; if the track changed, rebuild the lines and restart
     the scroll cycle. Returns True when the display needs a redraw."""
     global last_track, last_active, last_poll, scroll_phase, phase_until
+    if asleep() and time.monotonic() - last_poll < SLEEP_POLL: return False
     last_poll = time.monotonic()
     changed = False
 

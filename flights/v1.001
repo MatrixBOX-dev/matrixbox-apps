@@ -17,5 +17,6 @@
   "v0.997": ["The map is always the grey map: the Grayscale basemap switch is gone"],
   "v0.998": ["The board shows about the area that the map on the app's page shows again: since 18 December it showed only the middle of it, much more zoomed in", "The planes are in the right places on the map", "In the MatrixBOX phone app the frame still shows exactly what the board shows"],
   "v0.999": ["Less flicker on X, XS and XL: Flights now drives the screen like the other apps, so the panel draws its picture about twice as often (filmed with a phone, the screen shows far fewer rolling bands)", "The roads on the map are a little lighter, so they still show", "No start screen: Flights goes straight to the map", "The aircraft are fetched every 10 minutes as standard (was every minute); you can still choose 1 or 5 minutes"],
-  "v1.000" : ["The map and the flight list are drawn faster, and look the same (needs system 1.057)"]
+  "v1.000" : ["The map and the flight list are drawn faster, and look the same (needs system 1.057)"],
+  "v1.001" : ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"]
 }

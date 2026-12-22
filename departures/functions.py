@@ -58,23 +58,44 @@ def ad_message():
 # (The button is read in code.py, check_button(), through check_if_button_pressed(), which
 # respects the system setting "Button on the device". An older copy here read the pin directly.)
 
-def check_timer():
+# The display on/off schedule is the system's since 1.045 (system 1.056, lib/screen_schedule.py):
+# it switches the panel off in every app, and wakes it on a press on the button. This app only
+# stops fetching while it is off (see dark_reason()).
+import sys
+_sched = sys.modules.get("screen_schedule")
+
+def _hand_over_timer(head, date):
+    """Once: the hours of this app's own on/off schedule (until 1.044) become the system's display
+    schedule, so the board keeps switching off and on as it did. Called with the first answer
+    from the data server, which tells the clock the hours were meant on: the time zone of the
+    timetable (the answer's X-Time-Zone line) or, without one, the server's own. A board that
+    has had no such answer two minutes after the app started (Danish departures with an own
+    key come from Rejseplanen) hands over on the server's clock (see low_fetch()).
+    A schedule already made in the system's Settings is left as it is."""
+    if varinit.settings.get("timer_moved"): return
     try:
-        for day in varinit.settings["timer"]:
-            if varinit.settings["timer"][day] and day[:3] == varinit.today:
-                if compare_time(varinit.settings["timer"][day][0]) == compare_time(varinit.settings["timer"][day][1]): return True
-                if compare_time(varinit.settings["timer"][day][0]) < compare_time(varinit._currenttime) < compare_time(varinit.settings["timer"][day][1].replace("00:00","24:00")):
-                    print(varinit.settings["timer"][day][0], "<", varinit._currenttime, "<", varinit.settings["timer"][day][1])
-                    return True
-                else: return False
+        if _sched is None: return
+        t = varinit.settings.get("timer")
+        days = [createhtml._day_text(t.get(d)) for d in createhtml._DAYS] if isinstance(t, dict) else []
+        if not any(days):
+            varinit.settings["timer_moved"] = 1                 # nothing to hand over (saved with the next change)
+            return
+        if not any(_sched.days()):
+            zone, off = "Europe/Stockholm", 60
+            if "X-Time-Zone:" in head: zone = head.split("X-Time-Zone:", 1)[1].split("\r\n")[0].strip()
+            else:
+                z = (date.strip().split() or [""])[-1]          # "+0100": the server's own clock
+                if len(z) == 5 and z[0] in "+-": off = (int(z[1:3]) * 60 + int(z[3:5])) * (-1 if z[0] == "-" else 1)
+            why = _sched.update({"on": 1, "days": days, "tz": zone, "offset": off})
+            if why:
+                print("schedule hand-over:", why)
+                return                                          # (a read-only drive: next time)
+            print("Schedule handed over to the system:", days, zone)
     except Exception as e:
-        print(e)
-        return True
-    return True
-
-def compare_time(time1):
-    return time.struct_time(["","","",time1.split(":")[0],time1.split(":")[1],"","","",""])
-
+        print("schedule hand-over:", e)
+    varinit.settings["timer_moved"] = 1
+    try: autosave()
+    except Exception as e: print("schedule hand-over:", e)
 
 def _hand_over_wifi_power():
     """Once: a WiFi power somebody chose in this app before (anything but the standard 20)
@@ -761,9 +782,6 @@ def convert_date(dt):
     _second = dt.split(_minute + ":")[1][:2]
     
     if not varinit.first_start: varinit._currenttime = (_hour + ":" + _minute)
-    # Reference for tick_clock(): the clock keeps running while nothing is fetched.
-    try: varinit.clock_ref = (time.monotonic(), int(_hour) * 60 + int(_minute), dicts.weekday.index(varinit.today))
-    except: varinit.clock_ref = None
     _newtime = time.mktime(time.struct_time((int(_year), int(_month), int(_date), int(_hour), int(_minute), int(_second), 0, 0, -1)))
     return _newtime + if_gmt
 
@@ -918,11 +936,6 @@ def lights(switch):
     if switch: colors()
 
 def nightcheck(force=False, _switch=False, turnon=False):
-    if not check_timer(): 
-        varinit.group.hidden = 1
-        return
-
-
     if _switch: varinit.on_off_counter = 1 - varinit.on_off_counter
     if turnon: 
         varinit.group.hidden = 1 - varinit.group.hidden
@@ -1126,6 +1139,7 @@ def fetch_data(host, port=80, args="", headers = "", filetype="text"):
         date = date.split("\r\n")[0]
         varinit.currenttime = convert_date(date)
         varinit.server_time = (time.monotonic(), varinit.currenttime)
+        if not varinit.settings.get("timer_moved") and "/get_departures" in str(args): _hand_over_timer(x, date)
     except: pass
     print("--------------------------------------------------------- ")
     if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=2)
@@ -3300,33 +3314,17 @@ def update_screen():
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
 #   "off"   screen switched off (button or LED in the web menu): no fetching at all
-#   "timer" the weekly timer says off: no fetching, the clock runs on from the last server time
+#   "timer" the system's display on/off schedule keeps the display off: no fetching at all
 #   "sleep" hidden after "no more departures" (sleep setting): one check every LOW_FETCH_INTERVAL,
 #           because only a fetch can tell that departures are back
 # When the screen comes back on, the next loop turn fetches straight away.
 LOW_FETCH_INTERVAL = 300
-varinit.clock_ref = None      # (monotonic, minutes into the day, weekday index) at the last server time
 varinit.low_state = ""        # current reason, "" = normal
 varinit.low_next = 0          # next check fetch in the "sleep" state
-varinit.timer_checked = 0
-varinit.timer_dark = False
-
-def tick_clock():
-    # Advance _currenttime/today from the last server time (they only change on a fetch otherwise).
-    ref = varinit.clock_ref
-    if not ref or varinit.first_start: return
-    days, mins = divmod(ref[1] + int((time.monotonic() - ref[0]) // 60), 1440)
-    varinit._currenttime = "%02d:%02d" % (mins // 60, mins % 60)
-    if days: varinit.today = dicts.weekday[(ref[2] + days) % 7]
 
 def dark_reason():
     if not int(varinit.on_off_counter): return "off"
-    now = time.monotonic()
-    if now >= varinit.timer_checked + 5:      # the timer only needs a look every few seconds
-        varinit.timer_checked = now
-        tick_clock()
-        varinit.timer_dark = not check_timer()
-    if varinit.timer_dark: return "timer"
+    if _sched is not None and _sched.dark(): return "timer"
     try:
         if int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1: return "sleep"
     except: pass
@@ -3335,6 +3333,7 @@ def dark_reason():
 def low_fetch():
     # Called every turn of the main loop. True: skip fetching and drawing this turn.
     now = time.monotonic()
+    if not varinit.settings.get("timer_moved") and now - varinit.starttime > 120: _hand_over_timer("", "")
     reason = dark_reason()
     if reason != varinit.low_state:
         print("Low fetch state:", reason or "ended")
@@ -3342,7 +3341,7 @@ def low_fetch():
         if not reason and varinit.low_state != "sleep":   # leaving "sleep" happens inside a fetch already
             varinit.shared["scroll_timer"] = 0   # fetch right away
         varinit.low_state = reason
-        nightcheck(); refresh()   # the timer switching on or off shows at once, not at the next redraw
+        nightcheck(); refresh()   # switching on or off shows at once, not at the next redraw
     if not reason: return False
     if reason == "sleep" and now >= varinit.low_next:
         varinit.low_next = now + LOW_FETCH_INTERVAL

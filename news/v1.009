@@ -9,5 +9,6 @@
   "v1.005": ["The row with the logo, the name and the \u00d7 is gone from the app's page: with system 1.027 the name is a heading under the top bar and the \u00d7 is at the right end of the top bar"],
   "v1.006": ["Ready for the MatrixBOX phone app: its settings can be shown and changed from the app, own feeds too (needs system 1.032)"],
   "v1.007": ["Works on a turned board (90 or 270 degrees): headlines and text wrap to the narrow screen, the source and age fit in the header, and the ticker fills the tall screen with rows", "A word too long for a row is split with a hyphen"],
-  "v1.008": ["News draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"]
+  "v1.008": ["News draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"],
+  "v1.009": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"]
 }

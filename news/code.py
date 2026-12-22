@@ -4,6 +4,11 @@ import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
 import mxdraw         # the system's shared drawing: letter bitmaps, copies, filled rectangles
+# The display on/off schedule in the board's Settings (system 1.056, lib/screen_schedule.py):
+# while it keeps the display off, nobody sees the data, so nothing is fetched. Fetching starts
+# again by itself when the display comes back on. (On an older system the display is never off.)
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
 # Shared fonts (matrixbox-fonts). A font that is not in /fonts yet is downloaded the first time it is
 # needed, and kept there (like Cyrillic in departures). Without a connection Small stands in.
 FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
@@ -701,6 +706,7 @@ def quiet_moment():
 def fetch_step(now):
     """Fetches one source per call, at a still moment when there is one (the screen stands
     still while a source loads); the ticker never stands still, so it waits 4 s between sources."""
+    if asleep(): return False
     if not fetch_queue:
         if now - fetch["last"] > int(cfg.get("interval", 10)) * 60: start_fetch()
         return False
