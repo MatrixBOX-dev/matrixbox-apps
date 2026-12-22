@@ -67,6 +67,7 @@ while not varinit.exit:
   if not x % 2:
    if not x or _skin != "scroll": ampule.listen(socket)
    check_button()
+   if not varinit.exit: functions.view_tick()
   if low_fetch():
    time.sleep(0.02)
    continue
@@ -89,3 +90,5 @@ while not varinit.exit:
   else: ticker_hide()
 
   if _skin == "list": functions.dest_scroll_tick()
+
+functions.view_save()

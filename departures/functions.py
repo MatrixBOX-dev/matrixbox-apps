@@ -3396,6 +3396,42 @@ try:
  _ls.wake_hook = wake_hook
 except Exception as e: print("wake_hook:", e)
 
+
+
+
+
+VIEW_SAVE = 10
+view_due = False
+_view_save_at = None
+
+def double_hook():
+ global view_due
+ view_due = True
+
+def offer_double():
+
+
+ try: _ls.double_hook = double_hook if varinit.if_long > 64 and not varinit.rotated and get_skin() in ("list", "scroll") else None
+ except Exception as e: print("double_hook:", e)
+
+def view_save():
+
+ if _view_save_at is not None: autosave()
+
+def view_tick():
+
+ global view_due, _view_save_at
+ offer_double()
+ if view_due:
+  view_due = False
+  if get_skin() in ("list", "scroll") and not varinit.rotated and varinit.if_long > 64:
+   set_skin("scroll" if get_skin() == "list" else "list")
+   switch(_screen=False)
+   _view_save_at = time.monotonic() + VIEW_SAVE
+ elif _view_save_at is not None and time.monotonic() > _view_save_at:
+  _view_save_at = None
+  autosave()
+
 def savesettings(_settings=varinit.settings, saved=None):
 
 
