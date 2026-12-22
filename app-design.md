@@ -71,6 +71,7 @@ these rules; new apps (yours, or made with the built-in agent) should too.
 | Press | Does |
 |---|---|
 | Short | Display off and on. The system does it in every app (since 1.059); the app is not told |
+| Double (two quick presses) | The app's own: "show the next one" (view, page, picture). Optional, since system 1.061 |
 | Long, 0.8 s (`== 2`) | Leave the app |
 
 **Every app must leave on a long press. No exceptions.** The button is the
@@ -80,6 +81,21 @@ belongs to the system: put a choice of page or view on the app's web page.
 Since system 1.059 the system also reads the button itself, at every
 `ampule.listen()`, and ends an app that is still running 3 seconds after a long
 press. Leave by yourself, so that your app can save and tidy up first.
+
+A double press is for the app, if it wants it. Let it mean "show the next one",
+so that it feels the same everywhere, and say what it does in the version notes.
+Set `load_settings.double_hook` to a function that only notes the press; the main
+loop does the work. The system removes it when the app ends. Without a hook, two
+quick presses are ordinary short presses; with one, a short press takes about a
+third of a second longer, so set it only while there is something to change to.
+Save the choice a while later, not at once: the display goes dark for a moment
+at a write. Never put something there that cannot be undone or that is only
+reachable that way: it must be on the web page too.
+
+```python
+def double(): global due; due = True          # noted here, done in the main loop
+load_settings.double_hook = double
+```
 
 No app has a display switch or a button setting of its own. An app that hides its
 picture by itself for a while (Departures, when there are no more departures) sets

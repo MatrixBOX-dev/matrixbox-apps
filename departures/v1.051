@@ -63,5 +63,6 @@
 "v1.047" : ["Long destination names in the list start and stop softly when they move back and forth, like the calendar in Dashboard"],
 "v1.048" : ["The button works as in every other app: a short press switches the display off and on, a long press closes the app. The setting \"Button behavior\" is gone; list or scroll view is chosen on the app's page (needs system 1.059)", "A short press while the display sleeps because there are no more departures shows the board again"],
   "v1.049": ["List: rows with a long, moving destination name are drawn faster, and look the same"],
-"v1.050" : ["List: a long, moving destination name keeps moving when the list is updated, also when its departure moves up a row or the minutes get narrower. Before, it jumped back and started again"]
+"v1.050" : ["List: a long, moving destination name keeps moving when the list is updated, also when its departure moves up a row or the minutes get narrower. Before, it jumped back and started again"],
+"v1.051" : ["Two quick presses on the button change between the list and the scroll view, on boards that have both (X, XL and 2X). One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"]
 }
