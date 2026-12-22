@@ -67,6 +67,7 @@ while not varinit.exit:
         if not x % 2:
             if not x or _skin != "scroll": ampule.listen(socket)
             check_button()
+            if not varinit.exit: functions.view_tick()
         if low_fetch():              # screen dark: nothing to fetch or draw; web page and button stay live
             time.sleep(0.02)
             continue

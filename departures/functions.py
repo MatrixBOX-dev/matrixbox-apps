@@ -3396,6 +3396,38 @@ try:
     _ls.wake_hook = wake_hook
 except Exception as e: print("wake_hook:", e)
 
+# A double press on the button (system 1.061): the other view, list or scroll, on boards that have
+# both. The system's call only notes it (view_due); the main loop changes the view, which shows at
+# once. It is saved when the view has been left alone for VIEW_SAVE seconds, because the display
+# goes dark for a moment when the board writes a file.
+VIEW_SAVE = 10
+view_due = False
+_view_save_at = None
+
+def double_hook():
+    global view_due
+    view_due = True
+
+def offer_double():
+    # Only where there are two views: not on the XS, not turned 90 or 270 degrees, and not with a
+    # downloaded display style (it would be lost). Elsewhere a short press need not wait.
+    try: _ls.double_hook = double_hook if varinit.if_long > 64 and not varinit.rotated and get_skin() in ("list", "scroll") else None
+    except Exception as e: print("double_hook:", e)
+
+def view_tick():
+    # Every look at the button in the main loop.
+    global view_due, _view_save_at
+    offer_double()
+    if view_due:
+        view_due = False
+        if get_skin() in ("list", "scroll") and not varinit.rotated and varinit.if_long > 64:
+            set_skin("scroll" if get_skin() == "list" else "list")
+            switch(_screen=False)
+            _view_save_at = time.monotonic() + VIEW_SAVE
+    elif _view_save_at is not None and time.monotonic() > _view_save_at:
+        _view_save_at = None
+        autosave()
+
 def savesettings(_settings=varinit.settings, saved=None):
     # "Saving..." alone on the screen, in grey, for 2 seconds, then back to the app. The
     # display is dark for the write itself (see the disk-write note in the system). A failed save is reported on the web page, not on the display.
