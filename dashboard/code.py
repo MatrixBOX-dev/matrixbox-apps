@@ -1141,7 +1141,8 @@ def draw_forecast(t):
 # -- CALENDAR PAGE -------------------------------------------------------------
 # The date on top, centred. Under it a list, one line per event: the time stands still and a title
 # too long for its line slides back and forth. With more lines than fit, the list moves up one line
-# at a time to the bottom, then back down one line at a time to the top. Today's passed events stay
+# at a time to the bottom, then back down one line at a time to the top. Every move, of the list and
+# of a sliding title or time, starts slowly, is fastest halfway and ends slowly. Today's passed events stay
 # on the list in the soft colour; the list starts at the first event that has not passed.
 # An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. On the
 # XS "14:00-15:30" (the end in the accent colour) slides back and forth inside the time column, as
@@ -1153,7 +1154,7 @@ LINE = 8              # one list line
 TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
 WIDE = DISP_W >= 128  # room for "14:00-15:30" before the title
 BAR_W = 4             # the upright all-day bar (2 px) and its gap
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0}
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
 
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
 
@@ -1255,13 +1256,15 @@ def _blit_clip(src, sx, x, y, w, ytop):
                 if v != T: bmp[x + xx, y + yy] = v
 
 PAUSE = 25            # steps a title waits at each end before it slides back
+def _ease(k, n): return (1 - math.cos(math.pi * k / n)) / 2     # 0 to 1 in n steps: slow, fast, slow
 def _pingpong(over, h):
     if not over: return 0
-    p = h % (2 * (over + PAUSE))
+    d = max(over, 10)                             # steps one way (a short slide still takes half a second)
+    p = h % (2 * (d + PAUSE))
     if p < PAUSE: return 0
-    if p < PAUSE + over: return p - PAUSE
-    if p < 2 * PAUSE + over: return over
-    return over - (p - 2 * PAUSE - over)
+    if p < PAUSE + d: return round(over * _ease(p - PAUSE, d))
+    if p < 2 * PAUSE + d: return over
+    return over - round(over * _ease(p - 2 * PAUSE - d, d))
 
 def cal_draw_list():
     rect_fill(0, LIST_Y, DISP_W, DISP_H)
@@ -1287,6 +1290,7 @@ def rect_fill(x0, y0, x1, y1, c=C_BG):
             for xx in range(x0, x1): bmp[xx, yy] = c
 
 LIST_HOLD = 60        # steps the list stands still between moves (about 3 s)
+LIST_MOVE = 12        # steps one move of the list takes
 def cal_step():
     """One animation step (every SCROLL_MS). True if the screen changed."""
     if not cal["moving"]: return False
@@ -1294,12 +1298,16 @@ def cal_step():
     n = len(cal["lines"])
     if n * LINE > DISP_H - LIST_Y:
         cal["vt"] += 1
-        if cal["vt"] > LIST_HOLD:                    # move one pixel per step until the next line is in place
+        if cal["vt"] > LIST_HOLD:                    # move to the next line in LIST_MOVE steps: slow, fast, slow
             last = n * LINE - (DISP_H - LIST_Y)       # how far down the list can go
-            cal["v"] += cal["dir"]
-            if cal["v"] % LINE == 0 or cal["v"] in (0, last): cal["vt"] = 0
-            if cal["v"] >= last: cal["v"], cal["dir"] = last, -1     # at the bottom: back up
-            elif cal["v"] <= 0: cal["v"], cal["dir"] = 0, 1          # at the top: down again
+            k = cal["vt"] - LIST_HOLD
+            if k == 1: cal["v0"] = cal["v"]
+            to = min(last, max(0, cal["v0"] + cal["dir"] * LINE))
+            cal["v"] = cal["v0"] + round((to - cal["v0"]) * _ease(k, LIST_MOVE))
+            if k >= LIST_MOVE:
+                cal["v"], cal["vt"] = to, 0
+                if to >= last: cal["dir"] = -1        # at the bottom: back up
+                elif to <= 0: cal["dir"] = 1          # at the top: down again
     cal_draw_list()
     return True
 
