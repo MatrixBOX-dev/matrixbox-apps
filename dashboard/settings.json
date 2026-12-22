@@ -33,7 +33,7 @@
               "Calendar"
             ]
           ],
-          "hint": "The pages that take turns on the board. On the board: a quick press on the button = next page, a long press = leave the app."
+          "hint": "The pages that take turns on the board. The button on the board: a short press switches the display off and on, a long press leaves the app."
         },
         {
           "key": "secs",
@@ -62,7 +62,7 @@
               "12 s"
             ]
           ],
-          "hint": "Off: only the button changes page."
+          "hint": "Off: the board stays on one page. Tap a page's name on the board's own web page to show it."
         }
       ]
     },
@@ -178,7 +178,7 @@
               "Countdown"
             ]
           ],
-          "hint": "Start, pause and reset the stopwatch or countdown with the board's button or on the board's page."
+          "hint": "Start, pause and reset the stopwatch or countdown on the board's page."
         },
         {
           "key": "preset",

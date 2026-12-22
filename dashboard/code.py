@@ -65,7 +65,7 @@ def ticks_diff(a, b):
 # Dashboard: clock, weather, forecast and calendar on one board, page by page.
 # Made for the XS (64x32). The clock can be the Time app's analog dial (a choice on the app's page);
 # the weather page is the Weather app's moving picture.
-# The button: a quick press = next page, a long press (0.8 s) = leave the app.
+# The button: a short press = display off and on (the system does it, since 1.059), a long press (0.8 s) = leave the app.
 
 microcontroller.cpu.frequency = 160000000
 # the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
@@ -116,7 +116,7 @@ cfg.setdefault("face", "digital")       # clock page: "digital" (Segment digits)
 cfg.pop("wxlook", None)                 # (an old setting; the weather page is always the moving picture)
 cfg.pop("ghost", None)
 cfg.pop("font", None)                  # text is always Compact (Mini for the small print)
-cfg.setdefault("secs", 5)               # seconds per page; 0 = only the button changes page
+cfg.setdefault("secs", 5)               # seconds per page; 0 = stays on one page
 if cfg["secs"] > 12: cfg["secs"] = 12   # 20 and 30 s are no longer offered: the longest left
 if cfg["face"] not in ("digital", "analog", "rect"): cfg["face"] = "digital"
 # Clock page, ported from the old Time app: what the clock page shows and how.

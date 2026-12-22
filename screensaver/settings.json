@@ -285,7 +285,7 @@
      "key": "fire_color",
      "type": "choice",
      "label": "Color",
-     "hint": "You can also change the color with a short press on the button on the device",
+     "hint": "The color of the flames",
      "default": "red",
      "options": [
       [
