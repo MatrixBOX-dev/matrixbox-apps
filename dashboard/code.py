@@ -1147,12 +1147,14 @@ def draw_forecast(t):
 
 
 
+
+
 LIST_Y = 8
 LINE = 8
 TITLE_X = text_w("00:00", font_compact) + 2
 WIDE = DISP_W >= 128
 BAR_W = 4
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0}
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
 
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
 
@@ -1200,7 +1202,7 @@ def cal_prepare(t):
  cal["key"] = key
  narrow = DISP_W - TITLE_X < 24
  col = TITLE_X
- if any(l[3] for l in lines): col = text_w("00:00-00:00" if WIDE else "-00:00", f) + 2
+ if WIDE and any(l[3] for l in lines): col = text_w("00:00-00:00", f) + 2
  out = []
  start = 0
  alt = False
@@ -1216,9 +1218,16 @@ def cal_prepare(t):
   else:
    t1 = _line_bmp(tm + "-" + end if end and WIDE else tm, ct, f)
    t2 = _line_bmp("-" + end, C_SEC if passed else C_ACC, f) if end and not WIDE else None
-   if t2: alt = True
    tb = _line_bmp(title, cx, f)
-   if narrow:
+   if t2 and not narrow:
+    b = displayio.Bitmap(t1.width + t2.width, f["fontheight"], 16)
+    b.fill(T)
+    text(b, tm, 0, 0, ct, f)
+    text(b, "-" + end, t1.width, 0, C_SEC if passed else C_ACC, f)
+    t1 = t2 = None
+    out.append((b, None, tb, max(0, tb.width - (DISP_W - col)), col, b.width - (col - 2)))
+   elif narrow:
+    if t2: alt = True
     out.append((t1, t2, None, 0, DISP_W))
     out.append((None, None, tb, max(0, tb.width - DISP_W), 0))
    else: out.append((t1, t2, tb, max(0, tb.width - (DISP_W - col)), col))
@@ -1230,7 +1239,7 @@ def cal_prepare(t):
  cal["dir"] = -1 if 0 < last == cal["v"] else 1
  cal["t0"] = time.monotonic()
  cal["alt"] = alt
- cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] for o in out)
+ cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] or len(o) > 5 for o in out)
 
 def _blit_clip(src, sx, x, y, w, ytop):
 
@@ -1247,13 +1256,15 @@ def _blit_clip(src, sx, x, y, w, ytop):
     if v != T: bmp[x + xx, y + yy] = v
 
 PAUSE = 25
+def _ease(k, n): return (1 - math.cos(math.pi * k / n)) / 2
 def _pingpong(over, h):
  if not over: return 0
- p = h % (2 * (over + PAUSE))
+ d = max(over, 10)
+ p = h % (2 * (d + PAUSE))
  if p < PAUSE: return 0
- if p < PAUSE + over: return p - PAUSE
- if p < 2 * PAUSE + over: return over
- return over - (p - 2 * PAUSE - over)
+ if p < PAUSE + d: return round(over * _ease(p - PAUSE, d))
+ if p < 2 * PAUSE + d: return over
+ return over - round(over * _ease(p - 2 * PAUSE - d, d))
 
 def cal_draw_list():
  rect_fill(0, LIST_Y, DISP_W, DISP_H)
@@ -1267,8 +1278,9 @@ def cal_draw_list():
   i = first + k
   if i >= n: continue
   y = LIST_Y + k * LINE - cal["v"] % LINE
-  tb, tb2, xb, over, x = lines[i]
-  if tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
+  tb, tb2, xb, over, x = lines[i][:5]
+  if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], cal["h"]), 0, y, x - 2, LIST_Y)
+  elif tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
   if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
 
 def rect_fill(x0, y0, x1, y1, c=C_BG):
@@ -1278,6 +1290,7 @@ def rect_fill(x0, y0, x1, y1, c=C_BG):
    for xx in range(x0, x1): bmp[xx, yy] = c
 
 LIST_HOLD = 60
+LIST_MOVE = 12
 def cal_step():
 
  if not cal["moving"]: return False
@@ -1287,10 +1300,14 @@ def cal_step():
   cal["vt"] += 1
   if cal["vt"] > LIST_HOLD:
    last = n * LINE - (DISP_H - LIST_Y)
-   cal["v"] += cal["dir"]
-   if cal["v"] % LINE == 0 or cal["v"] in (0, last): cal["vt"] = 0
-   if cal["v"] >= last: cal["v"], cal["dir"] = last, -1
-   elif cal["v"] <= 0: cal["v"], cal["dir"] = 0, 1
+   k = cal["vt"] - LIST_HOLD
+   if k == 1: cal["v0"] = cal["v"]
+   to = min(last, max(0, cal["v0"] + cal["dir"] * LINE))
+   cal["v"] = cal["v0"] + round((to - cal["v0"]) * _ease(k, LIST_MOVE))
+   if k >= LIST_MOVE:
+    cal["v"], cal["vt"] = to, 0
+    if to >= last: cal["dir"] = -1
+    elif to <= 0: cal["dir"] = 1
  cal_draw_list()
  return True
 
