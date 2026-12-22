@@ -20,6 +20,13 @@ from check_button import check_if_button_pressed
 import load_screen
 from load_screen import font_large, font_small, pprint, refresh, strlen, window
 
+
+
+
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
+SLEEP_POLL = 300
+
 SETTINGS_FILE = "lastfm_settings.json"
 POLL_INTERVAL = 5
 
@@ -414,6 +421,7 @@ def poll() -> bool:
 
 
  global last_track, last_active, last_poll, scroll_phase, phase_until
+ if asleep() and time.monotonic() - last_poll < SLEEP_POLL: return False
  last_poll = time.monotonic()
  changed = False
 

@@ -6,12 +6,6 @@
 
 _app_css = """
 body{font-size:14px;line-height:1.5}
-.tm-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.tm-btns{display:flex;gap:8px;margin-top:14px}
-.tm-btns .btn{flex:1;min-width:0;margin-top:0}
-.tm-day{flex:0 0 84px;min-width:0;text-transform:capitalize;font-size:.85rem}
-.tm-row input[type=time]{flex:1 1 0;min-width:0;width:auto;padding:0 8px}
-@media (max-width:400px){.tm-day{flex-basis:74px;font-size:.8rem}.tm-row{gap:6px}}
 .signup-card input[type=email]{height:42px;font-size:1rem}
 .form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .col{flex:1;min-width:110px}

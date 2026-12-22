@@ -5,6 +5,11 @@ from check_button import check_if_button_pressed
 from load_screen import *
 import mxdraw
 
+
+
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
+
 microcontroller.cpu.frequency = 160000000
 
 
@@ -927,7 +932,7 @@ while load_settings.app_running:
  elif cfg["mode"] == "graph":
 
   dwell = cfg.get("graph_dwell", 8)
-  if time.monotonic() - graph_last_adv >= dwell:
+  if time.monotonic() - graph_last_adv >= dwell and not asleep():
    syms = [s.strip() for s in cfg["symbols"].replace(" ","").split(",") if s.strip()]
    graph_sym_idx = (graph_sym_idx + 1) % max(1, len(syms))
    graph_sym = ""
@@ -962,7 +967,7 @@ while load_settings.app_running:
   break
 
 
- if time.monotonic() - last_fetch > cfg.get("interval", 60):
+ if time.monotonic() - last_fetch > cfg.get("interval", 60) and not asleep():
   fetch_quotes()
   if not load_settings.app_running:
    break

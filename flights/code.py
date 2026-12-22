@@ -4,6 +4,12 @@ import displayio
 from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
+import sys as _sys
+
+
+
+_sched = _sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
 from web_interface import navbar as web_navbar, css as web_css, _html_cls
 
 
@@ -1690,7 +1696,7 @@ while load_settings.app_running:
 
 
 
- if getattr(load_settings, "led_off", False):
+ if getattr(load_settings, "led_off", False) or asleep():
   _dark = True
   try:
    ampule.listen(socket)

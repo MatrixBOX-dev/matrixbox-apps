@@ -5,10 +5,6 @@ import web
 
 _HOST_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-"
 
-def timer():
- html = web.timer(varinit.settings["language"], varinit.settings["timer"])
- return html
-
 def mkhtml(checknet=0, version_message=False, reset_message=0):
  num = varinit.screen_selector
  varinit.reset_timer = time.monotonic()
@@ -208,32 +204,7 @@ def _page_get(request):
 
  _done = _simple_setting(request.params, num)
  if _done is not None: return _done
- if "set_timer" in request.params:
-
-  _split = request.params["start"].split("to%3D")
-  start = _split[0].replace("%3A", ":")
-  end = _split[1].replace("%3A", ":")
-
-
-
-  if end != "00:00" and end < start and len(start) == 5 and len(end) == 5:
-   return (200, {}, "invalid")
-  varinit.settings["timer"][request.params["set_timer"]] = [start, end]
-
-  return (200, {}, "")
-
- elif "cleartimer" in request.params:
-  for i in varinit.settings["timer"]:
-   varinit.settings["timer"][i] = ["00:00", "00:00"]
-
-
-  print("Timer reset!")
-  return (200, {}, mkhtml())
-
- elif "timer" in request.params:
-  varinit.currentfont = 1
-  return (200, {}, timer())
- elif "width" in request.params:
+ if "width" in request.params:
 
   if request.params["width"] == "xs": varinit.settings["long"] = -1
   elif request.params["width"] == "x": varinit.settings["long"] = 0
@@ -376,12 +347,6 @@ def _page_get(request):
    for _n in varinit.settings["stations"]: varinit.settings["stations"][_n]["offset"] = int(request.params["offset"])
   functions.switch(_screen=False)
   return (200, {}, "")
- elif "startTime" in request.params:
-  print(request.params)
-  print(varinit.settings["timer"])
-  varinit.settings["timer"][request.params["weekday"]] = {"start":request.params["startTime"], "end":request.params["endTime"]}
-  print(varinit.settings["timer"])
-  return (200, {}, mkhtml())
  elif "listmode" in request.params:
   if varinit.display.width > 64 and varinit.display.height <= 32:
    varinit.settings["listmode"] = 1 - int(varinit.settings["listmode"])
@@ -585,6 +550,7 @@ def _colour_of(key, old_key):
 
 def _day_text(v):
 
+
  if isinstance(v, (list, tuple)) and len(v) == 2 and v[0] != v[1]: return str(v[0]) + "-" + str(v[1])
  if isinstance(v, dict) and v.get("start") and v.get("start") != v.get("end"): return str(v["start"]) + "-" + str(v["end"])
  return ""
@@ -614,8 +580,10 @@ scroll=3 if str(s.get("scroll", 0)) == "2" else int(s.get("scroll", 0)),
 line_color=_colour_of("line_color", "listcolor"), mins_color=_colour_of("mins_color", "listcolor_time"),
 dest_abbrev=[str(p[0]) + "=" + str(p[1]) for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2],
 clock_row_color="orange" if s.get("clock_row_color") == "yellow" else s.get("clock_row_color", "white"))
- t = s.get("timer") if isinstance(s.get("timer"), dict) else {}
- for d in _DAYS: v["timer_" + d] = _day_text(t.get(d))
+
+
+ t = functions._sched.days() if functions._sched is not None else [""] * 7
+ for i, d in enumerate(_DAYS): v["timer_" + d] = t[i]
  return v
 
 def _font_size():
@@ -720,16 +688,19 @@ def _texts(v):
  if not isinstance(v, list): raise ValueError("Send a list")
  return [str(x).strip() for x in v if str(x).strip()]
 
-def _day_params(day, v):
- v = str(v).strip().replace(" ", "")
- if not v: start = end = "00:00"
- else:
-  if "-" not in v: raise ValueError("Write the hours as 07:00-22:00")
-  start, end = v.split("-", 1)
-  for t in (start, end):
-   if len(t) != 5 or t[2] != ":" or not (t[:2] + t[3:]).isdigit() or int(t[:2]) > 23 or int(t[3:]) > 59:
-    raise ValueError("Write the hours as 07:00-22:00")
- return {"set_timer": day, "start": start + "to%3D" + end.replace(":", "%3A")}
+def _set_day(day, v):
+
+
+
+ sch = functions._sched
+ if sch is None: return "This board's system has no display schedule"
+ v = str(v).strip().replace(" ", "").lower()
+ days = sch.days()
+ days[_DAYS.index(day)] = v
+ change = {"days": days}
+ if v: change["on"] = 1
+ why = sch.update(change)
+ return 'Write the hours as 07:00-22:00, or "off"' if why and "day" in why else why
 
 _VIA_PAGE = {
 "mins": lambda v: {"mins": _enc(str(v)[:5])},
@@ -743,19 +714,17 @@ _VIA_PAGE = {
 "dk_api_key": lambda v: {"dk_api_key": _enc(str(v)[:64])},
 "custom_scroll_text": lambda v: {"custom_scroll_text": _enc(str(v)[:200])},
 }
-for _d in _DAYS: _VIA_PAGE["timer_" + _d] = (lambda d: lambda v: _day_params(d, v))(_d)
-
 class _PhoneRequest:
  headers = {}
  def __init__(self, params): self.params = params
 
 def _app_settings_set(key, value):
+ if key.startswith("timer_") and key[6:] in _DAYS: return _set_day(key[6:], value)
  if key in _VIA_PAGE:
   try: params = _VIA_PAGE[key](value)
   except (ValueError, TypeError) as e: return str(e) or "Not accepted"
   if functions._saved_text is None: functions._saved_text = functions.settings_text()
-  answer = _page_get(_PhoneRequest(params))
-  if isinstance(answer, tuple) and answer[2] == "invalid": return "The off time must be later than the on time"
+  _page_get(_PhoneRequest(params))
   if not functions.autosave(): return "Could not save"
   return None
  if key in ("stations", "skin", "font_size"):

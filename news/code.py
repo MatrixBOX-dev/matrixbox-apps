@@ -6,6 +6,11 @@ from load_screen import *
 import mxdraw
 
 
+
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
+
+
 FONTS_URL = "https://raw.githubusercontent.com/MatrixBOX-dev/matrixbox-fonts/main/"
 def _load_font(name):
  mod = "font_" + name
@@ -701,6 +706,7 @@ def quiet_moment():
 def fetch_step(now):
 
 
+ if asleep(): return False
  if not fetch_queue:
   if now - fetch["last"] > int(cfg.get("interval", 10)) * 60: start_fetch()
   return False

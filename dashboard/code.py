@@ -3,6 +3,11 @@ import sys, time, gc, math, random
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
+
+
+
+_sched = sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
 try: import bitmaptools
 except: bitmaptools = None
 import mxdraw
@@ -385,6 +390,7 @@ dl["temperature_2m_min"][0], dl["weather_code"][0]):
  return j
 
 def fetch_weather():
+ if asleep(): return
  weather["last"] = time.monotonic()
  try:
   j = _wx_get(cfg["wx_src"])
@@ -482,6 +488,7 @@ CAL_URL = "https://data.t-skylt.se/calendar"
 ical = {"lines": [], "err": "", "at": ""}
 
 def fetch_calendar():
+ if asleep(): return
  if not cfg["ical"]:
   ical.update({"lines": [], "err": "", "at": ""}); return
  try:
