@@ -1122,18 +1122,21 @@ def draw_forecast(t):
 # at a time to the bottom, then back down one line at a time to the top. Every move, of the list and
 # of a sliding title or time, starts slowly, is fastest halfway and ends slowly. Today's passed events stay
 # on the list in the soft colour; the list starts at the first event that has not passed.
-# An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. On the
-# XS "14:00-15:30" (the end in the accent colour) slides back and forth inside the time column, as
-# wide as "00:00". On a turned board the start and the end ("-15:30") take turns every 3 seconds.
+# An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. The XS
+# shows only the start, turned or not. On a turned 2X "14:00-15:30" (the end in the accent colour)
+# slides back and forth inside the time column, as wide as "00:00"; on a turned X or XL the start and
+# the end ("-15:30") take turns every 3 seconds.
 # An all-day event has a mark in the accent colour (a public holiday: highlight): a block in the
 # time column on a wide board, a short upright bar before the title on a narrow one.
 LIST_Y = 8            # the list's top row
 LINE = 8              # one list line
 TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the time and 2 px)
 WIDE = DISP_W >= 128  # room for "14:00-15:30" before the title
+ENDS = max(DISP_W, DISP_H) > 64      # the XS shows only when an event starts
 BAR_W = 4             # the upright all-day bar (2 px) and its gap
 cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
 
+def _end(m): return hm(m // 60, m % 60) if ENDS and m >= 0 else ""
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
 
 def cal_lines(t):
@@ -1148,12 +1151,12 @@ def cal_lines(t):
         elif end < 0: passed = m <= nowm - 30
         else: passed = m <= end <= nowm         # (an end before the start is after midnight: not passed today)
         if m >= 0 and not passed: left += 1
-        out.append((_tag(m), title, passed, hm(end // 60, end % 60) if end >= 0 else ""))
+        out.append((_tag(m), title, passed, _end(end)))
     if not left:                                # nothing with a time left today: then tomorrow too
         if not today: out.append((None, tx()["none"], False, ""))
         ev = events_on(split_time((t["days"] + 1) * 86400))
         if ev: out.append((None, tx()["tomorrow"], False, ""))
-        for m, title, end in ev: out.append((_tag(m), title, False, hm(end // 60, end % 60) if end >= 0 else ""))
+        for m, title, end in ev: out.append((_tag(m), title, False, _end(end)))
     return out
 
 def _line_bmp(s, c, f):
@@ -1197,7 +1200,7 @@ def cal_prepare(t):
             t1 = _line_bmp(tm + "-" + end if end and WIDE else tm, ct, f)
             t2 = _line_bmp("-" + end, C_SEC if passed else C_ACC, f) if end and not WIDE else None
             tb = _line_bmp(title, cx, f)
-            if t2 and not narrow:                 # the XS: "14:00-15:30" slides inside the time column
+            if t2 and not narrow:                 # a turned 2X: "14:00-15:30" slides inside the time column
                 b = displayio.Bitmap(t1.width + t2.width, f["fontheight"], 16)
                 b.fill(T)
                 text(b, tm, 0, 0, ct, f)

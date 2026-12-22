@@ -39,8 +39,9 @@ The board keeps its own settings in `dashboardsettings.txt` in the app's folder;
    long titles slide back and forth. More events than fit: the list moves down and back up.
    - Passed events of today (ended, or without an end begun more than 30 minutes ago) stay on
      the list in the soft colour; the list opens at the first event that has not passed.
-   - An event's end: X, XL and 2X show `14:00-15:30`; the XS and turned boards show the start
-     and the end (`-15:30`, accent colour) in turns, 3 seconds each.
+   - An event's end: X, XL and 2X show `14:00-15:30`; the XS shows only the start. On a turned 2X
+     `14:00-15:30` slides inside the time column; a turned X or XL shows the start and the end
+     (`-15:30`, accent colour) in turns, 3 seconds each.
    - An all-day event has no time but a mark in the accent colour (a public holiday: highlight):
      a block in the time column on X, XL and 2X, a short upright bar before the title on the XS
      and turned boards.
