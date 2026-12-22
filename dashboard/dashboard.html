@@ -44,6 +44,9 @@
 <div class="section-title">Weather</div>
 <label>Place <span class="lbl-note">type, then pick from the list</span></label>
 <div class="place"><input type="text" class="form-control" id="city" autocomplete="off" placeholder="Type a town or city"><div class="sugg" id="sugg"></div></div>
+<label>Weather from</label>
+<select id="wxsrc" class="form-control"><option value="auto">Automatic</option><option value="metno_seamless">MET Norway (Yr)</option><option value="dmi_seamless">DMI (Denmark)</option><option value="icon_seamless">DWD (Germany)</option><option value="knmi_seamless">KNMI (Netherlands)</option><option value="ukmo_seamless">Met Office (UK)</option><option value="gfs_seamless">NOAA (USA)</option><option value="gem_seamless">Environment Canada</option><option value="jma_seamless">JMA (Japan)</option><option value="ecmwf_ifs">ECMWF (Europe)</option></select>
+<p class="hint">Automatic picks the best forecast for the place. Or choose a weather service you trust: its forecast is used wherever it covers the place.</p>
 <p class="hint" id="wxinfo"></p>
 <p class="hint" id="holinfo"></p>
 </div>
@@ -140,7 +143,12 @@ cityIn.oninput=function(){clearTimeout(tmr);var q=cityIn.value.trim();if(q.lengt
 cityIn.onkeydown=function(e){if(e.key==="ArrowDown"){sel=Math.min(SUG.length-1,sel+1);showSug();e.preventDefault()}else if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);showSug();e.preventDefault()}else if(e.key==="Enter"&&SUG.length){pick(SUG[Math.max(0,sel)])}else if(e.key==="Escape"){SUG=[];showSug()}};
 cityIn.onblur=function(){setTimeout(function(){SUG=[];showSug()},150)};
 function pick(r){SUG=[];showSug();cityIn.value=r.name;document.getElementById("wxinfo").textContent="Getting the weather for "+r.name+"…";
- p("city="+encodeURIComponent(r.name)+"&lat="+r.latitude+"&lon="+r.longitude+"&cc="+(r.country_code||"")).then(function(d){document.getElementById("wxinfo").textContent=d.error?"Could not set the place":"Weather for "+d.city+" (Open-Meteo)"})}
+ p("city="+encodeURIComponent(r.name)+"&lat="+r.latitude+"&lon="+r.longitude+"&cc="+(r.country_code||"")).then(function(d){if(d.error)document.getElementById("wxinfo").textContent="Could not set the place";else wxInfo(d)})}
+var wxSel=document.getElementById("wxsrc");
+// The line under the weather settings: whose forecast the board shows now.
+function wxInfo(d){var n=wxSel.options[wxSel.selectedIndex].text,a=wxSel.value==="auto";
+ document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:d.weather_fallback?n+" has no forecast for "+d.city+": the board shows the automatic one (Open-Meteo)":"Weather for "+d.city+(a?" (Open-Meteo)":" from "+n+" (through Open-Meteo)")}
+wxSel.onchange=function(){document.getElementById("wxinfo").textContent="Getting the weather…";p("wx_src="+wxSel.value).then(function(d){if(!d.error)wxInfo(d)})};
 function drawPages(){var el=document.getElementById("pages");el.innerHTML=NAMES.map(function(n,i){return '<div class="line-chip'+(CFG.pages[i]?" on":"")+(CFG.page_now===i?" now":"")+'"><input type="checkbox" '+(CFG.pages[i]?"checked":"")+' data-i="'+i+'"><span data-s="'+i+'">'+n+'</span></div>'}).join("");
  el.querySelectorAll("input").forEach(function(c){c.onchange=function(){var i=+c.getAttribute("data-i");CFG.pages[i]=c.checked?1:0;if(!CFG.pages.some(Boolean)){CFG.pages[i]=1;c.checked=true}p("pages="+CFG.pages.join(""));drawPages()}});
  el.querySelectorAll("span").forEach(function(s){s.onclick=function(){CFG.page_now=+s.getAttribute("data-s");p("show="+CFG.page_now);drawPages()}})}
@@ -165,6 +173,6 @@ function loadSettings(){fetch("/settings").then(function(r){return r.json()}).th
  document.getElementById("city").value=d.city;evBox.value=evSaved=d.events;
  document.getElementById("ical").value=d.ical||"";icalInfo({n:d.ical_n,err:d.ical_err,at:d.ical_at});
  document.getElementById("holinfo").textContent=d.hol_n?"Public holidays for "+d.cc+" are shown by name on their day: on the calendar page, and on the digital clock in turns with the date (Nager.Date).":(d.hol_err?"Public holidays: "+d.hol_err:"");
- document.getElementById("wxinfo").textContent=d.weather_err?"Weather: "+d.weather_err:"Weather for "+d.city+" (Open-Meteo)"}).catch(function(){})}
+ wxSel.value=d.wx_src||"auto";wxInfo(d)}).catch(function(){})}
 loadSettings();
 </script>

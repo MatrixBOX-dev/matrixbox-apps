@@ -48,5 +48,10 @@
     "Calendar: events show when they end. X, XL and 2X read 14:00-15:30; on the XS the start and the end take turns every 3 seconds. Own events can have an end too: 16:00-17:00 Dentist",
     "Calendar: an all-day event has a coloured mark: a block where the time would be on X, XL and 2X, a short bar before the title on the XS"
   ],
-  "v1.011": ["MatrixBOX phone app: the clock's settings (clock, stopwatch or countdown, countdown length, 12-hour time, seconds, date, weather, dial outline and more) can be changed from the phone too"]
+  "v1.011": [
+    "MatrixBOX phone app: the clock's settings (clock, stopwatch or countdown, countdown length, 12-hour time, seconds, date, weather, dial outline and more) can be changed from the phone too"
+  ],
+  "v1.012": [
+    "Weather: choose whose forecast the board shows. Automatic is as before; or pick MET Norway (Yr), DMI, DWD, KNMI, the UK Met Office, NOAA, Environment Canada, JMA or ECMWF. Where the chosen service has no forecast for the place, the automatic one is shown"
+  ]
 }
