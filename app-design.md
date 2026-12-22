@@ -81,6 +81,11 @@ Since system 1.059 the system also reads the button itself, at every
 `ampule.listen()`, and ends an app that is still running 3 seconds after a long
 press. Leave by yourself, so that your app can save and tidy up first.
 
+No app has a display switch or a button setting of its own. An app that hides its
+picture by itself for a while (Departures, when there are no more departures) sets
+`load_settings.wake_hook` to a function that shows it again and returns True, or
+returns False when the app was not asleep: a short press then wakes it.
+
 - Check the button in the main loop, often enough that a long press leaves
   within about a second, also during scrolling, waiting and retries.
 - Long work (a download, drawing a big screen) is split up or checks the

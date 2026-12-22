@@ -109,6 +109,7 @@ for all in settingstxt:
 # The display texts are English only (the language choice was removed from the settings page);
 # a board that saved another language is switched over.
 if settings.get("language") not in dicts.language: settings["language"] = "en"
+settings.pop("button_mode", None)             # the short press is the system's since 1.048
 settings.pop("no_more_departures", None)      # the own "no departures" text was removed
 try: settings["mins"] = str(settings["mins"])[:5]   # at most 5 characters (see the settings page)
 except Exception as e: print("mins:", e)

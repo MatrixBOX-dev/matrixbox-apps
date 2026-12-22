@@ -9,17 +9,8 @@ varinit.gbutton = gbutton
 varinit.debounce_delay = debounce_delay
 
 def check_button():
-    b = check_if_button_pressed()
-    if b == 1:
-        if int(varinit.settings.get("button_mode", 0)):
-            varinit.deviations_timer = time.monotonic()
-            if varinit.display.width > 64 and varinit.display.height <= 32:
-                varinit.settings["listmode"] = 1 - int(varinit.settings["listmode"])
-            functions.switch(_screen=True)
-        else:
-            nightcheck(_switch=True, turnon=varinit.group.hidden); refresh()
-    elif b == 2:
-        varinit.exit = True
+    # Only the hold: a short press switches the display off and on, and is the system's (1.059).
+    if check_if_button_pressed() == 2: varinit.exit = True
 delay = version_delay()
 #microcontroller.cpu.frequency = 240000000
 from functions import refresh

@@ -945,13 +945,9 @@ def lights(switch):
     varinit.group.hidden = True
     if switch: colors()
 
-def nightcheck(force=False, _switch=False, turnon=False):
-    if _switch: varinit.on_off_counter = 1 - varinit.on_off_counter
-    if turnon: 
-        varinit.group.hidden = 1 - varinit.group.hidden
-        varinit.shared["nightcount"] = 0
-        return
-    
+def nightcheck(force=False):
+    # on_off_counter 0: the app itself keeps the picture hidden for a moment (a style is loaded).
+    # Switching the display off and on by hand is the system's (load_settings.led_off).
     if force: return lights(True)
     elif varinit.on_off_counter == 0 or int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1:
         if not varinit.group.hidden: return lights(False)
@@ -1734,7 +1730,6 @@ def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertco
     if dicts.language[varinit.settings["language"]]["display"]["no_more_departures"] in _string: varinit.shared["nightcount"] += 1 
     elif str(_string).strip() in _fault_texts(): pass   # a fetch fault says nothing about departures: leave the night count alone
     else:
-        if varinit.shared["nightcount"] > 1: varinit.on_off_counter = 1
         varinit.shared["nightcount"] = 0
     nightcheck()
     _color = False
@@ -3323,8 +3318,8 @@ def update_screen():
 
 # ---- Low fetch state ------------------------------------------------------------
 # While nobody can see the data the main loop fetches nothing:
-#   "off"   screen switched off (button or LED in the web menu): no fetching at all
-#   "timer" the system's display on/off schedule keeps the display off: no fetching at all
+#   "off"   the system keeps the display off (the button, the LED switch in the web menu, or the
+#           display on/off schedule): no fetching at all
 #   "sleep" hidden after "no more departures" (sleep setting): one check every LOW_FETCH_INTERVAL,
 #           because only a fetch can tell that departures are back
 # When the screen comes back on, the next loop turn fetches straight away.
@@ -3333,8 +3328,7 @@ varinit.low_state = ""        # current reason, "" = normal
 varinit.low_next = 0          # next check fetch in the "sleep" state
 
 def dark_reason():
-    if not int(varinit.on_off_counter): return "off"
-    if _sched is not None and _sched.dark(): return "timer"
+    if _sched is not None and _sched.dark(): return "off"
     try:
         if int(varinit.settings["sleep"]) == 1 and varinit.shared["nightcount"] > 1: return "sleep"
     except: pass
@@ -3359,21 +3353,18 @@ def low_fetch():
         return False              # one normal update: are there departures again?
     return True
 
-def led_hook(toggle=True):
-    # The LED item in the web menu (web_interface) ends up here while this app runs.
-    # It flips the same switch as a short press on the button, so the next redraw
-    # (nightcheck) keeps the screen off instead of lighting it again.
-    if toggle:
-        varinit.on_off_counter = 1 - int(varinit.on_off_counter)
-        nightcheck()
-        refresh()
-    return not int(varinit.on_off_counter)
+def wake_hook():
+    # A press on the button while the picture is hidden after "no more departures" (the sleep
+    # setting): it shows again, until two updates later. The system calls this.
+    if int(varinit.settings["sleep"]) != 1 or varinit.shared["nightcount"] <= 1: return False
+    varinit.shared["nightcount"] = 0
+    nightcheck(); refresh()
+    return True
 
 try:
     import load_settings as _ls
-    _ls.led_hook = led_hook
-    _ls.led_off = False
-except Exception as e: print("led_hook:", e)
+    _ls.wake_hook = wake_hook
+except Exception as e: print("wake_hook:", e)
 
 def savesettings(_settings=varinit.settings, saved=None):
     # "Saving..." alone on the screen, in grey, for 2 seconds, then back to the app. The

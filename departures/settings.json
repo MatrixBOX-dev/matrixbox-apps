@@ -654,23 +654,6 @@
      "type": "switch",
      "label": "Periodically show station name",
      "default": 0
-    },
-    {
-     "key": "button_mode",
-     "type": "choice",
-     "label": "Button behavior",
-     "default": 0,
-     "options": [
-      [
-       0,
-       "Turn off"
-      ],
-      [
-       1,
-       "Switch mode"
-      ]
-     ],
-     "hint": "For a short press. A long press always closes the app."
     }
    ]
   },

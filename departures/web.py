@@ -201,7 +201,6 @@ PAGE_TPL = """<!DOCTYPE html>
 {ALIGN_ROW}
 {RT_INDICATOR_CHK}
 
-{BUTTON_MODE_CHK}
 <table>{DLR_SETTINGS_SECTION}</table>
 {DISRUPTIONS}
 {SHOW_STATION_CHK}
@@ -741,16 +740,6 @@ def html():
                   + _pair(platform_col, msgs_col)
                   + '</details></div>')
 
-    # button mode: what a short press does. Turn off (0) is the standard.
-    button_mode_html = ""
-    if if_long > 64 and varinit.display.height <= 32:
-        _bm = int(s.get("button_mode", 0))
-        button_mode_html = _selrow(T["button_behavior_label"], "button_mode",
-                                   _opt(0, _bm, T["turn_off_short"]) + _opt(1, _bm, T["switch_mode"]), nb=True)
-        button_mode_html += '<div class="toggle-row" style="padding-top:0"><small>For a short press. A long press always closes the app.</small></div>'
-
-    # navbar led toggle: on_off_counter == 0 means display currently off
-    led_off_cls = "" if int(varinit.on_off_counter) else " led-off"
     sig_bars = _sig_bars(_rssi(functions))
 
     # build page using pre-split template (single pass, no scanning)
@@ -759,7 +748,6 @@ def html():
         "CSS": system_css() + css, "TITLE": tab_title(),
         "NAVBAR": navbar("Departures", app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
-        "LED_OFF_CLS": led_off_cls,
         "SIG_BARS": sig_bars,
         "IP_DISPLAY": ip,
         "T_ROTATION": T["rotation"] + '<br><small>Now: ' + str(_rot_now) + '&deg;' + (" (normal)" if _rot_now == 0 else (" (upside down)" if _rot_now == 180 else " (upright, list only)")) + '</small>',
@@ -803,7 +791,7 @@ def html():
         "DK_KEY_SECTION": dk_key_html,
         "SKIN_DELETE_SECTION": skin_delete_html,
         "DEVIATIONS_SECTION": devs_html,
-        "SLEEP_CHK": sleep_html, "BUTTON_MODE_CHK": button_mode_html, "SHOW_STATION_CHK": show_stn_html,
+        "SLEEP_CHK": sleep_html, "SHOW_STATION_CHK": show_stn_html,
         "T_ADVANCED": T["advanced"],
         "T_DEVELOPER": T["developer"],
         "T_TONE": T["tone"], "TONE_SWATCHES": tone_html,
