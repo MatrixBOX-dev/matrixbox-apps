@@ -4,6 +4,12 @@ import displayio
 from __main__ import *
 import load_settings
 from check_button import check_if_button_pressed
+import sys as _sys
+# The display on/off schedule in the board's Settings (system 1.056, lib/screen_schedule.py):
+# while it keeps the display off, nobody sees the data, so nothing is fetched. Fetching starts
+# again by itself when the display comes back on. (On an older system the display is never off.)
+_sched = _sys.modules.get("screen_schedule")
+def asleep(): return _sched is not None and _sched.dark()
 from web_interface import navbar as web_navbar, css as web_css, _html_cls
 
 # `from __main__ import *` above only copies whatever window/display/palette
@@ -1688,9 +1694,9 @@ while load_settings.app_running:
         load_settings.app_running = False
         break
 
-    # Low fetch state: the screen is switched off in the menu, nobody sees the
-    # data, so nothing is fetched or drawn. The web page keeps answering.
-    if getattr(load_settings, "led_off", False):
+    # Low fetch state: the screen is switched off in the menu, or by the display on/off
+    # schedule: nobody sees the data, so nothing is fetched or drawn. The web page keeps answering.
+    if getattr(load_settings, "led_off", False) or asleep():
         _dark = True
         try:
             ampule.listen(socket)

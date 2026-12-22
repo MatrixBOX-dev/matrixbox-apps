@@ -179,7 +179,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {UBAHN_SETTINGS_SECTION}
 {SLSCROLL_SETTINGS_SECTION}
 {CLOCK_ROW_HTML}
-<div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>Choose the hours the display is on, for each day of the week.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/?timer=set'">Configure</button></div>
+<div class="toggle-row"><span class="toggle-label">Display on/off schedule<br><small>The hours the display is on are now set in the board's Settings, for every app.</small></span><button type="button" class="btn btn-sm btn-dark" onclick="location.href='/system/settings'">Settings</button></div>
 {SLEEP_CHK}
 <div class="grp" style="margin-top:14px">
 <div class="form-row">{SCROLL_SECTION}<div class="col">
@@ -836,36 +836,3 @@ def html():
         _out.append(_frag)
         if _key: _out.append(_v.get(_key, ""))
     return "".join(_out)
-
-
-def timer(_language, timer):
-    for i in timer:
-        try: timer[i][1]
-        except: timer[i] = ["00:00", "00:00"]
-    T = language[_language]["settings"]
-    from web_interface import css as _system_css, _html_cls, tab_title
-    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    rows = ""
-    for day in days:
-        label = T[day.lower()]
-        did = day.lower()
-        rows += ('<div class="tm-row">'
-                 '<div class="tm-day">' + label + '</div>'
-                 '<input type="time" id="' + did + 'S" class="form-control" value="' + timer[day][0] + '">'
-                 '<input type="time" id="' + did + 'E" class="form-control" value="' + timer[day][1] + '">'
-                 '</div>'
-                 '<small id="' + did + 'X" style="display:none;color:#e03c3c;margin:-4px 0 8px">The off time has to be later than the on time. Not saved.</small>'
-                 '<script>(function(){var s=document.getElementById("' + did + 'S"),e=document.getElementById("' + did + 'E"),x=document.getElementById("' + did + 'X");'
-                 'function send(){if(!s.value||!e.value)return;var bad=e.value!=="00:00"&&e.value<s.value;x.style.display=bad?"block":"none";e.style.borderColor=bad?"#e03c3c":"";if(bad)return;fetch("/?set_timer=' + day + '&start="+encodeURIComponent(s.value+"to="+e.value),{method:"GET"})}'
-                 's.addEventListener("change",send);e.addEventListener("change",send);})()</script>')
-    body = ('<div class="card"><div class="section-title">' + T["timer_title"] + '</div>'
-            '<small style="display:block;margin-bottom:12px">For each day: the time the display switches on and the time it switches off. '
-            'A day cannot run past midnight: the off time has to be later than the on time, and 00:00 as off time means midnight. '
-            'A day with the same time twice (00:00 and 00:00) is on all day.</small>' + rows
-            + '<div class="tm-btns">'
-            + '<button type="button" class="btn btn-full" onclick="location.href=\'/\'">' + icon("back") + T["return"] + '</button>'
-            + '<button type="button" class="btn btn-full btn-dark" onclick="location.href=\'/?cleartimer=true\'">' + icon("trash") + T["clear"] + '</button></div></div>')
-    return ('<!DOCTYPE html><html' + _html_cls() + '><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">'
-            '<title>' + tab_title() + '</title><style>' + _system_css() + css + '</style></head>'
-            '<body><nav class="navbar"><a class="nav-x" href="/" title="Back" style="margin-left:0">&#8592;</a>'
-            '<span class="nav-title">' + T["timer_title"] + '</span></nav><div class="page">' + body + '</div></body></html>')

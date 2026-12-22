@@ -58,5 +58,6 @@
 "v1.042" : ["Japan: new setting \"Japanese names in Latin letters\" (shown when a station is in Japan). On: station names in the search and destinations come in romaji, as Shibuya instead of \u6e0b\u8c37 (needs the data server's change of 21 Dec 2026). Search the station again after changing it, so its name changes too"],
 "v1.043" : ["Japan: in the Mini list font (always on the XS) station names and destinations come in romaji, whatever \"Japanese names in Latin letters\" is set to: the Mini font has no Japanese letters, so they showed as underscores"],
 "v1.044" : ["SL Scroll is back to how the scroller in the SL metro works: the text stays as it is until new departures come from the server", "New setting \"Update during scroll\" (SL Scroll only, off as standard): on, the minutes count down between two updates and the top row changes at once when its departure leaves, as in 1.035 to 1.043"],
-"v1.045" : ["The message line and the station name are drawn faster, and look the same (needs system 1.057)"]
+"v1.045" : ["The message line and the station name are drawn faster, and look the same (needs system 1.057)"],
+  "v1.046" : ["The display on/off schedule has moved to the board's Settings, where it applies to every app. Hours you had set here are moved there by themselves, so the display keeps switching off and on as before", "During off hours a press on the button turns the display on until the next off time", "Hours can now run past midnight (16:00 to 02:00), and a day can be off all day"]
 }
