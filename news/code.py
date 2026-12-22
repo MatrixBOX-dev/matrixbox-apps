@@ -53,7 +53,7 @@ def ticks_diff(a, b):
 #            scrolls in its row, one row at a time, then the next page comes
 #   ticker - each row scrolls headlines sideways
 #   feed   - whole headlines, word-wrapped, scroll upwards
-# The button: short press = next mode, long press = leave the app.
+# The button: a short press = display off and on (the system does it, since 1.059), a long press = leave the app.
 
 microcontroller.cpu.frequency = 160000000
 
@@ -1177,16 +1177,6 @@ LISTEN_MS = 150       # how often the web page is looked at
 PERF = {"hist": [0] * 8, "slow": [], "work": 0, "steps": [], "finish": [], "jobs": [], "g": GSTAT, "big": {}}
 _LATE = (3, 6, 12, 25, 50, 100, 250)
 
-def _button():
-    b = check_if_button_pressed()
-    if b == 1:
-        cfg["mode"] = MODES[(MODES.index(cfg["mode"]) + 1) % len(MODES)]
-        save_cfg()
-        build_mode()
-        return True
-    if b == 2: load_settings.app_running = False
-    return False
-
 setup_palette()
 start_fetch()            # the sources load one by one in the main loop; the first headlines
 fetch["next_step"] = 0   # show as soon as the first source is in
@@ -1214,7 +1204,7 @@ while load_settings.app_running:
             k = "web"
         elif (left > 3 and ticks_diff(t, last_btn) >= 30) or ticks_diff(t, last_btn) >= 120:
             last_btn = t
-            if _button(): next_t = ticks_ms()
+            if check_if_button_pressed() == 2: load_settings.app_running = False
             k = "button"
         elif JOBS and left > 4:
             run_jobs(left - 1)

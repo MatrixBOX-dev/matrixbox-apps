@@ -673,8 +673,8 @@ def draw_clock(t):
         text_r(bmp, d, DISP_W, y, C_MAIN, f)
 
 # -- STOPWATCH AND COUNTDOWN (ported from the old Time app) ----------------------
-# On the clock page: Show = Stopwatch or Countdown. A quick press on the button starts or pauses it
-# there; the web page has Start/Pause and Reset. A countdown stops at zero and its digits flash.
+# On the clock page: Show = Stopwatch or Countdown. The web page has
+# Start/Pause and Reset. A countdown stops at zero and its digits flash.
 SW_STOPPED, SW_RUNNING, SW_PAUSED, SW_FINISHED = 0, 1, 2, 3
 SW_LABELS = ("Ready", "Running", "Paused", "Done")
 sw = {"state": SW_STOPPED, "elapsed": 0, "start": 0.0}
@@ -1521,13 +1521,7 @@ while load_settings.app_running:
         ampule.listen(socket)
     if ticks_diff(t, last_btn) >= 30:
         last_btn = t
-        b = check_if_button_pressed()
-        if b == 1:
-            # On the clock page with a stopwatch or countdown, a quick press starts or pauses it; otherwise next page.
-            if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock":
-                sw_toggle(); redraw(); display.refresh()
-            else: next_page()
-        elif b == 2: load_settings.app_running = False; break
+        if check_if_button_pressed() == 2: load_settings.app_running = False; break
     sw_check()
     if cfg["clock_fn"] != "clock" and PAGES[state["page"]] == "clock" and sw["state"] in (SW_RUNNING, SW_FINISHED) and ticks_diff(t, last_tmr) >= (100 if cfg["tenths"] else 250):
         last_tmr = t                          # the tenths and the flashing move on faster than once a second
