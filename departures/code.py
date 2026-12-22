@@ -90,4 +90,5 @@ while not varinit.exit:
         else: ticker_hide()
         # Dest TileGrid smooth scroll (runs every main-loop iteration in listmode)
         if _skin == "list": functions.dest_scroll_tick()
-        
+
+functions.view_save()

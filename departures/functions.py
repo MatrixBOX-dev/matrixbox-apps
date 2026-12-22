@@ -3414,6 +3414,10 @@ def offer_double():
     try: _ls.double_hook = double_hook if varinit.if_long > 64 and not varinit.rotated and get_skin() in ("list", "scroll") else None
     except Exception as e: print("double_hook:", e)
 
+def view_save():
+    # The app closes: a view chosen just now is saved first.
+    if _view_save_at is not None: autosave()
+
 def view_tick():
     # Every look at the button in the main loop.
     global view_due, _view_save_at
