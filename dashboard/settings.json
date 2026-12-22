@@ -285,7 +285,56 @@
           "label": "Place",
           "screen": "place-search",
           "live": true,
-          "hint": "The weather is for this place (Open-Meteo)"
+          "hint": "The weather is for this place"
+        },
+        {
+          "key": "wx_src",
+          "type": "choice",
+          "label": "Weather from",
+          "default": "auto",
+          "options": [
+            [
+              "auto",
+              "Automatic"
+            ],
+            [
+              "metno_seamless",
+              "MET Norway (Yr)"
+            ],
+            [
+              "dmi_seamless",
+              "DMI (Denmark)"
+            ],
+            [
+              "icon_seamless",
+              "DWD (Germany)"
+            ],
+            [
+              "knmi_seamless",
+              "KNMI (Netherlands)"
+            ],
+            [
+              "ukmo_seamless",
+              "Met Office (UK)"
+            ],
+            [
+              "gfs_seamless",
+              "NOAA (USA)"
+            ],
+            [
+              "gem_seamless",
+              "Environment Canada"
+            ],
+            [
+              "jma_seamless",
+              "JMA (Japan)"
+            ],
+            [
+              "ecmwf_ifs",
+              "ECMWF (Europe)"
+            ]
+          ],
+          "hint": "Automatic picks the best forecast for the place. Or choose a weather service you trust: its forecast is used wherever it covers the place (through Open-Meteo, no account needed)"
         }
       ]
     },

@@ -135,6 +135,11 @@ cfg.setdefault("tz", 60)                # minutes east of UTC, only if the time 
 cfg.setdefault("events", "")
 cfg.setdefault("ical", "")               # a calendar's private iCal link (Google, iCloud, Outlook)
 if cfg["scheme"] not in SCHEMES: cfg["scheme"] = "brand"
+# Whose forecast Open-Meteo sends: "auto" (its own pick for the place) or one weather service, by
+# Open-Meteo's name for it. Their names for people are in dashboard.html and settings.json.
+WX_SRC = ("auto", "metno_seamless", "dmi_seamless", "icon_seamless", "knmi_seamless", "ukmo_seamless",
+          "gfs_seamless", "gem_seamless", "jma_seamless", "ecmwf_ifs")
+if cfg.get("wx_src") not in WX_SRC: cfg["wx_src"] = "auto"
 
 _saved = None          # the settings as they were last written
 def save_cfg():
@@ -368,8 +373,8 @@ def split_time(loc):
 def hm(h, m): return ("0" if h < 10 else "") + str(h) + ":" + ("0" if m < 10 else "") + str(m)
 def date_str(t): return tx()["days"][t["wd"]] + " " + str(t["d"]) + " " + tx()["months"][t["m"] - 1]
 
-# -- WEATHER (Open-Meteo, as in the Weather app) -------------------------------
-weather = {"ok": False, "last": -9999.0, "err": ""}
+# -- WEATHER (Open-Meteo, no key; the forecast of one weather service when the user chose one) -------------------------------
+weather = {"ok": False, "last": -9999.0, "err": "", "fallback": False}
 WX_MIN = 15 * 60
 TALL = DISP_H >= 64   # a board with room for more forecast lines (the 2X): chance of rain and wind too
 
@@ -388,20 +393,34 @@ def wmo(code, day=1):
 ICON8_OF = {"sun": "sun", "clear_night": "moon", "partly": "partly", "partly_night": "partly", "cloud": "cloud", "fog": "fog",
             "rain": "rain", "heavy_rain": "rain", "sleet": "sleet", "snow": "snow", "thunder": "thunder"}
 
+def _wx_get(src):
+    """Open-Meteo's answer for the place from one source, or None when that source has no weather there."""
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=" + str(cfg["lat"]) + "&longitude=" + str(cfg["lon"]) +
+           "&current=temperature_2m,weather_code,is_day"
+           "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+           (",precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms" if TALL else "") +
+           "&timezone=auto&forecast_days=6" + ("" if src == "auto" else "&models=" + src))
+    r = requests.get(url, timeout=10)
+    if not clock["utc"]:
+        utc, off = parse_http_date(r.headers.get("date", ""))
+        if utc: clock["utc"], clock["mono"], clock["src"] = utc, time.monotonic(), "weather"
+    j = r.json()
+    r.close()
+    cur, dl = j.get("current"), j.get("daily")
+    if not cur or not dl or None in (cur["temperature_2m"], cur["weather_code"], dl["temperature_2m_max"][0],
+                                     dl["temperature_2m_min"][0], dl["weather_code"][0]):
+        if src == "auto": raise ValueError(j.get("reason", "no weather for this place"))
+        return None
+    return j
+
 def fetch_weather():
     weather["last"] = time.monotonic()
     try:
-        url = ("https://api.open-meteo.com/v1/forecast?latitude=" + str(cfg["lat"]) + "&longitude=" + str(cfg["lon"]) +
-               "&current=temperature_2m,weather_code,is_day"
-               "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-               (",precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms" if TALL else "") +
-               "&timezone=auto&forecast_days=6")
-        r = requests.get(url, timeout=10)
-        if not clock["utc"]:
-            utc, off = parse_http_date(r.headers.get("date", ""))
-            if utc: clock["utc"], clock["mono"], clock["src"] = utc, time.monotonic(), "weather"
-        j = r.json()
-        r.close()
+        j = _wx_get(cfg["wx_src"])
+        weather["fallback"] = j is None          # the chosen service does not cover the place: Open-Meteo's own pick
+        if j is None:
+            gc.collect()
+            j = _wx_get("auto")
         cur, dl = j["current"], j["daily"]
         if "utc_offset_seconds" in j:             # the chosen place's own time
             clock["off"], clock["off_src"] = j["utc_offset_seconds"], "place"
@@ -410,7 +429,8 @@ def fetch_weather():
                         "code": cur["weather_code"], "day": cur.get("is_day", 1),
                         "days": [(dl["time"][i], dl["temperature_2m_max"][i], dl["temperature_2m_min"][i], dl["weather_code"][i],
                                   dl["precipitation_probability_max"][i] if TALL else None, dl["wind_speed_10m_max"][i] if TALL else None)
-                                 for i in range(len(dl["time"]))]})
+                                 for i in range(len(dl["time"]))
+                                 if None not in (dl["temperature_2m_max"][i], dl["temperature_2m_min"][i], dl["weather_code"][i])]})
         j = None
     except Exception as e:
         weather["err"] = str(e)
@@ -1333,6 +1353,7 @@ def get_settings(request):
     out["timer_state"] = SW_LABELS[sw["state"]]
     out["timer_text"] = timer_text(timer_shown())
     out["weather_err"] = weather["err"]
+    out["weather_fallback"] = weather["fallback"]
     out["clock_src"] = clock["src"]
     out["clock_off"], out["clock_off_src"] = clock["off"] // 60, clock["off_src"]
     out["hol_n"], out["hol_err"] = len(hol["days"]), hol["err"]
@@ -1387,12 +1408,13 @@ def _apply(q):
             cfg["cc"] = "".join(c for c in q.get("cc", "").upper() if "A" <= c <= "Z")[:2]
             refetch = True
         except: return {"error": "bad place"}
+    if q.get("wx_src") in WX_SRC and q["wx_src"] != cfg["wx_src"]: cfg["wx_src"] = q["wx_src"]; refetch = True
     if pal: setup_palette()
     _GL.clear()
     if refetch: fetch_weather()
     save_cfg()
     redraw(True); display.refresh()
-    return {"ok": True, "city": cfg["city"]}
+    return {"ok": True, "city": cfg["city"], "weather_err": weather["err"], "weather_fallback": weather["fallback"]}
 
 @ampule.route("/ical", method="POST")
 def post_ical(request):
@@ -1473,7 +1495,7 @@ def _app_settings_set(key, value):
         _apply({"preset": str(value).strip()})
     elif key in _CLOCK_SWITCHES:
         _apply({_CLOCK_SWITCHES[key]: "1" if value else "0"})
-    elif key in ("scheme", "brightness", "face", "secs"):
+    elif key in ("scheme", "brightness", "face", "secs", "wx_src"):
         answer = _apply({key: str(value)})
         if "error" in answer: return answer["error"]
         if cfg[key] != value: return "Not accepted"

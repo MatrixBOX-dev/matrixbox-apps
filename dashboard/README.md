@@ -58,6 +58,9 @@ On the board, a quick press on the button goes to the next page. A long press le
   fits. The analog clock shows the date in the highlight colour on a holiday, and the name in turns
   with the weekday where there is room (the XL). The country comes with the place picked on the settings page.
 - **Weather**: Open-Meteo (no key). Place search on the settings page: Open-Meteo geocoding.
+  "Weather from" (`wx_src`): Automatic, or one weather service by Open-Meteo's `models` name (the
+  list is `WX_SRC` in `code.py`; only services that give every value the pages show, worldwide).
+  A service with no forecast for the place: the board asks again without it.
 - **Calendar**: a private iCal link (Google "secret address in iCal format", an iCloud public
   calendar, or an Outlook published ICS link). The board POSTs it to
   `https://data.t-skylt.se/calendar` every 15 minutes and gets back only today's and
