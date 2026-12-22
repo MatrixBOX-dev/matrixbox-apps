@@ -1,7 +1,7 @@
 from __main__ import wifi, pool
 import varinit, createhtml, microcontroller, json, ipaddress
 from varinit import *
-import random, gc
+import random, gc, math
 
 mac = [hex(i) for i in wifi.radio.mac_address]
 id = "".join(mac)
@@ -335,9 +335,16 @@ def list_update_due():
     if _dest_moving(now): return now > due + NAME_HOLD
     return True
 
+DEST_STEP = 0.04          # seconds per pixel of a name's move, on average ("Scroll speed" Slow: twice as long)
+
+def _ease(k):
+    # 0 to 1 as k goes 0 to 1: starts slowly, is fastest in the middle and stops softly (half a cosine wave)
+    return (1 - math.cos(math.pi * k)) / 2
+
 def dest_scroll_tick():
-    # One pixel per step, at most 25 steps a second. A name moves left until its end
-    # is visible, waits, moves back to its start, waits, and so on.
+    # A name moves left until its end is visible, waits, moves back to its start, waits, and
+    # so on. Each move starts and ends softly; its place comes from the time since it started,
+    # at most 25 steps a second.
     try:
         if not int(varinit.settings.get("dest_scroll", 1)): return
         _nt = time.monotonic()
@@ -346,19 +353,22 @@ def dest_scroll_tick():
         for _rx, _rs in varinit.dest_scroll_state.items():
             _ov = _rs["overflow"]
             if _ov <= 0: continue
-            if _nt < _rs.get("pause_end", 0): continue
+            _t0 = _rs.get("pause_end", 0)          # when this move started
+            if _nt < _t0: continue
             _dir = _rs.get("dir", 1)
-            _pos = _rs["pos"] + _dir
-            _rs["pos"] = _pos
-            if "bmp" in _rs: _copy_window(topbottom, _rs["bmp"], _rs["start_x"], _rs["y"], _pos, _rs["w"])
-            else: varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
-            if _pos >= _ov or _pos <= 0:
+            _k = min(1, (_nt - _t0) / (max(_ov, 10) * DEST_STEP * scroll_factor()))
+            _e = round(_ov * _ease(_k))
+            _pos = _e if _dir > 0 else _ov - _e
+            if _pos != _rs["pos"]:
+                _rs["pos"] = _pos
+                if "bmp" in _rs: _copy_window(topbottom, _rs["bmp"], _rs["start_x"], _rs["y"], _pos, _rs["w"])
+                else: varinit.dest_tgs[_rx].x = _rs["start_x"] - _pos
+                _scrolled = True
+            if _k >= 1:
                 _rs["dir"] = -_dir
                 _rs["pause_end"] = _nt + 1.5
-            _scrolled = True
-        if _scrolled:
-            _smooth["dest_at"] = _nt + 0.04 * scroll_factor()
-            refresh()
+        if _scrolled: refresh()
+        _smooth["dest_at"] = _nt + 0.04
     except: pass
 
 # ── Scrolling names with several stations side by side ───────────────────────────────────
