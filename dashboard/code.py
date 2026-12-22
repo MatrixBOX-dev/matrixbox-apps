@@ -1127,13 +1127,16 @@ def draw_forecast(t):
 
 
 
+
 LIST_Y = 8
 LINE = 8
 TITLE_X = text_w("00:00", font_compact) + 2
 WIDE = DISP_W >= 128
+ENDS = max(DISP_W, DISP_H) > 64
 BAR_W = 4
 cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
 
+def _end(m): return hm(m // 60, m % 60) if ENDS and m >= 0 else ""
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
 
 def cal_lines(t):
@@ -1148,12 +1151,12 @@ def cal_lines(t):
   elif end < 0: passed = m <= nowm - 30
   else: passed = m <= end <= nowm
   if m >= 0 and not passed: left += 1
-  out.append((_tag(m), title, passed, hm(end // 60, end % 60) if end >= 0 else ""))
+  out.append((_tag(m), title, passed, _end(end)))
  if not left:
   if not today: out.append((None, tx()["none"], False, ""))
   ev = events_on(split_time((t["days"] + 1) * 86400))
   if ev: out.append((None, tx()["tomorrow"], False, ""))
-  for m, title, end in ev: out.append((_tag(m), title, False, hm(end // 60, end % 60) if end >= 0 else ""))
+  for m, title, end in ev: out.append((_tag(m), title, False, _end(end)))
  return out
 
 def _line_bmp(s, c, f):
