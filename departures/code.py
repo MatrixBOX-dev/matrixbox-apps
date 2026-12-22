@@ -77,14 +77,18 @@ while not varinit.exit:
    _skin = get_skin()
   if _skin == "list":
 
-   if functions.list_update_due(): varinit.shared["scroll_timer"] = list_mode()
+   if functions.list_update_due():
+    functions.tidy_memory()
+    varinit.shared["scroll_timer"] = list_mode()
   elif _skin == "scroll":
 
    if varinit.display.width > 64: functions.scroll_frame()
   elif varinit.active_skin_ns:
    _ns = varinit.active_skin_ns
    if not _ns["animate_tick"]():
-    if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay: varinit.shared["scroll_timer"] = _ns["render"]()
+    if time.monotonic() > varinit.shared["scroll_timer"] + updatedelay:
+     functions.tidy_memory()
+     varinit.shared["scroll_timer"] = _ns["render"]()
 
   if _skin == "list": ticker_tick()
   else: ticker_hide()

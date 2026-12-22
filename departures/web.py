@@ -20,6 +20,10 @@ DK_REGISTER_URL = "https://labs.rejseplan.dk/hc/da"
 def _ascii_json(text):
 
 
+
+ return '"'.join([w if len(w.encode("utf-8")) == len(w) else _ascii_word(w) for w in text.split('"')])
+
+def _ascii_word(text):
  out = []
  start = 0
  for i, ch in enumerate(text):
@@ -616,7 +620,7 @@ def html():
  _scroll_active = cur_skin == "scroll"
  slscroll_settings_html = (
 '<div id="slscroll_settings_rows" style="' + ("" if _scroll_active else "display:none;") + '">'
-+ _sw("live_scroll", "Update during scroll<br><small>SL Scroll only. On: the minutes count down between two updates from the server, and the top row changes at once when its departure leaves. Off: as the scroller in the SL metro, the text stays until new departures come in.</small>")
++ _sw("live_scroll", "Efficient scroll update")
 + '</div>'
 )
 
@@ -823,4 +827,14 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
  for _frag, _key in _PARTS:
   _out.append(_frag)
   if _key: _out.append(_v.get(_key, ""))
- return "".join(_out)
+
+
+ _n = 0
+ for _p in _out: _n += len(_p.encode("utf-8"))
+ _page = bytearray(_n)
+ _n = 0
+ for _p in _out:
+  _p = _p.encode("utf-8")
+  _page[_n:_n + len(_p)] = _p
+  _n += len(_p)
+ return _page

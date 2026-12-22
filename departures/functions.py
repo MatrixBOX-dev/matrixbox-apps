@@ -2110,8 +2110,11 @@ def scroll_timed():
 
 
 
- if varinit.tg2.x < -varinit.scrollsum: scroll_mode()
- elif varinit.shared["loop_counter"] == 0 and time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay: scroll_mode()
+ lc = varinit.shared["loop_counter"]
+ if lc >= 0 and (lc == 0 or not _live_on()) and time.monotonic() > varinit.shared["scroll_timer"] + varinit.updatedelay:
+  _sf["page"].pop("1", None)
+  scroll_mode()
+ elif varinit.tg2.x < -varinit.scrollsum: scroll_mode()
  elif varinit.shared["loop_counter"] > 0: _live_top("1")
 
 def scroll_frame():
@@ -2255,10 +2258,13 @@ def _top_key(data):
   return (a[1], a[2], a[3], a[12])
  except Exception: return None
 
+SCROLL_MAX = 7
+
 def _dep_line(data, r="1", deferred=False):
 
 
 
+ data = data[:SCROLL_MAX + 1]
  _sf["pdata"][r] = _rows_copy(data)
  pick = _sf["page"].get(r, 0)
  _page["pick"] = pick; _page["n"] = 1
@@ -2275,6 +2281,7 @@ def _dep_line(data, r="1", deferred=False):
 LIVE_EVERY = 1
 
 def _live_on():
+
 
 
 
@@ -2541,6 +2548,14 @@ def intro_end():
   _sf["intro2"] = False; varinit.scroll2_on = False
   cls(varinit.top2); cls(varinit.bottom2)
 
+GC_LOW = 500000
+
+def tidy_memory():
+
+
+
+ if gc.mem_free() < GC_LOW: gc.collect()
+
 def scroll_mode():
 
 
@@ -2592,6 +2607,7 @@ def scroll_mode():
    varinit.active_message = False
   elif time.monotonic() > varinit.shared["scroll_timer"] + updatedelay:
    cls(bottom, _refresh=True)
+   tidy_memory()
    if time.monotonic() > varinit.ad_timer + varinit.ad_delay * 60 and varinit.shared["nightcount"] < 2:
     try:
      ad = ad_message()
