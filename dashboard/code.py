@@ -1143,8 +1143,9 @@ def draw_forecast(t):
 # too long for its line slides back and forth. With more lines than fit, the list moves up one line
 # at a time to the bottom, then back down one line at a time to the top. Today's passed events stay
 # on the list in the soft colour; the list starts at the first event that has not passed.
-# An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30"; on a narrow one (XS, a
-# turned board) the start and the end ("-15:30", accent colour) take turns every 3 seconds.
+# An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. On the
+# XS the line "14:00-15:30 Title" (the end in the accent colour) slides back and forth as one. On a
+# turned board the start and the end ("-15:30") take turns every 3 seconds.
 # An all-day event has a mark in the accent colour (a public holiday: highlight): a block in the
 # time column on a wide board, a short upright bar before the title on a narrow one.
 LIST_Y = 8            # the list's top row
@@ -1200,7 +1201,7 @@ def cal_prepare(t):
     cal["key"] = key
     narrow = DISP_W - TITLE_X < 24                # a narrow (turned) board: the time on its own line, the title under it
     col = TITLE_X                                 # the time column: wider when a time has an end
-    if any(l[3] for l in lines): col = text_w("00:00-00:00" if WIDE else "-00:00", f) + 2
+    if WIDE and any(l[3] for l in lines): col = text_w("00:00-00:00", f) + 2
     out = []
     start = 0                                     # the first line after the passed ones
     alt = False
@@ -1216,9 +1217,18 @@ def cal_prepare(t):
         else:
             t1 = _line_bmp(tm + "-" + end if end and WIDE else tm, ct, f)
             t2 = _line_bmp("-" + end, C_SEC if passed else C_ACC, f) if end and not WIDE else None
-            if t2: alt = True
             tb = _line_bmp(title, cx, f)
-            if narrow:
+            if t2 and not narrow:                 # the XS: start, end and title are one line that slides
+                w1 = t1.width + t2.width
+                b = displayio.Bitmap(w1 + 2 + tb.width, f["fontheight"], 16)
+                b.fill(T)
+                text(b, tm, 0, 0, ct, f)
+                text(b, "-" + end, t1.width, 0, C_SEC if passed else C_ACC, f)
+                text(b, title, w1 + 2, 0, cx, f)
+                t1 = t2 = tb = None
+                out.append((None, None, b, max(0, b.width - DISP_W), 0))
+            elif narrow:
+                if t2: alt = True
                 out.append((t1, t2, None, 0, DISP_W))
                 out.append((None, None, tb, max(0, tb.width - DISP_W), 0))
             else: out.append((t1, t2, tb, max(0, tb.width - (DISP_W - col)), col))
