@@ -1144,8 +1144,8 @@ def draw_forecast(t):
 # at a time to the bottom, then back down one line at a time to the top. Today's passed events stay
 # on the list in the soft colour; the list starts at the first event that has not passed.
 # An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. On the
-# XS the line "14:00-15:30 Title" (the end in the accent colour) slides back and forth as one. On a
-# turned board the start and the end ("-15:30") take turns every 3 seconds.
+# XS "14:00-15:30" (the end in the accent colour) slides back and forth inside the time column, as
+# wide as "00:00". On a turned board the start and the end ("-15:30") take turns every 3 seconds.
 # An all-day event has a mark in the accent colour (a public holiday: highlight): a block in the
 # time column on a wide board, a short upright bar before the title on a narrow one.
 LIST_Y = 8            # the list's top row
@@ -1191,9 +1191,9 @@ def _mark_bmp(w, x0, x1, y0, y1, c):
     return b
 
 def cal_prepare(t):
-    """Makes the list's lines: (left, left2, title, over, x). left stands still at the line's start
-    (a time or an all-day mark; left2 takes turns with it), the title is drawn from x and slides
-    when it is `over` pixels too wide."""
+    """Makes the list's lines: (left, left2, title, over, x) and for a sliding time a sixth value, how
+    many pixels it is too wide. left is at the line's start (a time or an all-day mark; left2 takes
+    turns with it), the title is drawn from x and slides when it is `over` pixels too wide."""
     f = tfont()
     lines = cal_lines(t)
     key = repr(lines) + cfg["scheme"]
@@ -1218,15 +1218,13 @@ def cal_prepare(t):
             t1 = _line_bmp(tm + "-" + end if end and WIDE else tm, ct, f)
             t2 = _line_bmp("-" + end, C_SEC if passed else C_ACC, f) if end and not WIDE else None
             tb = _line_bmp(title, cx, f)
-            if t2 and not narrow:                 # the XS: start, end and title are one line that slides
-                w1 = t1.width + t2.width
-                b = displayio.Bitmap(w1 + 2 + tb.width, f["fontheight"], 16)
+            if t2 and not narrow:                 # the XS: "14:00-15:30" slides inside the time column
+                b = displayio.Bitmap(t1.width + t2.width, f["fontheight"], 16)
                 b.fill(T)
                 text(b, tm, 0, 0, ct, f)
                 text(b, "-" + end, t1.width, 0, C_SEC if passed else C_ACC, f)
-                text(b, title, w1 + 2, 0, cx, f)
-                t1 = t2 = tb = None
-                out.append((None, None, b, max(0, b.width - DISP_W), 0))
+                t1 = t2 = None
+                out.append((b, None, tb, max(0, tb.width - (DISP_W - col)), col, b.width - (col - 2)))
             elif narrow:
                 if t2: alt = True
                 out.append((t1, t2, None, 0, DISP_W))
@@ -1240,7 +1238,7 @@ def cal_prepare(t):
     cal["dir"] = -1 if 0 < last == cal["v"] else 1
     cal["t0"] = time.monotonic()
     cal["alt"] = alt
-    cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] for o in out)
+    cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] or len(o) > 5 for o in out)
 
 def _blit_clip(src, sx, x, y, w, ytop):
     """Part of src (columns sx.. sx+w) at x, y; rows above ytop are left out."""
@@ -1277,8 +1275,9 @@ def cal_draw_list():
         i = first + k
         if i >= n: continue
         y = LIST_Y + k * LINE - cal["v"] % LINE
-        tb, tb2, xb, over, x = lines[i]
-        if tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
+        tb, tb2, xb, over, x = lines[i][:5]
+        if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], cal["h"]), 0, y, x - 2, LIST_Y)
+        elif tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
         if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
 
 def rect_fill(x0, y0, x1, y1, c=C_BG):
