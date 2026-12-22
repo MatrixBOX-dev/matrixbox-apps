@@ -11,5 +11,6 @@
   "v1.007": ["Works on a turned board (90 or 270 degrees): headlines and text wrap to the narrow screen, the source and age fit in the header, and the ticker fills the tall screen with rows", "A word too long for a row is split with a hyphen"],
   "v1.008": ["News draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"],
   "v1.009": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"],
-  "v1.010": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Feed or ticker is chosen on the app's page"]
+  "v1.010": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Feed or ticker is chosen on the app's page"],
+  "v1.011": ["Two quick presses on the button change between Feed and Ticker. One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"]
 }

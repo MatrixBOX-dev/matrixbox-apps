@@ -1165,6 +1165,26 @@ except ImportError: pass
 
 
 
+MODE_SAVE = 10
+mode_due = False
+mode_save_at = None
+
+def double_hook():
+ global mode_due
+ mode_due = True
+
+def next_mode():
+ global mode_due, mode_save_at
+ mode_due = False
+ cfg["mode"] = "ticker" if cfg["mode"] == "feed" else "feed"
+ build_mode()
+ mode_save_at = time.monotonic() + MODE_SAVE
+
+load_settings.double_hook = double_hook
+
+
+
+
 
 
 STEP_MS = {1: 50, 2: 40, 3: 32, 4: 26, 5: 21}
@@ -1216,6 +1236,13 @@ while load_settings.app_running:
    d = ticks_diff(ticks_ms(), t)
    if d > op_ms: op, op_ms = k, d
 
+ if mode_due:
+  next_mode()
+  next_t = prev_t = ticks_ms()
+ elif mode_save_at is not None and time.monotonic() > mode_save_at:
+  mode_save_at = None
+  save_cfg()
+
 
  t0 = ticks_ms()
  step = STEP_MS.get(cfg.get("speed", 3), 32)
@@ -1256,3 +1283,5 @@ while load_settings.app_running:
    if m == "ticker" and TK.get("empty"): build_mode()
    elif m == "feed" and not FD["items"]: build_mode()
   next_t = prev_t = ticks_ms()
+
+if mode_save_at is not None: save_cfg()

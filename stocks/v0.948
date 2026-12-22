@@ -22,5 +22,6 @@
   "v0.944": ["Dark colours stay right on a 2X with system 1.049: the panel behind the list and graph stays dark grey (not blue), and the grid and stripes stay visible at lower brightness"],
   "v0.945": ["The list, the ticker and the graph are drawn faster, and look the same (needs system 1.057)"],
   "v0.946": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"],
-  "v0.947": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Scroll, list or graph is chosen on the app's page"]
+  "v0.947": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Scroll, list or graph is chosen on the app's page"],
+  "v0.948": ["Two quick presses on the button show the next display mode: scroll, list, graph. One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"]
 }

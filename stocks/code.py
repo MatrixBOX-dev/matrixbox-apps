@@ -900,6 +900,29 @@ except ImportError: pass
 
 
 
+
+
+MODES = ("scroll", "list", "graph")
+MODE_SAVE = 10
+mode_due = False
+mode_save_at = None
+
+def double_hook():
+ global mode_due
+ mode_due = True
+
+def next_mode():
+ global mode_due, mode_save_at, graph_sym
+ mode_due = False
+ cfg["mode"] = MODES[(MODES.index(cfg["mode"]) + 1) % 3 if cfg["mode"] in MODES else 0]
+ if time.monotonic() - graph_last_adv > 60: graph_sym = ""
+ _rebuild_current_mode()
+ mode_save_at = time.monotonic() + MODE_SAVE
+
+load_settings.double_hook = double_hook
+
+
+
 display.root_group = displayio.Group()
 display.refresh()
 _set_scale()
@@ -948,6 +971,11 @@ while load_settings.app_running:
   load_settings.app_running = False
   break
 
+ if mode_due: next_mode()
+ elif mode_save_at is not None and time.monotonic() > mode_save_at:
+  mode_save_at = None
+  _save_cfg()
+
 
  if time.monotonic() - last_fetch > cfg.get("interval", 60) and not asleep():
   fetch_quotes()
@@ -957,3 +985,5 @@ while load_settings.app_running:
    _rebuild_current_mode()
   last_fetch = time.monotonic()
   gc.collect()
+
+if mode_save_at is not None: _save_cfg()
