@@ -47,30 +47,6 @@ microcontroller.cpu.frequency = 240000000
 
 
 
-class _blank_for_disk_write:
- def __enter__(self):
-  try:
-   display.root_group.hidden = True
-   display.refresh()
-  except Exception:
-   pass
-  return self
-
- def __exit__(self, exc_type, exc_value, traceback):
-  try:
-   display.root_group.hidden = bool(getattr(load_settings, "led_off", False))
-   display.refresh()
-  except Exception:
-   pass
-  return False
-
-
-
-
-
-
-
-
 
 
 
@@ -201,15 +177,14 @@ def save_settings():
  err = "unknown error"
  for attempt in range(2):
   try:
-   with _blank_for_disk_write():
-    with open(SETTINGS_TMP, "w") as f:
-     f.write(data)
-    with open(SETTINGS_TMP) as f:
-     if f.read() != data:
-      raise OSError("read-back mismatch")
-    try: os.remove(SETTINGS_FILE)
-    except OSError: pass
-    os.rename(SETTINGS_TMP, SETTINGS_FILE)
+   with open(SETTINGS_TMP, "w") as f:
+    f.write(data)
+   with open(SETTINGS_TMP) as f:
+    if f.read() != data:
+     raise OSError("read-back mismatch")
+   try: os.remove(SETTINGS_FILE)
+   except OSError: pass
+   os.rename(SETTINGS_TMP, SETTINGS_FILE)
    _saved = data
    settings_note = "Settings saved."
    return True, settings_note
