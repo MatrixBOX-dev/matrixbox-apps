@@ -116,7 +116,7 @@ _ROADS_GREY = (16, 16, 16)
 
 
 SETTINGS_FILE = "flights_settings.json"
-REFRESH_CHOICES = (60, 300, 600)
+REFRESH_CHOICES = (120, 300, 600)
 MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)
 
 def _nearest(v, choices, standard):
@@ -140,8 +140,9 @@ DEFAULT_SETTINGS = {
 "mode": "map",
 "country": "se",
 "airport": "ARN",
-"refresh": 600,
+"refresh": 120,
 "max_planes": 0,
+"hide_ground": 0,
 "api_key": "",
 "font": "small",
 "show_title": 1,
@@ -241,7 +242,7 @@ def load_pv_settings():
  print("flights:", settings_note, "mode =", settings_pv["mode"])
 
  settings_pv["mode"] = "map"
- settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
+ settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 120)
  settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
 
  for k in ("api_key", "airport"):
@@ -703,6 +704,62 @@ timeout=15)
    except Exception: pass
   _release_sockets()
 
+_direct_at = 0
+
+def _planes_from_server():
+
+
+
+ r = None
+ try:
+  lamin, lomin, lamax, lomax = _viewport_bbox()
+  url = "{}/planes?rows=1&max={}&lamin={}&lomin={}&lamax={}&lomax={}{}".format(
+MAP_PROXY_URL, _PLANE_MAX, lamin, lomin, lamax, lomax,
+"&ground=0" if settings_pv.get("hide_ground") else "")
+  r = _get_session().get(url, timeout=15)
+  if r.status_code != 200:
+   return None
+  data = r.json()
+  r.close()
+  r = None
+
+  out = [{"lat": float(a[0]), "lon": float(a[1]), "track": float(a[2]), "velocity": float(a[3]),
+"icao": "", "ground": bool(a[4]), "kind": 1 if a[5] == "h" else 2 if a[5] == "p" else 0}
+for a in data["planes"]]
+  return out, float(data.get("age", 0))
+ except Exception as e:
+  _invalidate_session()
+  print("flights server planes error:", type(e).__name__, e)
+  return None
+ finally:
+  if r is not None:
+   try: r.close()
+   except Exception: pass
+  _release_sockets()
+
+def _fetch_kinds(new):
+
+
+
+ near = [p for p in new if p["icao"] and len(p["icao"]) == 6][:_KINDS_MAX]
+ if not near: return
+ old = {p["icao"]: p["kind"] for p in planes if p["kind"]}
+ for p in near: p["kind"] = old.get(p["icao"], 0)
+ r = None
+ try:
+  r = _get_session().get(MAP_PROXY_URL + "/types?ids=" + "".join([p["icao"] for p in near]), timeout=10)
+  if r.status_code == 200:
+   kinds = r.text
+   if len(kinds) == len(near):
+    for p, k in zip(near, kinds): p["kind"] = "-hp".find(k) if k in "hp" else 0
+ except Exception as e:
+  _invalidate_session()
+  print("flights kinds fetch error:", type(e).__name__, e)
+ finally:
+  if r is not None:
+   try: r.close()
+   except Exception: pass
+
 def fetch_planes():
 
 
@@ -715,7 +772,29 @@ def fetch_planes():
 
  global planes, planes_error, last_planes_fetch, last_planes_raw_count
  global last_planes_bbox, _planes_fetched_at, _planes_viewport_key
- global last_opensky_rate_remaining, last_opensky_rate_retry_after
+ global last_opensky_rate_remaining, last_opensky_rate_retry_after, _direct_at
+ got = _planes_from_server()
+ if got is not None:
+  out, age = got
+
+  lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
+  k = math.cos(math.radians(lat0))
+  out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
+  planes = out
+  planes_error = ""
+  _planes_fetched_at = time.monotonic() - age
+  _planes_viewport_key = _viewport_key()
+  last_planes_raw_count = len(out)
+  last_planes_bbox = tuple(round(v, 3) for v in _viewport_bbox())
+  last_opensky_rate_remaining = last_opensky_rate_retry_after = None
+  last_planes_fetch = time.monotonic()
+  return
+
+
+ if _direct_at and time.monotonic() - _direct_at < 600 and _planes_viewport_key == _viewport_key():
+  last_planes_fetch = time.monotonic()
+  return
+ _direct_at = time.monotonic()
  r = None
  ok = False
  try:
@@ -764,7 +843,9 @@ timeout=15)
 "lon":      float(sv_lon),
 "track":    float(sv_track or 0),
 "velocity": float(sv[9] or 0),
-"flight":   str(sv[1] or "").strip(),
+"icao":     sv[0],
+"ground":   bool(sv[8]),
+"kind":     0,
 })
     except:
      continue
@@ -772,6 +853,9 @@ timeout=15)
    lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
    k = math.cos(math.radians(lat0))
    out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
+   data = states = None
+   _release_sockets()
+   _fetch_kinds(out)
    planes = out
    planes_error = ""
 
@@ -816,7 +900,8 @@ def _extrapolate_position(p, elapsed_s):
 
 
  velocity = p.get("velocity") or 0.0
- if velocity <= 0 or elapsed_s <= 0:
+
+ if p["ground"] or velocity <= 0 or elapsed_s <= 0:
   return p["lat"], p["lon"]
  dist_m = velocity * elapsed_s
  track_rad = math.radians(p["track"])
@@ -1017,17 +1102,76 @@ _PLANE_NE = (
 )
 
 
+
+_HELI_N = (
+"...........",
+"..#.....#..",
+"...#...#...",
+"....###....",
+"....###....",
+"....###....",
+"...#.#.#...",
+"..#..#..#..",
+".....#.....",
+"....###....",
+"...........",
+)
+_HELI_NE = (
+"...........",
+"......#....",
+"......#....",
+".....###...",
+"...#######.",
+".....###...",
+"....#.#....",
+".#.#..#....",
+"..#........",
+"...#.......",
+"...........",
+)
+
+_PROP_N = (
+"...........",
+"...........",
+"...........",
+".....#.....",
+"..#######..",
+".....#.....",
+".....#.....",
+"....###....",
+"...........",
+"...........",
+"...........",
+)
+_PROP_NE = (
+"...........",
+"...........",
+"....#......",
+".....#.#...",
+".....##....",
+".....###...",
+"..#.#...#..",
+"...#.......",
+"....#......",
+"...........",
+"...........",
+)
+
+_KINDS = ((_PLANE_N, _PLANE_NE), (_HELI_N, _HELI_NE), (_PROP_N, _PROP_NE))
+_KINDS_MAX = 200
+
+
 _PLANE_COLOR = (80, 20, 0)
+_GROUND_COLOR = (48, 16, 0)
 
 def _rot90(rows):
 
  n = len(rows)
  return tuple("".join(rows[n - 1 - x][y] for x in range(n)) for y in range(n))
 
-def _plane_patterns():
+def _plane_patterns(n, ne):
 
  out = []
- n, ne = _PLANE_N, _PLANE_NE
  for _ in range(4):
   out.append(n)
   out.append(ne)
@@ -1061,19 +1205,22 @@ def _init_plane_sprites():
  _remove_plane_layer()
  size = _PLANE_ICON_SIZE
  _plane_size = size
- _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size, 2)
- for d, pattern in enumerate(_plane_patterns()):
-  x0 = d * size
-  for y, row in enumerate(pattern):
-   for x, ch in enumerate(row):
-    if ch == "#":
-     _plane_bitmap[x0 + x, y] = 1
- plane_palette = displayio.Palette(2)
+
+ _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size * 2 * len(_KINDS), 3)
+ for k, (north, northeast) in enumerate(_KINDS):
+  for d, pattern in enumerate(_plane_patterns(north, northeast)):
+   for y, row in enumerate(pattern):
+    for x, ch in enumerate(row):
+     if ch == "#":
+      _plane_bitmap[d * size + x, 2 * k * size + y] = 1
+      _plane_bitmap[d * size + x, (2 * k + 1) * size + y] = 2
+ plane_palette = displayio.Palette(3)
  plane_palette[0] = 0x000000
  plane_palette.make_transparent(0)
 
 
  plane_palette[1] = _PLANE_COLOR
+ plane_palette[2] = _GROUND_COLOR
  _plane_palette = plane_palette
  _add_plane_slots(_PLANE_SLOTS)
 
@@ -1086,6 +1233,16 @@ tile_width=_plane_size, tile_height=_plane_size)
   tg.hidden = True
   tile_groupgroup.append(tg)
   _plane_tilegrids.append(tg)
+
+def _shown_planes():
+
+
+
+ most = min(settings_pv.get("max_planes", 0) or _PLANE_MAX, _PLANE_MAX)
+ if settings_pv.get("hide_ground"):
+  return [p for p in planes if not p["ground"]][:most]
+ near = planes[:most]
+ return [p for p in near if p["ground"]] + [p for p in near if not p["ground"]]
 
 def _update_plane_sprites():
 
@@ -1106,21 +1263,21 @@ def _update_plane_sprites():
 
  _init_plane_sprites()
  stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
- most = settings_pv.get("max_planes", 0) or _PLANE_MAX
- n = 0 if stale else min(len(planes), most, _PLANE_MAX)
+ shown = [] if stale else _shown_planes()
+ n = len(shown)
  if n > len(_plane_tilegrids):
   _add_plane_slots(n)
  elapsed = time.monotonic() - _planes_fetched_at
  for i in range(len(_plane_tilegrids)):
   tg = _plane_tilegrids[i]
   if i < n:
-   p = planes[i]
+   p = shown[i]
    lat, lon = _extrapolate_position(p, elapsed)
    x, y = _project(lat, lon)
    tg.x = x - _plane_size // 2
    tg.y = y - _plane_size // 2
    bucket = int(round((p["track"] % 360) / 45.0)) % _PLANE_ICON_DIRS
-   tg[0] = bucket
+   tg[0] = (2 * p["kind"] + (1 if p["ground"] else 0)) * _PLANE_ICON_DIRS + bucket
    tg.hidden = False
   else:
    tg.hidden = True
@@ -1490,6 +1647,7 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
 .replace("{AIRPORT}",   settings_pv["airport"])
 .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
 .replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 0), lambda v: str(v) if v else "All"))
+.replace("{HIDE_GROUND}", "checked" if settings_pv.get("hide_ground") else "")
 .replace("{SEL_MINI}",  sel_mini)
 .replace("{SEL_SMALL}", sel_small)
 .replace("{SEL_LARGE}", sel_large)
@@ -1535,6 +1693,7 @@ def _apply(p):
 
 
  old_mode = settings_pv["mode"]
+ old_hide = settings_pv.get("hide_ground", 0)
  old_viewport = _viewport_key(), settings_pv.get("map_radius_nm", 150)
  old_opensky_creds = (settings_pv.get("opensky_client_id", ""),
 settings_pv.get("opensky_client_secret", ""))
@@ -1546,11 +1705,13 @@ settings_pv.get("opensky_client_secret", ""))
  if "mode" in p and p["mode"] == "map":
   settings_pv["mode"] = "map"; changed = True
  if "refresh" in p:
-  try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
+  try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 120); changed = True
   except: pass
  if "max_planes" in p:
   try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
   except: pass
+ if "hide_ground" in p:
+  settings_pv["hide_ground"] = 1 if p["hide_ground"] == "1" else 0; changed = True
  if "font" in p and p["font"] in ("mini", "small", "large"):
   settings_pv["font"] = p["font"]; changed = True
  if "show_title" in p:
@@ -1604,7 +1765,8 @@ settings_pv.get("opensky_client_secret", ""))
 
    if (new_viewport != old_viewport or mode_just_became_map
 or _planes_viewport_key is None
-or new_opensky_creds != old_opensky_creds):
+or new_opensky_creds != old_opensky_creds
+or settings_pv.get("hide_ground", 0) != old_hide):
     _pending_planes = True
   _pending_redraw = True
   _basemap_next_try = 0
@@ -1628,7 +1790,7 @@ def do_exit(request):
 
 
 
-_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
+_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes", "hide_ground": "hide_ground",
 "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
