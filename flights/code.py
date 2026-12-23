@@ -116,7 +116,7 @@ _ROADS_GREY = (16, 16, 16)   # 16 = the darkest grey bit depth 4 can show (10 wa
 
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
-REFRESH_CHOICES = (60, 300, 600)       # 1, 5 or 10 minutes
+REFRESH_CHOICES = (120, 300, 600)      # 2, 5 or 10 minutes (the MatrixBOX server has new positions every 2 minutes)
 MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)   # 0 = all (up to _PLANE_MAX)
 
 def _nearest(v, choices, standard):
@@ -140,8 +140,9 @@ DEFAULT_SETTINGS = {
     "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
     "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "refresh": 600,         # seconds between API calls: one of REFRESH_CHOICES (standard 10 min since 0.999)
+    "refresh": 120,         # seconds between fetches: one of REFRESH_CHOICES (standard 2 min since 1.002)
     "max_planes": 0,        # at most this many aircraft on the map: one of MAX_PLANES_CHOICES
+    "hide_ground": 0,       # 1 = aircraft on the ground are not shown
     "api_key": "",          # the user's own key for the airport-board API; none is built in
     "font": "small",        # "mini", "small", or "large"
     "show_title": 1,        # 0 = hide title row
@@ -241,7 +242,7 @@ def load_pv_settings():
     print("flights:", settings_note, "mode =", settings_pv["mode"])
     # Map only (see the settings route): ignore a saved airport-board mode.
     settings_pv["mode"] = "map"
-    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
+    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 120)
     settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
@@ -325,7 +326,7 @@ fetch_error = ""
 
 # ── Map mode state (live aircraft over a basemap) ─────────────────────────────
 
-planes = []            # list of dicts: {lat, lon, track, flight, velocity}
+planes = []            # list of dicts: {icao, lat, lon, track, velocity, ground, kind}
 last_planes_fetch = 0
 planes_error = ""
 basemap_error = ""
@@ -703,6 +704,62 @@ def _get_opensky_token():
             except Exception: pass
         _release_sockets()
 
+_direct_at = 0     # when the board last asked OpenSky itself (see fetch_planes)
+
+def _planes_from_server():
+    """The aircraft in view from the MatrixBOX server, which fetches the whole world from OpenSky
+    once for all boards. Returns (aircraft, how many seconds old the positions are), or None when
+    the server did not answer (the board then asks OpenSky itself, as before 1.002)."""
+    r = None
+    try:
+        lamin, lomin, lamax, lomax = _viewport_bbox()
+        url = "{}/planes?rows=1&max={}&lamin={}&lomin={}&lamax={}&lomax={}{}".format(
+            MAP_PROXY_URL, _PLANE_MAX, lamin, lomin, lamax, lomax,
+            "&ground=0" if settings_pv.get("hide_ground") else "")
+        r = _get_session().get(url, timeout=15)
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        r.close()
+        r = None
+        # each row: [lat, lon, heading, speed m/s, on the ground 1/0, kind "h"/"p"/"-"]
+        out = [{"lat": float(a[0]), "lon": float(a[1]), "track": float(a[2]), "velocity": float(a[3]),
+                "icao": "", "ground": bool(a[4]), "kind": 1 if a[5] == "h" else 2 if a[5] == "p" else 0}
+               for a in data["planes"]]
+        return out, float(data.get("age", 0))
+    except Exception as e:
+        _invalidate_session()
+        print("flights server planes error:", type(e).__name__, e)
+        return None
+    finally:
+        if r is not None:
+            try: r.close()
+            except Exception: pass
+        _release_sockets()
+
+def _fetch_kinds(new):
+    """Sets "kind" of the aircraft in `new`: 0 = jet or not known, 1 = helicopter, 2 = propeller.
+    The map server knows it from OpenSky's aircraft register (OpenSky's live answer rarely says).
+    Without an answer the aircraft keep the kind they had, and new ones get the usual symbol."""
+    near = [p for p in new if p["icao"] and len(p["icao"]) == 6][:_KINDS_MAX]
+    if not near: return
+    old = {p["icao"]: p["kind"] for p in planes if p["kind"]}
+    for p in near: p["kind"] = old.get(p["icao"], 0)
+    r = None
+    try:
+        r = _get_session().get(MAP_PROXY_URL + "/types?ids=" + "".join([p["icao"] for p in near]), timeout=10)
+        if r.status_code == 200:
+            kinds = r.text
+            if len(kinds) == len(near):
+                for p, k in zip(near, kinds): p["kind"] = "-hp".find(k) if k in "hp" else 0
+    except Exception as e:
+        _invalidate_session()
+        print("flights kinds fetch error:", type(e).__name__, e)
+    finally:
+        if r is not None:
+            try: r.close()
+            except Exception: pass
+
 def fetch_planes():
     """Query OpenSky Network's bounding-box API for aircraft within the
     visible map viewport (see _viewport_bbox). Uses an OAuth2 bearer token
@@ -715,7 +772,29 @@ def fetch_planes():
     refresh cadence.)"""
     global planes, planes_error, last_planes_fetch, last_planes_raw_count
     global last_planes_bbox, _planes_fetched_at, _planes_viewport_key
-    global last_opensky_rate_remaining, last_opensky_rate_retry_after
+    global last_opensky_rate_remaining, last_opensky_rate_retry_after, _direct_at
+    got = _planes_from_server()
+    if got is not None:
+        out, age = got
+        # Nearest to the middle of the map first, so a limit (max_planes) keeps those.
+        lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
+        k = math.cos(math.radians(lat0))
+        out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
+        planes = out
+        planes_error = ""
+        _planes_fetched_at = time.monotonic() - age     # the planes have moved on since the server fetched them
+        _planes_viewport_key = _viewport_key()
+        last_planes_raw_count = len(out)
+        last_planes_bbox = tuple(round(v, 3) for v in _viewport_bbox())
+        last_opensky_rate_remaining = last_opensky_rate_retry_after = None
+        last_planes_fetch = time.monotonic()
+        return
+    # The MatrixBOX server did not answer: the board asks OpenSky itself, but for the same view at
+    # most every 10 minutes (without an account OpenSky allows few questions a day).
+    if _direct_at and time.monotonic() - _direct_at < 600 and _planes_viewport_key == _viewport_key():
+        last_planes_fetch = time.monotonic()
+        return
+    _direct_at = time.monotonic()
     r = None
     ok = False
     try:
@@ -764,7 +843,9 @@ def fetch_planes():
                         "lon":      float(sv_lon),
                         "track":    float(sv_track or 0),
                         "velocity": float(sv[9] or 0),  # ground speed, m/s
-                        "flight":   str(sv[1] or "").strip(),
+                        "icao":     sv[0],
+                        "ground":   bool(sv[8]),
+                        "kind":     0,                  # see _fetch_kinds()
                     })
                 except:
                     continue
@@ -772,6 +853,9 @@ def fetch_planes():
             lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
             k = math.cos(math.radians(lat0))
             out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
+            data = states = None        # free the answer before the next question
+            _release_sockets()
+            _fetch_kinds(out)
             planes = out
             planes_error = ""
             # These two must update together, atomically with `planes`
@@ -816,7 +900,8 @@ def _extrapolate_position(p, elapsed_s):
     dead reckoning (perfectly adequate over the few tens of seconds
     between fetches -- no need for great-circle math at this precision)."""
     velocity = p.get("velocity") or 0.0
-    if velocity <= 0 or elapsed_s <= 0:
+    # On the ground it stays where it was seen: a plane that taxis soon stops or turns.
+    if p["ground"] or velocity <= 0 or elapsed_s <= 0:
         return p["lat"], p["lon"]
     dist_m = velocity * elapsed_s
     track_rad = math.radians(p["track"])
@@ -1017,17 +1102,76 @@ _PLANE_NE = (
 )
 
 
-_PLANE_COLOR = (80, 20, 0)   # #501400, the dim orange of the planes
+# Helicopter: the rotor as a cross, the body and the tail.
+_HELI_N = (
+    "...........",
+    "..#.....#..",
+    "...#...#...",
+    "....###....",
+    "....###....",
+    "....###....",
+    "...#.#.#...",
+    "..#..#..#..",
+    ".....#.....",
+    "....###....",
+    "...........",
+)
+_HELI_NE = (
+    "...........",
+    "......#....",
+    "......#....",
+    ".....###...",
+    "...#######.",
+    ".....###...",
+    "....#.#....",
+    ".#.#..#....",
+    "..#........",
+    "...#.......",
+    "...........",
+)
+# Propeller aircraft: smaller, with straight wings.
+_PROP_N = (
+    "...........",
+    "...........",
+    "...........",
+    ".....#.....",
+    "..#######..",
+    ".....#.....",
+    ".....#.....",
+    "....###....",
+    "...........",
+    "...........",
+    "...........",
+)
+_PROP_NE = (
+    "...........",
+    "...........",
+    "....#......",
+    ".....#.#...",
+    ".....##....",
+    ".....###...",
+    "..#.#...#..",
+    "...#.......",
+    "....#......",
+    "...........",
+    "...........",
+)
+
+_KINDS = ((_PLANE_N, _PLANE_NE), (_HELI_N, _HELI_NE), (_PROP_N, _PROP_NE))   # by "kind" of an aircraft
+_KINDS_MAX = 200        # most aircraft whose kind is asked for (the map server takes 300)
+
+# At bit depth 4 a colour part below 16 is black, so every lit part here is 16 or more.
+_PLANE_COLOR = (80, 20, 0)    # #501400, the dim orange of the planes in the air
+_GROUND_COLOR = (48, 16, 0)   # the same orange, weaker: planes on the ground
 
 def _rot90(rows):
     """Rotate a square pattern 90 degrees clockwise."""
     n = len(rows)
     return tuple("".join(rows[n - 1 - x][y] for x in range(n)) for y in range(n))
 
-def _plane_patterns():
-    """N, NE, E, SE, S, SW, W, NW, all derived from the two drawn above."""
+def _plane_patterns(n, ne):
+    """N, NE, E, SE, S, SW, W, NW, all derived from the two drawn (N and NE)."""
     out = []
-    n, ne = _PLANE_N, _PLANE_NE
     for _ in range(4):
         out.append(n)
         out.append(ne)
@@ -1061,19 +1205,22 @@ def _init_plane_sprites():
     _remove_plane_layer()  # drop sprites left behind by an earlier run that crashed
     size = _PLANE_ICON_SIZE
     _plane_size = size
-    _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size, 2)
-    for d, pattern in enumerate(_plane_patterns()):
-        x0 = d * size
-        for y, row in enumerate(pattern):
-            for x, ch in enumerate(row):
-                if ch == "#":
-                    _plane_bitmap[x0 + x, y] = 1
-    plane_palette = displayio.Palette(2)
+    # Two rows of symbols per kind: in the air (colour 1), then on the ground (colour 2).
+    _plane_bitmap = displayio.Bitmap(size * _PLANE_ICON_DIRS, size * 2 * len(_KINDS), 3)
+    for k, (north, northeast) in enumerate(_KINDS):
+        for d, pattern in enumerate(_plane_patterns(north, northeast)):
+            for y, row in enumerate(pattern):
+                for x, ch in enumerate(row):
+                    if ch == "#":
+                        _plane_bitmap[d * size + x, 2 * k * size + y] = 1
+                        _plane_bitmap[d * size + x, (2 * k + 1) * size + y] = 2
+    plane_palette = displayio.Palette(3)
     plane_palette[0] = 0x000000
     plane_palette.make_transparent(0)
     # Darker orange, like the plane drawn for this app, at this app's dimmed
     # brightness. This sprite has its OWN local Palette, not the shared one.
     plane_palette[1] = _PLANE_COLOR
+    plane_palette[2] = _GROUND_COLOR
     _plane_palette = plane_palette
     _add_plane_slots(_PLANE_SLOTS)
 
@@ -1087,8 +1234,18 @@ def _add_plane_slots(count):
         tile_groupgroup.append(tg)
         _plane_tilegrids.append(tg)
 
+def _shown_planes():
+    """The aircraft to draw, the lowest first: those on the ground, then those in the air, so an
+    aircraft in the air is never under one on the ground. Without the ones on the ground when they
+    are hidden; the limit (max_planes) counts only the ones shown."""
+    most = min(settings_pv.get("max_planes", 0) or _PLANE_MAX, _PLANE_MAX)
+    if settings_pv.get("hide_ground"):
+        return [p for p in planes if not p["ground"]][:most]
+    near = planes[:most]
+    return [p for p in near if p["ground"]] + [p for p in near if not p["ground"]]
+
 def _update_plane_sprites():
-    """Position/orient/show exactly len(planes) of the reusable sprite
+    """Position/orient/show exactly len(_shown_planes()) of the reusable sprite
     TileGrids (hiding any unused slots), without touching `window` at all.
 
     Called every ~1s by the main loop (far more often than fetch_planes()
@@ -1106,21 +1263,21 @@ def _update_plane_sprites():
     fresh fetch for the new view just hasn't completed yet."""
     _init_plane_sprites()
     stale = _planes_viewport_key is None or _planes_viewport_key != _viewport_key()
-    most = settings_pv.get("max_planes", 0) or _PLANE_MAX
-    n = 0 if stale else min(len(planes), most, _PLANE_MAX)
+    shown = [] if stale else _shown_planes()
+    n = len(shown)
     if n > len(_plane_tilegrids):
         _add_plane_slots(n)
     elapsed = time.monotonic() - _planes_fetched_at
     for i in range(len(_plane_tilegrids)):
         tg = _plane_tilegrids[i]
         if i < n:
-            p = planes[i]
+            p = shown[i]
             lat, lon = _extrapolate_position(p, elapsed)
             x, y = _project(lat, lon)
             tg.x = x - _plane_size // 2
             tg.y = y - _plane_size // 2
             bucket = int(round((p["track"] % 360) / 45.0)) % _PLANE_ICON_DIRS
-            tg[0] = bucket
+            tg[0] = (2 * p["kind"] + (1 if p["ground"] else 0)) * _PLANE_ICON_DIRS + bucket
             tg.hidden = False
         else:
             tg.hidden = True
@@ -1490,6 +1647,7 @@ def make_html():
         .replace("{AIRPORT}",   settings_pv["airport"])
         .replace("{REFRESH_OPTIONS}", _options(REFRESH_CHOICES, settings_pv["refresh"], lambda v: "%d minute%s" % (v // 60, "" if v == 60 else "s")))
         .replace("{MAX_PLANES_OPTIONS}", _options(MAX_PLANES_CHOICES, settings_pv.get("max_planes", 0), lambda v: str(v) if v else "All"))
+        .replace("{HIDE_GROUND}", "checked" if settings_pv.get("hide_ground") else "")
         .replace("{SEL_MINI}",  sel_mini)
         .replace("{SEL_SMALL}", sel_small)
         .replace("{SEL_LARGE}", sel_large)
@@ -1535,6 +1693,7 @@ def _apply(p):
     # that were showing just fine a moment ago, for a reason entirely
     # unrelated to what the user actually changed.
     old_mode = settings_pv["mode"]
+    old_hide = settings_pv.get("hide_ground", 0)
     old_viewport = _viewport_key(), settings_pv.get("map_radius_nm", 150)
     old_opensky_creds = (settings_pv.get("opensky_client_id", ""),
                           settings_pv.get("opensky_client_secret", ""))
@@ -1546,11 +1705,13 @@ def _apply(p):
     if "mode" in p and p["mode"] == "map":
         settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
-        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
+        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 120); changed = True
         except: pass
     if "max_planes" in p:
         try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
         except: pass
+    if "hide_ground" in p:
+        settings_pv["hide_ground"] = 1 if p["hide_ground"] == "1" else 0; changed = True
     if "font" in p and p["font"] in ("mini", "small", "large"):
         settings_pv["font"] = p["font"]; changed = True
     if "show_title" in p:
@@ -1604,7 +1765,8 @@ def _apply(p):
             # immediately rather than only on the next scheduled refresh).
             if (new_viewport != old_viewport or mode_just_became_map
                     or _planes_viewport_key is None
-                    or new_opensky_creds != old_opensky_creds):
+                    or new_opensky_creds != old_opensky_creds
+                    or settings_pv.get("hide_ground", 0) != old_hide):   # hidden ones are not fetched
                 _pending_planes = True
         _pending_redraw = True
         _basemap_next_try = 0   # user changed something: don't wait out an old backoff
@@ -1628,7 +1790,7 @@ def do_exit(request):
 # by the keys in settings.json, each the same way as a change from the page. "map_view" is the
 # phone's view of map_lat, map_lon and map_zoom. Its zoom is the zoom the board draws at
 # (_zoom(), where one LED is one pixel of the map tiles), so the phone's frame is exact.
-_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes",
+_PARAM = {"map_radius_nm": "map_radius", "refresh": "refresh", "max_planes": "max_planes", "hide_ground": "hide_ground",
           "opensky_client_id": "opensky_client_id", "opensky_client_secret": "opensky_client_secret"}
 
 def _enc(text):
