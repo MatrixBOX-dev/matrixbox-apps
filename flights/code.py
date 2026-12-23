@@ -34,35 +34,11 @@ tile_groupgroup = load_screen.tile_groupgroup
 
 microcontroller.cpu.frequency = 240000000
 
-# Blank the LED matrix for the duration of any disk write, then restore.
-#
-# Writing to this device's flash draws current at the same moment the LED
-# matrix driver is also actively refreshing pixels; per the user, the
-# combined simultaneous draw causes voltage spikes intense enough to
-# sometimes corrupt the write in progress -- this matches corruption
-# observed earlier in this app's own settings/basemap files. Hiding the
-# display (root_group.hidden = True) during the write removes the matrix
-# driver's contribution to that current draw. This is not a new technique
-# invented here -- it's the exact same mitigation lib/filemanager.py's
-# "Save"/"New file"/"Delete" filesystem actions already use successfully
-# (see _hide_display()/_show_display() there); this just applies it to
-# this app's own two disk writes (settings.json and the basemap bitmap).
-class _blank_for_disk_write:
-    def __enter__(self):
-        try:
-            display.root_group.hidden = True
-            display.refresh()
-        except Exception:
-            pass
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        try:
-            display.root_group.hidden = bool(getattr(load_settings, "led_off", False))  # stays dark if switched off in the menu
-            display.refresh()
-        except Exception:
-            pass
-        return False  # never suppress the original exception, if any
+# The LEDs are off while the settings file is written: the system does that for every write
+# (lib/patches.py, system 1.051 and later; this app needs 1.057). Until 1.002 this app also hid
+# the picture itself around its save. The system then noted "the picture was hidden" when the
+# write began and hid it again when its hold ended: the display stayed black after every saved
+# setting until the button was pressed twice. So the app no longer hides anything itself.
 
 # Dim the shared LED palette for the duration of this app's session only.
 # Full-brightness colors were too bright and drew too much current,
@@ -191,8 +167,8 @@ def save_settings():
     global settings_note, _saved
     data = json.dumps(settings_pv)
     if data == _saved:
-        # The page sends every change as it is made: don't write (and blank
-        # the display) when the file already holds exactly this.
+        # The page sends every change as it is made: don't write (the LEDs go
+        # off for a write) when the file already holds exactly this.
         return True, settings_note
     if _fs_readonly():
         settings_note = "NOT SAVED: filesystem is read-only (USB drive mode). Reboot the MatrixBOX without holding the button."
@@ -201,15 +177,14 @@ def save_settings():
     err = "unknown error"
     for attempt in range(2):
         try:
-            with _blank_for_disk_write():
-                with open(SETTINGS_TMP, "w") as f:
-                    f.write(data)
-                with open(SETTINGS_TMP) as f:
-                    if f.read() != data:
-                        raise OSError("read-back mismatch")
-                try: os.remove(SETTINGS_FILE)
-                except OSError: pass
-                os.rename(SETTINGS_TMP, SETTINGS_FILE)
+            with open(SETTINGS_TMP, "w") as f:
+                f.write(data)
+            with open(SETTINGS_TMP) as f:
+                if f.read() != data:
+                    raise OSError("read-back mismatch")
+            try: os.remove(SETTINGS_FILE)
+            except OSError: pass
+            os.rename(SETTINGS_TMP, SETTINGS_FILE)
             _saved = data
             settings_note = "Settings saved."
             return True, settings_note
