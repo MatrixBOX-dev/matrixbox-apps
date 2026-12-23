@@ -38,7 +38,7 @@ body{font-size:14px;line-height:1.5}
   <input type="number" id="map_radius" value="{MAP_RADIUS}" min="5" max="250">
   <label for="refresh">Aircraft update interval</label>
   <select id="refresh">{REFRESH_OPTIONS}</select>
-  <div class="hint">How often the aircraft positions are fetched from OpenSky. Between fetches the planes move on screen by estimate.</div>
+  <div class="hint">How often the aircraft positions are fetched. Between fetches the planes move on screen by estimate.</div>
   <label for="max_planes">Most aircraft on the map</label>
   <select id="max_planes">{MAX_PLANES_OPTIONS}</select>
   <div class="hint">The ones nearest the middle of the map are shown.</div>
@@ -48,7 +48,7 @@ body{font-size:14px;line-height:1.5}
 
 <div class="card" style="margin-top:12px">
   <div class="section-title">OpenSky API key (optional)</div>
-  <div class="hint">Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on <a href="https://opensky-network.org/my-opensky/account" target="_blank" rel="noopener">opensky-network.org</a> and paste its client ID/secret below to raise it. Leave both blank to stay anonymous.</div>
+  <div class="hint">Only used when the MatrixBOX server cannot be reached: the board then asks OpenSky itself. That works anonymously, but with a low rate limit. Create a free API client on <a href="https://opensky-network.org/my-opensky/account" target="_blank" rel="noopener">opensky-network.org</a> and paste its client ID/secret below to raise it. Leave both blank to stay anonymous.</div>
   <label for="opensky_client_id">Client ID</label>
   <input type="text" id="opensky_client_id" value="{OPENSKY_CLIENT_ID}" placeholder="e.g. you@example.com-api-client">
   <label for="opensky_client_secret">Client secret</label>

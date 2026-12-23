@@ -48,7 +48,7 @@
        "10 minutes"
       ]
      ],
-     "hint": "How often the aircraft positions are fetched from OpenSky. Between fetches the planes move on screen by estimate."
+     "hint": "How often the aircraft positions are fetched. Between fetches the planes move on screen by estimate."
     },
     {
      "key": "max_planes",
@@ -104,7 +104,7 @@
      "type": "text",
      "label": "Client ID",
      "max": 200,
-     "hint": "Aircraft positions work anonymously, but with a much lower rate limit. Create a free API client on opensky-network.org and enter its client ID and secret to raise it. Leave both blank to stay anonymous."
+     "hint": "Only used when the MatrixBOX server cannot be reached: the board then asks OpenSky itself. That works anonymously, but with a low rate limit. Create a free API client on opensky-network.org and enter its client ID and secret to raise it. Leave both blank to stay anonymous."
     },
     {
      "key": "opensky_client_secret",

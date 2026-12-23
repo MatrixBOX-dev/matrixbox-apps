@@ -704,6 +704,37 @@ def _get_opensky_token():
             except Exception: pass
         _release_sockets()
 
+def _planes_from_server():
+    """The aircraft in view from the MatrixBOX server, which fetches the whole world from OpenSky
+    once for all boards. Returns (aircraft, how many seconds old the positions are), or None when
+    the server did not answer (the board then asks OpenSky itself, as before 1.002)."""
+    r = None
+    try:
+        lamin, lomin, lamax, lomax = _viewport_bbox()
+        url = "{}/planes?rows=1&max={}&lamin={}&lomin={}&lamax={}&lomax={}{}".format(
+            MAP_PROXY_URL, _PLANE_MAX, lamin, lomin, lamax, lomax,
+            "&ground=0" if settings_pv.get("hide_ground") else "")
+        r = _get_session().get(url, timeout=15)
+        if r.status_code != 200:
+            return None
+        data = r.json()
+        r.close()
+        r = None
+        # each row: [lat, lon, heading, speed m/s, on the ground 1/0, kind "h"/"p"/"-"]
+        out = [{"lat": float(a[0]), "lon": float(a[1]), "track": float(a[2]), "velocity": float(a[3]),
+                "icao": "", "ground": bool(a[4]), "kind": 1 if a[5] == "h" else 2 if a[5] == "p" else 0}
+               for a in data["planes"]]
+        return out, float(data.get("age", 0))
+    except Exception as e:
+        _invalidate_session()
+        print("flights server planes error:", type(e).__name__, e)
+        return None
+    finally:
+        if r is not None:
+            try: r.close()
+            except Exception: pass
+        _release_sockets()
+
 def _fetch_kinds(new):
     """Sets "kind" of the aircraft in `new`: 0 = jet or not known, 1 = helicopter, 2 = propeller.
     The map server knows it from OpenSky's aircraft register (OpenSky's live answer rarely says).
@@ -740,6 +771,22 @@ def fetch_planes():
     global planes, planes_error, last_planes_fetch, last_planes_raw_count
     global last_planes_bbox, _planes_fetched_at, _planes_viewport_key
     global last_opensky_rate_remaining, last_opensky_rate_retry_after
+    got = _planes_from_server()
+    if got is not None:
+        out, age = got
+        # Nearest to the middle of the map first, so a limit (max_planes) keeps those.
+        lat0, lon0 = settings_pv["map_lat"], settings_pv["map_lon"]
+        k = math.cos(math.radians(lat0))
+        out.sort(key=lambda a: (a["lat"] - lat0) ** 2 + ((a["lon"] - lon0) * k) ** 2)
+        planes = out
+        planes_error = ""
+        _planes_fetched_at = time.monotonic() - age     # the planes have moved on since the server fetched them
+        _planes_viewport_key = _viewport_key()
+        last_planes_raw_count = len(out)
+        last_planes_bbox = tuple(round(v, 3) for v in _viewport_bbox())
+        last_opensky_rate_remaining = last_opensky_rate_retry_after = None
+        last_planes_fetch = time.monotonic()
+        return
     r = None
     ok = False
     try:
@@ -1638,6 +1685,7 @@ def _apply(p):
     # that were showing just fine a moment ago, for a reason entirely
     # unrelated to what the user actually changed.
     old_mode = settings_pv["mode"]
+    old_hide = settings_pv.get("hide_ground", 0)
     old_viewport = _viewport_key(), settings_pv.get("map_radius_nm", 150)
     old_opensky_creds = (settings_pv.get("opensky_client_id", ""),
                           settings_pv.get("opensky_client_secret", ""))
@@ -1709,7 +1757,8 @@ def _apply(p):
             # immediately rather than only on the next scheduled refresh).
             if (new_viewport != old_viewport or mode_just_became_map
                     or _planes_viewport_key is None
-                    or new_opensky_creds != old_opensky_creds):
+                    or new_opensky_creds != old_opensky_creds
+                    or settings_pv.get("hide_ground", 0) != old_hide):   # hidden ones are not fetched
                 _pending_planes = True
         _pending_redraw = True
         _basemap_next_try = 0   # user changed something: don't wait out an old backoff
