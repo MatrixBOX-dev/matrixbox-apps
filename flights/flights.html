@@ -42,6 +42,8 @@ body{font-size:14px;line-height:1.5}
   <label for="max_planes">Most aircraft on the map</label>
   <select id="max_planes">{MAX_PLANES_OPTIONS}</select>
   <div class="hint">The ones nearest the middle of the map are shown.</div>
+  <div class="toggle-row" style="margin-top:12px"><span class="toggle-label">Hide aircraft on the ground</span>
+  <label class="switch"><input type="checkbox" id="hide_ground" {HIDE_GROUND}><span class="slider"></span></label></div>
 </div>
 
 <div class="card" style="margin-top:12px">
@@ -137,6 +139,7 @@ function initFields(){
   });
   // The lists save when they change.
   $('refresh').addEventListener('change',function(){p('refresh='+this.value).catch(function(){})});
+  $('hide_ground').addEventListener('change',function(){p('hide_ground='+(this.checked?1:0)).catch(function(){})});
   $('max_planes').addEventListener('change',function(){p('max_planes='+this.value).catch(function(){})});
 }
 
@@ -145,6 +148,7 @@ function loadSettings(){
   fetch('/settings').then(function(r){return r.json()}).then(function(d){
     $('refresh').value=String(d.refresh);
     $('max_planes').value=String(d.max_planes);
+    $('hide_ground').checked=!!d.hide_ground;
     var f={map_radius:d.map_radius_nm,opensky_client_id:d.opensky_client_id,opensky_client_secret:d.opensky_client_secret};
     Object.keys(f).forEach(function(id){sent[id]=String(f[id]);$(id).value=sent[id]});
     clearTimeout(viewTimer);

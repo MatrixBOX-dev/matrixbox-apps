@@ -86,6 +86,13 @@
       ]
      ],
      "hint": "The ones nearest the middle of the map are shown."
+    },
+    {
+     "key": "hide_ground",
+     "type": "switch",
+     "label": "Hide aircraft on the ground",
+     "default": 0,
+     "hint": "When shown, they have a weaker colour than the ones in the air."
     }
    ]
   },
