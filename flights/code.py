@@ -116,7 +116,7 @@ _ROADS_GREY = (16, 16, 16)   # 16 = the darkest grey bit depth 4 can show (10 wa
 
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
-REFRESH_CHOICES = (60, 300, 600)       # 1, 5 or 10 minutes
+REFRESH_CHOICES = (120, 300, 600)      # 2, 5 or 10 minutes (the MatrixBOX server has new positions every 2 minutes)
 MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)   # 0 = all (up to _PLANE_MAX)
 
 def _nearest(v, choices, standard):
@@ -140,7 +140,7 @@ DEFAULT_SETTINGS = {
     "mode": "map",          # "map" (default), or the airport board: "departures", "arrivals", "both"
     "country": "se",        # key into COUNTRIES; selects the airport-board data source
     "airport": "ARN",
-    "refresh": 600,         # seconds between API calls: one of REFRESH_CHOICES (standard 10 min since 0.999)
+    "refresh": 120,         # seconds between fetches: one of REFRESH_CHOICES (standard 2 min since 1.002)
     "max_planes": 0,        # at most this many aircraft on the map: one of MAX_PLANES_CHOICES
     "hide_ground": 0,       # 1 = aircraft on the ground are not shown
     "api_key": "",          # the user's own key for the airport-board API; none is built in
@@ -242,7 +242,7 @@ def load_pv_settings():
     print("flights:", settings_note, "mode =", settings_pv["mode"])
     # Map only (see the settings route): ignore a saved airport-board mode.
     settings_pv["mode"] = "map"
-    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 600)
+    settings_pv["refresh"] = _nearest(settings_pv.get("refresh"), REFRESH_CHOICES, 120)
     settings_pv["max_planes"] = _nearest(settings_pv.get("max_planes"), MAX_PLANES_CHOICES, 0)
     # Heal values that older versions saved still URL-encoded
     for k in ("api_key", "airport"):
@@ -704,6 +704,8 @@ def _get_opensky_token():
             except Exception: pass
         _release_sockets()
 
+_direct_at = 0     # when the board last asked OpenSky itself (see fetch_planes)
+
 def _planes_from_server():
     """The aircraft in view from the MatrixBOX server, which fetches the whole world from OpenSky
     once for all boards. Returns (aircraft, how many seconds old the positions are), or None when
@@ -770,7 +772,7 @@ def fetch_planes():
     refresh cadence.)"""
     global planes, planes_error, last_planes_fetch, last_planes_raw_count
     global last_planes_bbox, _planes_fetched_at, _planes_viewport_key
-    global last_opensky_rate_remaining, last_opensky_rate_retry_after
+    global last_opensky_rate_remaining, last_opensky_rate_retry_after, _direct_at
     got = _planes_from_server()
     if got is not None:
         out, age = got
@@ -787,6 +789,12 @@ def fetch_planes():
         last_opensky_rate_remaining = last_opensky_rate_retry_after = None
         last_planes_fetch = time.monotonic()
         return
+    # The MatrixBOX server did not answer: the board asks OpenSky itself, but for the same view at
+    # most every 10 minutes (without an account OpenSky allows few questions a day).
+    if _direct_at and time.monotonic() - _direct_at < 600 and _planes_viewport_key == _viewport_key():
+        last_planes_fetch = time.monotonic()
+        return
+    _direct_at = time.monotonic()
     r = None
     ok = False
     try:
@@ -1697,7 +1705,7 @@ def _apply(p):
     if "mode" in p and p["mode"] == "map":
         settings_pv["mode"] = "map"; changed = True
     if "refresh" in p:
-        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 600); changed = True
+        try: settings_pv["refresh"] = _nearest(int(p["refresh"]), REFRESH_CHOICES, 120); changed = True
         except: pass
     if "max_planes" in p:
         try: settings_pv["max_planes"] = _nearest(int(p["max_planes"]), MAX_PLANES_CHOICES, 10); changed = True
