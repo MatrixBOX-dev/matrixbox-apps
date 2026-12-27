@@ -116,6 +116,16 @@ def _hand_over_wifi_power():
     try: autosave()
     except Exception as e: print("tx_power:", e)
 
+def _power(name, *args):
+    """The system's power guard, on a board whose LEDs take their power through the controller
+    (system 1.067 and later; on other boards and systems this does nothing). "hold": the scroll
+    view moves every frame, so the guard must not measure or redraw frames there. "measure":
+    the moments it may measure instead (a fetch, new colours)."""
+    try:
+        f = getattr(__import__("load_screen").display, name, None)
+        if f: f(*args)
+    except Exception as e: print("power guard:", e)
+
 def version_delay(slowdown=False):
     try:
         if slowdown:
@@ -794,6 +804,7 @@ def colors():
         varinit.overlay_palette[2] = varinit.palette[2]
         varinit.overlay_palette[9] = _amber
     except: pass
+    _power("measure")           # (scroll view: new colours, the power guard sets its dimming anew)
 
 def get_deviations():
     country = varinit.settings["stations"]["1"]["country"]
@@ -1117,6 +1128,7 @@ def _fetch_raw(host, port, request, idle=None):
     return cache
 
 def fetch_data(host, port=80, args="", headers = "", filetype="text"):
+    _power("measure")           # (scroll view: the only moments the power guard measures)
     if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=1)
     
     data = ""
