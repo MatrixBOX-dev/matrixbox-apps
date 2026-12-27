@@ -76,10 +76,10 @@ while not varinit.exit:
             set_skin(_skin)          # (down)loads a plugin skin and calls its on_enter()
             _skin = get_skin()       # re-read: set_skin() falls back to "list" on failure
         if _skin != _pw_skin:
-            # The scroll view of a 2X moves every frame: the system's power guard leaves the
-            # frames alone there and measures when data is fetched (functions._power).
+            # The scroll view moves every frame: the system's power guard leaves the frames
+            # alone there and measures only when asked to (functions._power).
             _pw_skin = _skin
-            functions._power("hold", _skin == "scroll" and varinit.display.height > 32)
+            functions._power("hold", _skin == "scroll" and varinit.display.width > 64)
         if _skin == "list":
             # (waits for a moment when no text is moving; see list_update_due)
             if functions.list_update_due():

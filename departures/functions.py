@@ -120,7 +120,7 @@ def _power(name, *args):
     """The system's power guard, on a board whose LEDs take their power through the controller
     (system 1.067 and later; on other boards and systems this does nothing). "hold": the scroll
     view moves every frame, so the guard must not measure or redraw frames there. "measure":
-    the moments it may measure instead (a fetch, new colours)."""
+    the moments it may measure instead (a fetch on a 2X, a new line on X and XL, new colours)."""
     try:
         f = getattr(__import__("load_screen").display, name, None)
         if f: f(*args)
@@ -1128,7 +1128,9 @@ def _fetch_raw(host, port, request, idle=None):
     return cache
 
 def fetch_data(host, port=80, args="", headers = "", filetype="text"):
-    _power("measure")           # (scroll view: the only moments the power guard measures)
+    # (scroll view: the moment the power guard measures. Not on X and XL: there the moving
+    # line is blank during a fetch, see scroll_timed)
+    if varinit.display.height > 32: _power("measure")
     if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=1)
     
     data = ""
@@ -2119,6 +2121,14 @@ def scroll_timed():
     while _tdiff(nxt, _ticks()) > 0: pass
     _sf["next"] = _tadd(nxt, period)
     _scroll_step()
+    # The power guard (see _power) measures once per line here: when a line that started over
+    # has reached the left edge, so the screen shows as much of it as it ever will.
+    _x = varinit.tg2.x
+    if _x > _sf.get("pw_x", _x): _sf["pw_due"] = True
+    _sf["pw_x"] = _x
+    if _x <= 0 and _sf.get("pw_due"):
+        _sf["pw_due"] = False
+        _power("measure")
     # New departures come in when the wait is up, wherever the line is, and it starts over with the
     # first of them. With "Efficient scroll update" the line runs to its end first (the
     # start-up pages end on the wait all the same).
