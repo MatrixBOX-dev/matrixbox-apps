@@ -59,7 +59,7 @@ while not varinit.exit:
     if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom, animate=False)
     varinit.first_start = False
     if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
-    x = 1; _skin = get_skin()
+    x = 1; _skin = get_skin(); _pw_skin = None
     while wifi.radio.connected == True and not varinit.exit:            # MAINLOOP ###########################
         # The button every second turn. The web page too, but in the scroll view every fourth (a turn
         # there is one frame, and each look at the web page leaves garbage for the memory's clean-up).
@@ -75,6 +75,11 @@ while not varinit.exit:
         if _skin not in ("scroll", "list") and varinit.active_skin_id != _skin:
             set_skin(_skin)          # (down)loads a plugin skin and calls its on_enter()
             _skin = get_skin()       # re-read: set_skin() falls back to "list" on failure
+        if _skin != _pw_skin:
+            # The scroll view moves every frame: the system's power guard leaves the frames
+            # alone there and measures only when asked to (functions._power).
+            _pw_skin = _skin
+            functions._power("hold", _skin == "scroll" and varinit.display.width > 64)
         if _skin == "list":
             # (waits for a moment when no text is moving; see list_update_due)
             if functions.list_update_due():
