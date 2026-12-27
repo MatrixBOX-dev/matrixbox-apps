@@ -59,7 +59,7 @@ while not varinit.exit:
  if varinit.settings["listmode"] and not varinit.tg3.y == 0: functions.switch(force=False, _cls=bottom, animate=False)
  varinit.first_start = False
  if stop_wifi and not __import__("__main__").settings.get("keep_setup_network", 1): wifi.radio.stop_ap()
- x = 1; _skin = get_skin()
+ x = 1; _skin = get_skin(); _pw_skin = None
  while wifi.radio.connected == True and not varinit.exit:
 
 
@@ -75,6 +75,11 @@ while not varinit.exit:
   if _skin not in ("scroll", "list") and varinit.active_skin_id != _skin:
    set_skin(_skin)
    _skin = get_skin()
+  if _skin != _pw_skin:
+
+
+   _pw_skin = _skin
+   functions._power("hold", _skin == "scroll" and varinit.display.width > 64)
   if _skin == "list":
 
    if functions.list_update_due():

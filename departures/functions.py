@@ -116,6 +116,16 @@ def _hand_over_wifi_power():
  try: autosave()
  except Exception as e: print("tx_power:", e)
 
+def _power(name, *args):
+
+
+
+
+ try:
+  f = getattr(__import__("load_screen").display, name, None)
+  if f: f(*args)
+ except Exception as e: print("power guard:", e)
+
 def version_delay(slowdown=False):
  try:
   if slowdown:
@@ -794,6 +804,7 @@ def colors():
   varinit.overlay_palette[2] = varinit.palette[2]
   varinit.overlay_palette[9] = _amber
  except: pass
+ _power("measure")
 
 def get_deviations():
  country = varinit.settings["stations"]["1"]["country"]
@@ -1117,6 +1128,9 @@ def _fetch_raw(host, port, request, idle=None):
  return cache
 
 def fetch_data(host, port=80, args="", headers = "", filetype="text"):
+
+
+ if varinit.display.height > 32: _power("measure")
  if varinit.if_long > 128 and not int(varinit.settings["listmode"]): version_delay(slowdown=1)
 
  data = ""
@@ -2107,6 +2121,14 @@ def scroll_timed():
  while _tdiff(nxt, _ticks()) > 0: pass
  _sf["next"] = _tadd(nxt, period)
  _scroll_step()
+
+
+ _x = varinit.tg2.x
+ if _x > _sf.get("pw_x", _x): _sf["pw_due"] = True
+ _sf["pw_x"] = _x
+ if _x <= 0 and _sf.get("pw_due"):
+  _sf["pw_due"] = False
+  _power("measure")
 
 
 
