@@ -130,7 +130,7 @@ def _sig_bars(rssi):
 PAGE_TPL = """<!DOCTYPE html>
 <html{HTML_CLASS}><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=4">
-<title>{TITLE}</title><style>{CSS}</style></head><body>
+<title>{TITLE}</title>{CSS_LINK}<style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
 <div class="card signup-card" id="signup-card">
@@ -363,6 +363,14 @@ def skin_list_html():
 def html():
  import varinit, functions
  from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
+
+
+
+ try:
+  from web_interface import css_link
+  _sys_link = css_link(); _sys_css = ""
+ except ImportError:
+  _sys_link = ""; _sys_css = system_css()
  num = varinit.screen_selector
  s = varinit.settings
  stn = s["stations"][num]
@@ -757,7 +765,7 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
 
  _v = {
 
-"CSS": system_css() + css, "TITLE": tab_title(),
+"CSS_LINK": _sys_link, "CSS": _sys_css + css, "TITLE": tab_title(),
 "NAVBAR": navbar("Departures", app=True),
 "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
 "SIG_BARS": sig_bars,
