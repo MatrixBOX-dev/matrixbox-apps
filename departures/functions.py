@@ -166,6 +166,33 @@ def line_len():
 def _D():
     return dicts.language[varinit.settings["language"]]["display"]
 
+def own_no_dep():
+    # The own text for "No departures" (settings page, Advanced). "": the standard text is used.
+    return str(varinit.settings.get("no_more_departures") or "").strip()
+
+def no_dep_shown():
+    # As it is drawn: the own text exactly as typed, the standard one as every status text.
+    return own_no_dep() or status_text(_D()["no_more_departures"])
+
+def is_no_dep(s):
+    # A text that says there are no departures (the night count goes by it). A very short own
+    # text has to be the whole text: "-" is in many rows.
+    own = own_no_dep()
+    if not own: return _D()["no_more_departures"] in str(s)
+    return (own in str(s)) if len(own) > 3 else (str(s).strip() == own)
+
+# An own text wider than its row is wrapped (the standard text never is). The night count in
+# renderstring() goes by row: the first row of the wrapped text counts, the others are left out.
+_nodep_first, _nodep_rest = set(), set()
+
+def _nodep_wrapped(lines):
+    if len(lines) > 1:
+        _nodep_first.add(lines[0])
+        for l in lines[1:]: _nodep_rest.add(l)
+
+def nodep_reset():
+    _nodep_first.clear(); _nodep_rest.clear()
+
 def _plain_width(text, font, lower=False):
     total = 0
     for ch in text:
@@ -277,7 +304,8 @@ def _list_rows():
 
 def _wrap_text(text, width):
     # Words of a text over as many rows as needed for a width in pixels (current font).
-    if _D()["no_more_departures"] in str(text): return [str(text)]   # the night count looks for the whole phrase
+    _nd = is_no_dep(text)
+    if _nd and not own_no_dep(): return [str(text)]   # the night count looks for the whole phrase
     lines, cur = [], ""
     for word in str(text).split():
         trial = (cur + " " + word) if cur else word
@@ -285,6 +313,7 @@ def _wrap_text(text, width):
             lines.append(cur); cur = word
         else: cur = trial
     if cur: lines.append(cur)
+    if _nd: _nodep_wrapped(lines)
     return lines or [""]
 
 # ── Traffic disruption messages on the last row of the list ───────────────────────────────
@@ -580,8 +609,9 @@ def _msg_lines(text, mini, font, width):
         if mini: t = t.lower()
         return sum(font[c][0] if c in font else font["_"][0] for c in t)
     # "No departures" drives the night count in renderstring(), which looks for the whole
-    # phrase in one row: never split it.
-    if _D()["no_more_departures"] in str(text): return [str(text)]
+    # phrase in one row: never split it. (An own text is wrapped, see _nodep_wrapped.)
+    _nd = is_no_dep(text)
+    if _nd and not own_no_dep(): return [str(text)]
     lines, cur = [], ""
     for word in str(text).split():
         trial = (cur + " " + word) if cur else word
@@ -589,6 +619,7 @@ def _msg_lines(text, mini, font, width):
             lines.append(cur); cur = word
         else: cur = trial
     if cur: lines.append(cur)
+    if _nd: _nodep_wrapped(lines)
     return lines or [""]
 
 def draw_centered(texts, colors=None, top_min=0, _refresh=True):
@@ -778,7 +809,7 @@ def load_text():
             http,
             _logo,
             "",
-            status_text(_D()["no_more_departures"]) + " "*200,
+            no_dep_shown() + " "*200,
             dicts.language[settings["language"]]["display"]["check_connection"] + ": http://",
             "",
             dicts.language[settings["language"]]["display"]["_north_south"],
@@ -1490,7 +1521,7 @@ def merge_departures(nums):
         combined.extend(rows)
     if not combined:
         if fallback_msg: return fallback_msg
-        return _status(_D()["no_more_departures"])
+        return [["1", no_dep_shown(), "", "", ""]]
     if not varinit.settings["clocktime"]: combined = sort_by_minutes(combined)
     else: combined = sort_by_hours(combined)
     return combined[slice(varinit.settings["maxdest"])]
@@ -1772,7 +1803,8 @@ def _render_iter(res, _string, screen_partition = 0, min = 0, slow = 0, invertco
     if sys_msg: font_before = varinit.currentfont
     cls(_cls) if _cls else None
     #print("LEN: ", len(_string), _string, type(_string))
-    if dicts.language[varinit.settings["language"]]["display"]["no_more_departures"] in _string: varinit.shared["nightcount"] += 1 
+    if is_no_dep(_string) or str(_string).strip() in _nodep_first: varinit.shared["nightcount"] += 1 
+    elif str(_string).strip() in _nodep_rest: pass       # the other rows of a wrapped own "no departures" text
     elif str(_string).strip() in _fault_texts(): pass   # a fetch fault says nothing about departures: leave the night count alone
     else:
         varinit.shared["nightcount"] = 0
@@ -3343,7 +3375,7 @@ def _list_mode(mini=False, half=False):
             if int(record) > c._r: continue
             if not c.half and "str" in str(type(trainlist)): 
                 show_status(trainlist.strip())
-                if dicts.language[settings["language"]]["display"]["no_more_departures"] in trainlist: return time.monotonic()
+                if is_no_dep(trainlist): return time.monotonic()
                 if varinit.server_msg: return time.monotonic()   # a lasting server message: normal interval, not every 2 s
                 return time.monotonic() - varinit.updatedelay + 2
             elif "str" in str(type(trainlist)): 
