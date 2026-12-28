@@ -73,4 +73,6 @@
 "v1.055" : ["Advanced: \"No departures text\" is back. Type your own text for when the stop has no departures, for example \"Inga fler avgångar\"; it is shown exactly as typed, and wrapped over several rows if it is too wide. Leave it empty for the standard \"No departures...\""]
 ,
 "v1.056" : ["Settings page: about a quarter smaller, so it loads faster and needs less of the board's memory. The look it shares with the board's other pages is no longer sent with the page; the browser keeps it (needs system 1.081 or later; on an older system nothing changes)"]
+,
+"v1.057" : ["The board tidies its memory before every fetch of new departures (before: only when little was free). The memory in use no longer climbs as high between fetches, and the free memory stays in larger pieces, which the settings page needs to open"]
 }
