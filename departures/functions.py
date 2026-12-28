@@ -2602,13 +2602,14 @@ def intro_end():
         _sf["intro2"] = False; varinit.scroll2_on = False
         cls(varinit.top2); cls(varinit.bottom2)
 
-GC_LOW = 500000       # bytes free
-
 def tidy_memory():
-    # The memory's clean-up stops everything for up to 0.8 s. On its own it comes when the memory is
-    # full, at any moment. Called where a stop shows least (right before new departures are fetched
-    # or the settings page is built), it runs only when it would come soon anyway.
-    if gc.mem_free() < GC_LOW: gc.collect()
+    # The memory's clean-up, right before new departures are fetched or the settings page is built
+    # (where its stop shows least). Every time, since 1.057: the clean-up never moves what is kept,
+    # and new things go in above what was put in last until the next clean-up. Run only when little
+    # was free (below 500 KB, before 1.057), each fetch's departures ended up higher than the last,
+    # spread over the whole memory: after an hour 1.2 MB was free but no piece was larger than
+    # 150 KB (the settings page needs two of about 70 KB, and sometimes showed "short of memory").
+    gc.collect()
 
 def scroll_mode():
     # The start-up pages, and the first departures after a change of the settings (at once). In
