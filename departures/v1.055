@@ -69,4 +69,6 @@
 "v1.053" : ["Scroll view on a board whose LEDs are powered through the controller (a board the power check dimmed), every model: the scroll runs smoothly again. The system's power guard measured and redrew every frame; now it leaves the frames alone in the scroll view and measures only now and then: on a 2X when departures are fetched, on X and XL once per line when it has moved onto the screen, and when the colours change (needs system 1.067; on other boards nothing changes)"]
 ,
 "v1.054" : ["Settings page: under the operator a green, orange or red light shows how that operator's data is doing right now, with a sentence and since when if something is wrong (for example that the operator's server is not answering, or that live times are missing). Your browser reads it from our server when the page opens; an operator we know nothing about shows no light"]
+,
+"v1.055" : ["Advanced: \"No departures text\" is back. Type your own text for when the stop has no departures, for example \"Inga fler avgångar\"; it is shown exactly as typed, and wrapped over several rows if it is too wide. Leave it empty for the standard \"No departures...\""]
 }

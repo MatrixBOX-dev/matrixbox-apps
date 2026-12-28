@@ -218,6 +218,7 @@ PAGE_TPL = """<!DOCTYPE html>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">No departures text<br><small>Your own text for when the stop has no departures, shown exactly as typed. Example: Inga fler avgångar. Leave it empty for the standard "No departures...". At most 60 characters.</small></span><input type="text" id="no_more_departures" maxlength="60" class="form-control" style="width:160px;flex:none" value="{NO_DEP_VAL}" placeholder="No departures..." data-p="no_more_departures" data-e="change" data-enc="1"></div>
 <table id="skinlist" class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
 </details></div>
@@ -823,6 +824,7 @@ def html():
         "T_MINS": T["mins_label"],
         "HTML_CLASS": _html_cls(),
         "MINS_VAL": str(s["mins"]),
+        "NO_DEP_VAL": str(s.get("no_more_departures") or "").replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;"),
         "OPS_JSON": ops_json, "STN_JSON": stn_json,
         # Station search runs in the browser, straight against the data server (quicker than
         # through the board). Empty: the board searches, for skins with their own station search.

@@ -649,6 +649,14 @@
      "default": 0
     },
     {
+     "key": "no_more_departures",
+     "type": "text",
+     "label": "No departures text",
+     "max": 60,
+     "placeholder": "No departures...",
+     "hint": "Your own text for when the stop has no departures, shown exactly as typed. Leave it empty for the standard text."
+    },
+    {
      "key": "show_my_station",
      "type": "switch",
      "label": "Periodically show station name",

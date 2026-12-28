@@ -492,6 +492,7 @@ settingstxt = {"password": "none",
             "rt_indicator": 0, 
             "line_length": 3, 
             "mins":" min",      # "" on the XS board, see varinit
+            "no_more_departures":"",   # own text for "No departures" ("": the standard text)
             "msgs_color":"white",
 
             "sleep": 0,
