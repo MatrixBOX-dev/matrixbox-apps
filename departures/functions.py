@@ -2602,13 +2602,14 @@ def intro_end():
   _sf["intro2"] = False; varinit.scroll2_on = False
   cls(varinit.top2); cls(varinit.bottom2)
 
-GC_LOW = 500000
-
 def tidy_memory():
 
 
 
- if gc.mem_free() < GC_LOW: gc.collect()
+
+
+
+ gc.collect()
 
 def scroll_mode():
 
