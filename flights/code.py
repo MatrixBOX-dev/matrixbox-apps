@@ -13,6 +13,10 @@ def asleep(): return _sched is not None and _sched.dark()
 from web_interface import navbar as web_navbar, css as web_css, _html_cls
 
 
+try: from web_interface import css_link as web_css_link
+except ImportError: web_css_link = None
+
+
 
 
 
@@ -1642,7 +1646,7 @@ for c in sorted(COUNTRIES, key=lambda c: COUNTRIES[c][0]))
  return ("<!DOCTYPE html><html lang=\"en\"" + _html_cls() + "><head><meta charset=\"UTF-8\">"
 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
 "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/system/favicon.svg?v=4\">"
-"<title>Flights</title><style>" + web_css() + "</style></head><body>"
+"<title>Flights</title>" + (web_css_link() if web_css_link else "<style>" + web_css() + "</style>") + "</head><body>"
 + web_navbar("Flights", app=True) + "<div class=\"page\">"
 + body + "</div></body></html>")
 
