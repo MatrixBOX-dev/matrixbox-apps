@@ -106,10 +106,12 @@ LAYER_C = {"#": C_MAIN, "y": C_HI, "b": C_ACC}       # icon parts: cloud, sun/li
 try:
     with open(CFG_FILE) as f: cfg = json.loads(f.read())
 except: cfg = {}
-if cfg and cfg.get("bscale") != 10 and "brightness" in cfg: cfg["brightness"] = min(10, cfg["brightness"] * 2)   # v0.1 used 1-5
-cfg["bscale"] = 10
+# The app had a Brightness bar of its own until 1.019 (1-10, 2 unless changed). How bright the display is,
+# is the system's Brightness setting since system 1.078, and the colours here are fixed at what 2 was.
+cfg.pop("brightness", None)
+cfg.pop("bscale", None)
+BRIGHT = 0.2
 cfg.setdefault("scheme", "candy")
-cfg.setdefault("brightness", 2)       # 1-10 (the page has a slider)
 cfg.pop("lang", None)
 cfg.pop("clock", None)                  # (an old setting; the digital clock is always Segment)
 cfg.setdefault("face", "digital")       # clock page: "digital" (Segment digits), "analog" (round dial) or "rect" (square dial)
@@ -165,15 +167,15 @@ LEVELS = (1 << getattr(load_screen, "_bit_depth", 4)) - 1
 def _scale(rgb24, k=1.0):
     """A scheme colour is written as it should LOOK. LEDs give light in straight proportion to the
     number, and eyes do not see it that way (half the number looks almost as bright as full), so
-    the colour is gamma-corrected, dimmed by the brightness setting, and rounded to the panel's
+    the colour is gamma-corrected, dimmed to the app's brightness (BRIGHT), and rounded to the panel's
     own steps here, where the app can still keep a colour's hue and not the panel's rounding."""
-    b = min(10, max(1, int(cfg["brightness"]))) / 10 * k
+    b = BRIGHT * k
     return _levels([(((rgb24 >> s) & 255) / 255) ** 2.2 * b for s in (16, 8, 0)], True)
 
 def _led(rgb):
     """A colour of the weather scene. These come from the Weather app, where they are written as
-    LED values (120 = that app's white), so they get no gamma: only the brightness setting."""
-    b = min(10, max(1, int(cfg["brightness"]))) / 10
+    LED values (120 = that app's white), so they get no gamma: only the app's brightness (BRIGHT)."""
+    b = BRIGHT
     return _levels([min(1.0, v / 120 * b) for v in rgb])
 
 def _levels(lin, hue=False):
@@ -1396,7 +1398,6 @@ def _apply(q):
     # One or more changes, as the page sends them (all values text). Answers {"ok": ..} or {"error": ..}.
     pal = refetch = False
     if "scheme" in q and q["scheme"] in SCHEMES: cfg["scheme"] = q["scheme"]; pal = True
-    if "brightness" in q: cfg["brightness"] = _int(q["brightness"], 1, 10, 2); pal = True
     if q.get("face") in ("digital", "analog", "rect"): cfg["face"] = q["face"]
     if "fn" in q and q["fn"] in ("clock", "stopwatch", "countdown"):
         cfg["clock_fn"] = q["fn"]; sw_reset()
@@ -1519,7 +1520,7 @@ def _app_settings_set(key, value):
         _apply({"preset": str(value).strip()})
     elif key in _CLOCK_SWITCHES:
         _apply({_CLOCK_SWITCHES[key]: "1" if value else "0"})
-    elif key in ("scheme", "brightness", "face", "secs", "wx_src"):
+    elif key in ("scheme", "face", "secs", "wx_src"):
         answer = _apply({key: str(value)})
         if "error" in answer: return answer["error"]
         if cfg[key] != value: return "Not accepted"

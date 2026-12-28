@@ -36,8 +36,6 @@
 <div class="seg" id="face"></div>
 <label style="margin-top:14px">Colours</label>
 <div class="schemes" id="schemes"></div>
-<label style="margin-top:14px">Brightness <span class="lbl-note" id="bval"></span></label>
-<input type="range" id="bright" min="1" max="10" step="1" class="slider">
 </div>
 
 <div class="card">
@@ -133,7 +131,6 @@ function tick(){fetch("/settings").then(function(r){return r.json()}).then(funct
  document.getElementById("tval").textContent=d.timer_text||"";document.getElementById("tstate").textContent=d.timer_state||"";
  document.getElementById("tgo").textContent=d.timer_state==="Running"?"Pause":"Start"}).catch(function(){})}
 setInterval(tick,2000);
-var br=document.getElementById("bright");br.oninput=function(){document.getElementById("bval").textContent=br.value+" / 10"};br.onchange=function(){p("brightness="+br.value)};
 var SUG=[],sel=-1,tmr=0,cityIn=document.getElementById("city"),sg=document.getElementById("sugg");
 function showSug(){sg.innerHTML=SUG.map(function(r,i){return '<div data-i="'+i+'"'+(i===sel?' class="act"':'')+'>'+esc(r.name)+'<small>'+esc([r.admin1,r.country].filter(Boolean).join(", "))+'</small></div>'}).join("");sg.style.display=SUG.length?"block":"none";
  sg.querySelectorAll("div").forEach(function(d){d.onmousedown=function(e){e.preventDefault();pick(SUG[+d.getAttribute("data-i")])}})}
@@ -165,7 +162,7 @@ evBox.onblur=function(){var t=evBox.value;if(t===evSaved)return;
  fetch("/events",{method:"POST",body:t}).then(function(r){if(!r.ok)throw 0;evSaved=t;document.getElementById("evinfo").textContent="Saved."}).catch(fail)};
 evBox.oninput=function(){document.getElementById("evinfo").textContent="Saved when you leave the box."};
 function loadSettings(){fetch("/settings").then(function(r){return r.json()}).then(function(d){CFG=d;drawPages();drawSchemes();
- setOn("secs_",d.secs);setOn("face_",d.face);setOn("fn_",d.clock_fn);br.value=d.brightness;br.oninput();
+ setOn("secs_",d.secs);setOn("face_",d.face);setOn("fn_",d.clock_fn);
  OPTS.forEach(function(o){document.getElementById(o[2]).checked=!!d[o[1]]});
  document.getElementById("l_seconds").style.display=d.seconds_ok===false?"none":"";
  if(document.activeElement.id!=="preset")document.getElementById("preset").value=fmtPreset(d.preset_ms);
