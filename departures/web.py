@@ -130,7 +130,7 @@ def _sig_bars(rssi):
 PAGE_TPL = """<!DOCTYPE html>
 <html{HTML_CLASS}><head><meta name="viewport" content="width=device-width,initial-scale=1" charset="UTF-8">
 <link rel="icon" type="image/svg+xml" href="/system/favicon.svg?v=4">
-<title>{TITLE}</title><style>{CSS}</style></head><body>
+<title>{TITLE}</title>{CSS_LINK}<style>{CSS}</style></head><body>
 {NAVBAR}
 <div class="page">
 <div class="card signup-card" id="signup-card">
@@ -363,6 +363,14 @@ def skin_list_html():
 def html():
     import varinit, functions
     from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
+    # The system stylesheet (19 KB; it includes the shared navbar's rules). System 1.081 and later
+    # serve it as a file the browser keeps, and the page only links to it: 19 KB less to build in
+    # memory and to send. An older system has no such file, so there it is pasted in as before.
+    try:
+        from web_interface import css_link
+        _sys_link = css_link(); _sys_css = ""
+    except ImportError:
+        _sys_link = ""; _sys_css = system_css()
     num = varinit.screen_selector
     s = varinit.settings
     stn = s["stations"][num]
@@ -756,8 +764,8 @@ def html():
 
     # build page using pre-split template (single pass, no scanning)
     _v = {
-        # The system stylesheet (it includes the shared navbar's rules), then this app's own.
-        "CSS": system_css() + css, "TITLE": tab_title(),
+        # The system stylesheet (linked or pasted in, see above), then this app's own.
+        "CSS_LINK": _sys_link, "CSS": _sys_css + css, "TITLE": tab_title(),
         "NAVBAR": navbar("Departures", app=True),
         "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
         "SIG_BARS": sig_bars,
