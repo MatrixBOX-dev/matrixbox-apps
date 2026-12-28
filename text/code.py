@@ -24,6 +24,12 @@ rf_group = load_screen.rf_group
 tile_groupgroup = load_screen.tile_groupgroup
 
 
+
+
+
+_hold = getattr(display, "hold", None)
+if _hold: _hold(True)
+
 exit = False
 
 
