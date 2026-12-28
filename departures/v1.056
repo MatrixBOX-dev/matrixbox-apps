@@ -71,4 +71,6 @@
 "v1.054" : ["Settings page: under the operator a green, orange or red light shows how that operator's data is doing right now, with a sentence and since when if something is wrong (for example that the operator's server is not answering, or that live times are missing). Your browser reads it from our server when the page opens; an operator we know nothing about shows no light"]
 ,
 "v1.055" : ["Advanced: \"No departures text\" is back. Type your own text for when the stop has no departures, for example \"Inga fler avgångar\"; it is shown exactly as typed, and wrapped over several rows if it is too wide. Leave it empty for the standard \"No departures...\""]
+,
+"v1.056" : ["Settings page: about a quarter smaller, so it loads faster and needs less of the board's memory. The look it shares with the board's other pages is no longer sent with the page; the browser keeps it (needs system 1.081 or later; on an older system nothing changes)"]
 }
