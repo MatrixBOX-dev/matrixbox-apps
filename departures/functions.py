@@ -498,10 +498,19 @@ def ticker_reset():
  _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False; _ticker["ad_on"] = False
  ticker_hide()
 
+_ticker_set = None
+
 def ticker_color():
+
+
+ global _ticker_set
  try:
   c = varinit.settings.get("msgs_color", "white")
-  varinit.ticker_palette[1] = {"white": varinit.palette[8], "gray": varinit.palette[2], "amber": varinit.palette[9]}.get(c, varinit.palette[1])
+  f = int(varinit.settings["brightness"]) + 1
+  col = {"white": (100,100,100), "gray": (32,32,32), "amber": (f*40,f*20,0)}.get(c, (f*50,f*20,0))
+  if col == _ticker_set: return
+  varinit.ticker_palette[1] = col
+  _ticker_set = col
  except: pass
 
 def _ticker_fetch():
@@ -816,23 +825,36 @@ dicts.language[settings["language"]]["display"]["_north_south"],
 dicts.language[settings["language"]]["display"]["_north"],
 dicts.language[settings["language"]]["display"]["_south"]]
 
+_colours_set = None
+
 def colors():
+
+
+
+
+
+
+ global _colours_set
  varinit.group.hidden = False
  factor = int(varinit.settings["brightness"])+1
 
 
  _color = (factor*50,factor*20,0)
- varinit.palette[1] = _color
 
  _amber = (factor*40,factor*20,0)
- varinit.palette[9] = _amber
- ticker_color()
 
- try: varinit.dest_palette[1] = {"white": (100,100,100), "gray": (32,32,32), "amber": _amber}.get(varinit.settings.get("dest_color"), _color)
+ _dest = {"white": (100,100,100), "gray": (32,32,32), "amber": _amber}.get(varinit.settings.get("dest_color"), _color)
+ _now = (_color, _amber, _dest)
+ ticker_color()
+ if _now == _colours_set: return
+ _colours_set = _now
+ varinit.palette[1] = _color
+ varinit.palette[9] = _amber
+ try: varinit.dest_palette[1] = _dest
  except: pass
  try:
   varinit.overlay_palette[1] = _color
-  varinit.overlay_palette[2] = varinit.palette[2]
+  varinit.overlay_palette[2] = (32,32,32)
   varinit.overlay_palette[9] = _amber
  except: pass
  _power("measure")
@@ -923,6 +945,8 @@ def scan():
  return(netlist)
 
 def disp_init():
+ global _colours_set, _ticker_set
+ _colours_set = _ticker_set = None
  varinit.tg1, varinit.tg2 = displayio.TileGrid(top, pixel_shader=palette), displayio.TileGrid(bottom, pixel_shader=palette)
  varinit.tg3 = displayio.TileGrid(topbottom, pixel_shader=palette)
  varinit.group = displayio.Group()
@@ -3394,6 +3418,10 @@ def _list_mode(mini=False, half=False):
 
  except Exception as e: print("ERROR ", e)
  _scroll_resume()
+
+
+
+ _power("measure")
  refresh()
 
  return time.monotonic()
