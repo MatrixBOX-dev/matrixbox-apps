@@ -127,7 +127,10 @@ cfg.setdefault("bar_color", "darkred")  # header background
 cfg.setdefault("body_color", "grey")  # the text under a headline
 cfg.setdefault("summary", 2)          # paragraphs of text shown under each headline: 0 to 3
 cfg.setdefault("speed", 5)
-cfg.setdefault("brightness", 1)
+# The app had a Brightness bar of its own until 1.011 (1-5, 1 unless changed). How bright the display is,
+# is the system's Brightness setting since system 1.078, and the colours here are fixed at what 1 was.
+cfg.pop("brightness", None)
+BRIGHT = 0.2
 if "pause" in cfg:                    # v0.2: a feed stop on/off
     cfg.setdefault("stop", 3 if cfg.pop("pause") else 0)
 cfg.setdefault("stop", 3)             # seconds a headline stands still (feed at the top, list before it scrolls)
@@ -173,7 +176,7 @@ def enabled_sources():
 # -- PALETTE -------------------------------------------------------------------
 # Colours to choose on the web page: headlines, the text under them, source names,
 # other text (clock, age).
-# The age is drawn in a dimmer shade of the text colour. Brightness 1-5 scales them all.
+# The age is drawn in a dimmer shade of the text colour. BRIGHT scales them all.
 # C_SRC: header text (source, age); C_BAR: header background; C_AGE: the age beside a
 # headline in List and Ticker (a dimmer header text)
 C_BLACK, C_HL, C_SRC, C_BAR, C_AGE, C_DIM, C_BODY, C_ORANGE = 0, 1, 2, 3, 4, 5, 6, 7
@@ -188,7 +191,7 @@ BAR_COLORS = {"darkred": (120, 0, 0), "red": (220, 20, 10), "orange": (200, 70, 
 COLOR_KEYS = ("hl_color", "src_color", "body_color")
 
 def _scale(rgb, k=1.0):
-    b = min(5, max(1, int(cfg.get("brightness", 3)))) / 5 * k
+    b = BRIGHT * k
     out = [int(v * b) for v in rgb]
     # the brightest channel never drops below the panel's lowest step, or a dim colour would go
     # dark; the others are scaled with it (raising each one would change the hue)
@@ -1084,8 +1087,6 @@ def _apply(q):
     if "bar_color" in q and q["bar_color"] in BAR_COLORS:
         cfg["bar_color"] = q["bar_color"]; pal = True
     if "speed" in q: cfg["speed"] = _int(q["speed"], 1, 5, 3)
-    if "brightness" in q:
-        cfg["brightness"] = _int(q["brightness"], 1, 5, 3); pal = True
     if "interval" in q: cfg["interval"] = _int(q["interval"], 2, 120, 10)
     if "per_source" in q:
         cfg["per_source"] = _int(q["per_source"], 1, 15, 5); refetch = True
