@@ -23,7 +23,7 @@ matrix = load_screen.matrix
 rf_group = load_screen.rf_group
 tile_groupgroup = load_screen.tile_groupgroup
 
-microcontroller.cpu.frequency = 240000000
+
 exit = False
 
 # the screen as it is turned (settings width/height are the panels: they don't swap at 90/270)
