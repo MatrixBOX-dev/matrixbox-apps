@@ -492,6 +492,7 @@ settingstxt = {"password": "none",
 "rt_indicator": 0,
 "line_length": 3,
 "mins":" min",
+"no_more_departures":"",
 "msgs_color":"white",
 
 "sleep": 0,

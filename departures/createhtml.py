@@ -448,6 +448,14 @@ def _page_get(request):
   except Exception as e:
    print(e)
   return (200, {}, "")
+ elif "no_more_departures" in request.params:
+
+  t = dicts.url_decode(str(request.params["no_more_departures"]))
+  varinit.settings["no_more_departures"] = " ".join(t.split())[:60]
+  functions.nodep_reset()
+  varinit.text = functions.load_text()
+  functions.switch(_screen=False)
+  return (200, {}, "")
  elif "mins" in request.params:
   varinit.settings["mins"] = str(request.params["mins"])
   varinit.settings["mins"] = dicts.url_decode(varinit.settings["mins"])
@@ -698,6 +706,7 @@ def _set_day(day, v):
 
 _VIA_PAGE = {
 "mins": lambda v: {"mins": _enc(str(v)[:5])},
+"no_more_departures": lambda v: {"no_more_departures": _enc(str(v)[:60])},
 "line_color": lambda v: {"line_color": str(v)},
 "mins_color": lambda v: {"mins_color": str(v)},
 "long": lambda v: {"width": "xl" if int(v) == 1 else "x"},
