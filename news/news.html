@@ -43,8 +43,6 @@
 <label style="margin-top:8px">Scroll speed</label>
 <div class="range-wrap"><input type="range" id="spd" min="1" max="5" step="1" oninput="rv('spd_v',this.value)" onchange="p('speed='+this.value).catch(function(){})"><span class="range-val" id="spd_v">3</span></div>
 <div class="cap"><span>Slow</span><span>Fast</span></div>
-<label style="margin-top:12px">Brightness</label>
-<div class="range-wrap"><input type="range" id="bri" min="1" max="5" step="1" oninput="rv('bri_v',this.value)" onchange="p('brightness='+this.value).catch(function(){})"><span class="range-val" id="bri_v">3</span></div>
 </div>
 
 <div class="card">
@@ -185,7 +183,6 @@ setOn("n",d.per_source);setOn("i",d.interval);
  setOn("s_",d.summary||0);
  document.getElementById("age").checked=d.age!==0;
  document.getElementById("spd").value=d.speed;rv("spd_v",d.speed);
- document.getElementById("bri").value=d.brightness;rv("bri_v",d.brightness);
  var tz=-new Date().getTimezoneOffset();if(tz!==d.tz)p("tz="+tz).catch(function(){});
 }).catch(function(){})}
 loadSettings();ls();lh();setInterval(lh,30000);

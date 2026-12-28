@@ -1,6 +1,6 @@
 {
   "description": "News headlines from around the world, scrolling on the board like a news feed",
-  "system": "1.059",
+  "system": "1.078",
   "fonts": ["bold", "compact"],
   "v1.002": ["The fonts (Bold and Compact) are downloaded when they are missing, from matrixbox-fonts, so a board without them (or without its /fonts folder) still shows the news in those fonts"],
   "v1.001": ["First release: news headlines with the start of each story, from 28 sources in Sweden, Europe and the world, or your own RSS feeds", "Two views: Feed (each story scrolls up and stops for a moment) and Ticker (headlines run sideways)", "Each story has a header with the source and how old it is", "Choose fonts for headlines and for the text under them, up to 3 paragraphs of text, stop time, speed and brightness", "Every setting saves itself when you change it"],
@@ -12,5 +12,6 @@
   "v1.008": ["News draws with the system's shared drawing instead of its own copy: the app is smaller and looks the same (needs system 1.057)"],
   "v1.009": ["Nothing is fetched from the internet while the display on/off schedule in the board's Settings (system 1.056) keeps the display off; when the display comes back on, fresh data is fetched right away"],
   "v1.010": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Feed or ticker is chosen on the app's page"],
-  "v1.011": ["Two quick presses on the button change between Feed and Ticker. One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"]
+  "v1.011": ["Two quick presses on the button change between Feed and Ticker. One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"],
+  "v1.012": ["The app's own Brightness bar is gone: how bright the display is, is now one setting for the whole board, in the board's menu and in Settings (needs system 1.078). The app's colours are as bright as its bar was at 1, where it stood unless you had moved it"]
 }
