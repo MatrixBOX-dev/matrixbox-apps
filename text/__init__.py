@@ -1,5 +1,7 @@
 from __main__ import *
 ampule.routes.clear()
+# The processor at the system's normal speed (until 1.111 code.py set 240 MHz).
+microcontroller.cpu.frequency = 160000000
 # Needs bit_depth=5 for a much wider range of custom text colors (vs. the
 # shared default of 4) -- this rebuilds the matrix/display, so it has to
 # happen before code.py (imported below) touches display/window/palette.

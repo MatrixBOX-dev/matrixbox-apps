@@ -23,6 +23,12 @@ matrix = load_screen.matrix
 rf_group = load_screen.rf_group
 tile_groupgroup = load_screen.tile_groupgroup
 
+# No power guard work in this app (1.112). On a board with a power budget the guard measured
+# every frame before showing it, and every animation stuttered. In the guard's hold mode
+# (system 1.067) frames go straight to the panel, and this app never asks it to measure,
+# so nothing here is measured or dimmed. Other boards and older systems have no hold().
+_hold = getattr(display, "hold", None)
+if _hold: _hold(True)
 
 exit = False
 
