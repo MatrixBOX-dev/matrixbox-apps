@@ -75,4 +75,6 @@
 "v1.056" : ["Settings page: about a quarter smaller, so it loads faster and needs less of the board's memory. The look it shares with the board's other pages is no longer sent with the page; the browser keeps it (needs system 1.081 or later; on an older system nothing changes)"]
 ,
 "v1.057" : ["The board tidies its memory before every fetch of new departures (before: only when little was free). The memory in use no longer climbs as high between fetches, and the free memory stays in larger pieces, which the settings page needs to open"]
+,
+"v1.058" : ["Fixed on a board whose LEDs get their power through the controller: the list no longer lights up at full brightness for half a second each time new departures are fetched. The app set its colours again for every row it drew, which undid the board's dimming for a moment"]
 }

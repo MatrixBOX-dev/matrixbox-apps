@@ -498,10 +498,19 @@ def ticker_reset():
     _ticker["msgs"] = []; _ticker["idx"] = 0; _ticker["fetched"] = -100000; _ticker["loaded"] = False; _ticker["ad_on"] = False
     ticker_hide()
 
+_ticker_set = None      # the ticker's colour as last set here (disp_init, which makes its palette, clears it)
+
 def ticker_color():
+    # Set only when it is another colour than last time, and from the app's own colours, not read
+    # back from the palette (see colors()).
+    global _ticker_set
     try:
         c = varinit.settings.get("msgs_color", "white")
-        varinit.ticker_palette[1] = {"white": varinit.palette[8], "gray": varinit.palette[2], "amber": varinit.palette[9]}.get(c, varinit.palette[1])
+        f = int(varinit.settings["brightness"]) + 1
+        col = {"white": (100,100,100), "gray": (32,32,32), "amber": (f*40,f*20,0)}.get(c, (f*50,f*20,0))
+        if col == _ticker_set: return
+        varinit.ticker_palette[1] = col
+        _ticker_set = col
     except: pass
 
 def _ticker_fetch():
@@ -816,23 +825,36 @@ def load_text():
             dicts.language[settings["language"]]["display"]["_north"],
             dicts.language[settings["language"]]["display"]["_south"]]
 
+_colours_set = None     # the colours colors() set last (disp_init, which makes new palettes, clears it)
+
 def colors():
+    # Called for every row that is drawn (renderstring -> nightcheck -> lights). The colours are
+    # set only when they are other colours than last time (a setting was changed), since 1.058.
+    # The system's Brightness dims by changing the palettes' colours (system 1.078). Setting a
+    # colour again undid that until the system looked again, which it does between two turns of
+    # the main loop: on a board whose LEDs get their power through the controller the list was
+    # at full brightness for the half second of every fetch.
+    global _colours_set
     varinit.group.hidden = False
     factor = int(varinit.settings["brightness"])+1
     # One text tone, orange. (The "Text tone" choice is gone from the settings page; boards that
     # saved yellow or white get orange. Destination, line ID and minutes have colours of their own.)
     _color = (factor*50,factor*20,0)
-    varinit.palette[1] = _color
     # Amber: the colour of the old "Text tone" yellow, a choice in every colour setting
     _amber = (factor*40,factor*20,0)
-    varinit.palette[9] = _amber
-    ticker_color()
     # destination names that scroll are drawn in a layer of their own, with this one colour
-    try: varinit.dest_palette[1] = {"white": (100,100,100), "gray": (32,32,32), "amber": _amber}.get(varinit.settings.get("dest_color"), _color)
+    _dest = {"white": (100,100,100), "gray": (32,32,32), "amber": _amber}.get(varinit.settings.get("dest_color"), _color)
+    _now = (_color, _amber, _dest)
+    ticker_color()
+    if _now == _colours_set: return
+    _colours_set = _now
+    varinit.palette[1] = _color
+    varinit.palette[9] = _amber
+    try: varinit.dest_palette[1] = _dest
     except: pass
     try:
         varinit.overlay_palette[1] = _color
-        varinit.overlay_palette[2] = varinit.palette[2]
+        varinit.overlay_palette[2] = (32,32,32)     # (palette[2], see disp_init; not read back: it may be dimmed)
         varinit.overlay_palette[9] = _amber
     except: pass
     _power("measure")           # (scroll view: new colours, the power guard sets its dimming anew)
@@ -923,6 +945,8 @@ def scan():
     return(netlist)
 
 def disp_init():
+    global _colours_set, _ticker_set
+    _colours_set = _ticker_set = None       # new palettes: colors() sets every colour again
     varinit.tg1, varinit.tg2 = displayio.TileGrid(top, pixel_shader=palette), displayio.TileGrid(bottom, pixel_shader=palette)
     varinit.tg3 = displayio.TileGrid(topbottom, pixel_shader=palette)
     varinit.group = displayio.Group()
@@ -3394,6 +3418,10 @@ def _list_mode(mini=False, half=False):
 
     except Exception as e: print("ERROR ", e)
     _scroll_resume()
+    # The power guard (see _power) measures the new list here, drawn but not shown yet: it is
+    # dimmed as much as this list needs before it is seen. (Until 1.057 colors() measured at
+    # every row.)
+    _power("measure")
     refresh()
 
     return time.monotonic()
