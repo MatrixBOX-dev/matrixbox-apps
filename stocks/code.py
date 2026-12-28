@@ -38,7 +38,6 @@ cfg.setdefault("border_color", "#5a5a66")
 cfg.setdefault("scroll_speed", 3)
 cfg.setdefault("list_speed", 3)
 cfg.setdefault("scale", 1)
-cfg.setdefault("brightness", 5)     # 1-5, 5 = full
 cfg.setdefault("graph_dwell", 8)    # seconds each stock stays in the graph
 GRAPH_DWELLS = (5, 8, 15, 30)
 
@@ -63,11 +62,10 @@ def _border_rgb():
     return (90, 90, 102)
 
 def _dim(rgb):
-    """A colour scaled by the brightness setting (1-5, 5 = as designed). The brightest channel never
-    drops below the panel's lowest step, or a dim colour would go dark; the others are scaled with it."""
-    try: b = min(5, max(1, int(cfg.get("brightness", 5)))) / 5
-    except: b = 1
-    out = [int(v * b) for v in rgb]
+    """A colour as the panel can show it. The brightest channel never is below the panel's lowest
+    step, or a dim colour would go dark; the others are scaled with it. (How bright the display is,
+    is the system's Brightness setting since system 1.078; until 0.948 this app had its own bar.)"""
+    out = [int(v) for v in rgb]
     m = max(out)
     if 0 < m < 16: out = [v * 16 // m for v in out]
     # At bit depth 4 (a 2X since system 1.049) every channel below 16 is off, so a dark grey
@@ -820,11 +818,6 @@ def _apply(params):
         except: pass
         _set_scale()
         rebuild = True
-    if "brightness" in params:
-        try: cfg["brightness"] = min(5, max(1, int(params["brightness"])))
-        except: pass
-        _setup_palette()      # only the colours change, nothing is drawn again
-        display.refresh()
     if "mode" in params and params["mode"] in ("scroll", "list", "graph"):
         cfg["mode"] = params["mode"]
         rebuild = True
@@ -887,7 +880,7 @@ def _app_settings_set(key, value):
             if answer != "ok": return sym + ": " + _ADD_ERRORS.get(answer, answer)
         return None
     if key == "border_color": answer = _apply({key: value[1:]})
-    elif key in ("mode", "graph_range", "font", "scale", "brightness", "scroll_speed", "list_speed", "interval", "border", "background", "graph_dwell"):
+    elif key in ("mode", "graph_range", "font", "scale", "scroll_speed", "list_speed", "interval", "border", "background", "graph_dwell"):
         answer = _apply({key: str(int(value) if isinstance(value, bool) else value)})
     else: return "Not a setting of this app"
     if answer != "ok": return answer
