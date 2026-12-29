@@ -388,7 +388,8 @@ except OSError:
 
 
 def _safe_name(name):
-    return "".join(c for c in name if c.isalnum() or c in "_-")[:20]
+    # (isalpha/isdigit: the boards have no str.isalnum, so every Save, Load and Delete failed here)
+    return "".join(c for c in name if c.isalpha() or c.isdigit() or c in "_-")[:20]
 
 
 @ampule.route("/saves", method="GET")
