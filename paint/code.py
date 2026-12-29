@@ -377,14 +377,19 @@ def paint_text(request):
 
 
 SAVE_DIR = "saves"
+
 try:
- os.mkdir(SAVE_DIR)
-except:
- pass
+ os.stat(SAVE_DIR)
+except OSError:
+ try:
+  os.mkdir(SAVE_DIR)
+ except Exception:
+  pass
 
 
 def _safe_name(name):
- return "".join(c for c in name if c.isalnum() or c in "_-")[:20]
+
+ return "".join(c for c in name if c.isalpha() or c.isdigit() or c in "_-")[:20]
 
 
 @ampule.route("/saves", method="GET")
@@ -405,8 +410,11 @@ def paint_save(request):
   name = _safe_name(data["name"])
   if not name:
    return (400, {}, "bad name")
+
+
+  _text = json.dumps({"w": w, "h": h, "d": _grid_rows()})
   with open(SAVE_DIR + "/" + name + ".json", "w") as f:
-   json.dump({"w": w, "h": h, "d": _grid_rows()}, f)
+   f.write(_text)
  except Exception as e:
   print("save err:", e)
   return (500, {}, str(e))

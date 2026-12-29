@@ -1584,12 +1584,19 @@ while load_settings.app_running:
  if sec != last_sec:
   last_sec = sec
   hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
-  if cfg["secs"] and now - state["since"] >= hold and sum(cfg["pages"]) > 1:
+  _one = sum(cfg["pages"]) <= 1
+  if cfg["secs"] and now - state["since"] >= hold and not _one:
    if now - weather["last"] >= WX_MIN:
     fetch_weather()
    if now - state.get("synced", 0) >= 6 * 3600 and sync_time(): state["synced"] = now
    next_page()
   else:
    redraw(); display.refresh()
-  if not cfg["secs"] and now - weather["last"] >= WX_MIN: fetch_weather()
+
+
+  if not cfg["secs"] or _one:
+   if now - weather["last"] >= WX_MIN: fetch_weather()
+   if now - state.get("synced", 0) >= 6 * 3600 and now - state.get("sync_try", 0) >= 600:
+    state["sync_try"] = now
+    if sync_time(): state["synced"] = now
  time.sleep(0.005)

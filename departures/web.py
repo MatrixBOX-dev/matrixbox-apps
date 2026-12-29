@@ -34,6 +34,13 @@ def _ascii_word(text):
  out.append(text[start:])
  return "".join(out)
 
+def _attr(text):
+
+
+
+ return str(text).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _opt(val, cur, label):
  s = " selected" if str(val) == str(cur) else ""
  return "<option value='" + str(val) + "'" + s + ">" + label + "</option>"
@@ -202,7 +209,7 @@ PAGE_TPL = """<!DOCTYPE html>
 {SHOW_LINE_ID_CHK}
 {DEST_SCROLL_CHK}
 {CLOCKTIME_CHK}
-<div class="toggle-row nb"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows. At most 5 characters.</small></span><input type="text" id="mins" maxlength="5" class="form-control" style="width:160px" placeholder="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
+<div class="toggle-row nb"><span class="toggle-label">{T_MINS}<br><small>The text after the number of minutes. "min" is standard on the bigger boards; on the XS, leave it empty so only the number shows. At most 5 characters.</small></span><input type="text" id="mins" maxlength="5" class="form-control" style="width:160px" value="{MINS_VAL}" data-p="mins" data-e="blur" data-enc="1"></div>
 {ALIGN_ROW}
 {RT_INDICATOR_CHK}
 
@@ -215,9 +222,9 @@ PAGE_TPL = """<!DOCTYPE html>
 <summary>{T_ADVANCED}</summary>
 <div class="toggle-row"><span class="toggle-label">{T_ROTATION}</span><button type="button" class="btn btn-sm btn-dark" data-u="/?rotate=1" data-reload="1"><svg width="16" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M14 4.5A5 5 0 1 0 15 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M15 1.5v3.5h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Rotate</button></div>
 <div class="toggle-row"><span class="toggle-label">{T_LINE_LENGTH}<br><small>{T_LINE_LENGTH_HELP}</small></span><input type="text" id="line_length" class="form-control" style="width:80px" placeholder="{LINE_LENGTH_VAL}" data-p="line_length" data-e="blur"></div>
-<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" placeholder="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
-<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" placeholder="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
-<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" placeholder="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">{T_SHOW_LINES}<br><small>Line numbers separated by commas. All other lines are hidden. Typing here replaces the saved list; leave it empty to show every line again. Example: 4, 17, 55</small></span><input type="text" id="show_lines" class="form-control" style="width:160px;flex:none" value="{SHOW_LINES_VAL}" data-p="show_lines" data-e="blur"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Remove from destination names<br><small>Text to cut from destination names. Separate several with commas, no quote marks. Upper and lower case must match. Typing here replaces the saved list. Example: Brandenburg an der Havel, Brandenburg</small></span><input type="text" id="strip_dest" class="form-control" style="width:160px;flex:none" value="{STRIP_DEST_VAL}" data-p="strip_dest" data-e="blur" data-enc="1"></div>
+<div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">Destination abbreviations<br><small>Short forms used only when a name is too long to fit. Write Long=Short, separated by commas. Upper and lower case must match. Typing here replaces the saved list. Example: Hauptbahnhof=Hbf, Flughafen=Flugh.</small></span><input type="text" id="dest_abbrev" class="form-control" style="width:160px;flex:none" value="{DEST_ABBREV_VAL}" data-p="dest_abbrev" data-e="blur" data-enc="1"></div>
 <div class="toggle-row" style="align-items:flex-start"><span class="toggle-label">No departures text<br><small>Your own text for when the stop has no departures, shown exactly as typed. Example: Inga fler avgångar. Leave it empty for the standard "No departures...". At most 60 characters.</small></span><input type="text" id="no_more_departures" maxlength="60" class="form-control" style="width:160px;flex:none" value="{NO_DEP_VAL}" placeholder="No departures..." data-p="no_more_departures" data-e="change" data-enc="1"></div>
 <table id="skinlist" class="noline" style="width:100%">{SKIN_DELETE_SECTION}</table>
 {DNS_SECTION}
@@ -360,7 +367,8 @@ def skin_list_html():
 )
  return ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + rows) if rows else ""
 
-def html(nav=None):
+def html(nav=None, pre=None):
+
 
  import varinit, functions
  from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
@@ -369,7 +377,7 @@ def html(nav=None):
 
  try:
   from web_interface import css_link
-  _sys_link = css_link(); _sys_css = ""
+  _sys_link = pre["link"] if pre and "link" in pre else css_link(); _sys_css = ""
  except ImportError:
   _sys_link = ""; _sys_css = system_css()
  num = varinit.screen_selector
@@ -605,7 +613,7 @@ def html(nav=None):
 '<tr><td><b>DLR message dwell</b></td><td><input type="text" id="dlr_scroll_delay" class="form-control" style="width:80px;display:inline" placeholder="' + str(s.get("dlr_scroll_delay", 15)) + '" data-p="dlr_scroll_delay" data-e="blur">'
 '<br><small>Seconds each departure row shows before disruption/custom messages scroll through.</small></td></tr>'
 '<tr><td><b>Custom message</b></td><td>' + _sw("custom_scroll_show", "Show custom scrolling message") + '</td></tr>'
-'<tr><td><b>Custom message text</b></td><td><input type="text" id="custom_scroll_text" class="form-control" style="width:160px;display:inline" placeholder="' + str(s.get("custom_scroll_text", "")) + '" data-p="custom_scroll_text" data-e="blur" data-enc="1"></td></tr>'
+'<tr><td><b>Custom message text</b></td><td><input type="text" id="custom_scroll_text" class="form-control" style="width:160px;display:inline" value="' + _attr(s.get("custom_scroll_text", "")) + '" data-p="custom_scroll_text" data-e="blur" data-enc="1"></td></tr>'
 '</tbody>'
 )
 
@@ -766,7 +774,7 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
 
  _v = {
 
-"CSS_LINK": _sys_link, "CSS": _sys_css + css, "TITLE": tab_title(),
+"CSS_LINK": _sys_link, "CSS": _sys_css + css, "TITLE": pre["title"] if pre and "title" in pre else tab_title(),
 "NAVBAR": nav if nav is not None else navbar("Departures", app=True),
 "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
 "SIG_BARS": sig_bars,
@@ -826,13 +834,13 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
 "T_LINE_LENGTH_HELP": "Most line numbers are 1-2 characters, so this often looks the same until a line uses a longer code.",
 "LINE_LENGTH_VAL": str(s["line_length"]),
 "T_SHOW_LINES": T["show_lines"],
-"SHOW_LINES_VAL": ",".join(s["show_lines"]) if isinstance(s["show_lines"], list) else str(s["show_lines"]),
+"SHOW_LINES_VAL": _attr(",".join(s["show_lines"]) if isinstance(s["show_lines"], list) else str(s["show_lines"])),
 "DATA_SERVER_VAL": "%s:%d" % functions.data_server(),
-"STRIP_DEST_VAL": ",".join(s.get("strip_dest", [])) if isinstance(s.get("strip_dest"), list) else str(s.get("strip_dest", "")),
-"DEST_ABBREV_VAL": ",".join([p[0] + "=" + p[1] for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2]) if isinstance(s.get("dest_abbrev"), list) else str(s.get("dest_abbrev", "")),
+"STRIP_DEST_VAL": _attr(",".join(s.get("strip_dest", [])) if isinstance(s.get("strip_dest"), list) else str(s.get("strip_dest", ""))),
+"DEST_ABBREV_VAL": _attr(",".join([p[0] + "=" + p[1] for p in s.get("dest_abbrev", []) if isinstance(p, list) and len(p) == 2]) if isinstance(s.get("dest_abbrev"), list) else str(s.get("dest_abbrev", ""))),
 "T_MINS": T["mins_label"],
-"HTML_CLASS": _html_cls(),
-"MINS_VAL": str(s["mins"]),
+"HTML_CLASS": pre["cls"] if pre and "cls" in pre else _html_cls(),
+"MINS_VAL": _attr(s["mins"]),
 "NO_DEP_VAL": str(s.get("no_more_departures") or "").replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;"),
 "OPS_JSON": ops_json, "STN_JSON": stn_json,
 

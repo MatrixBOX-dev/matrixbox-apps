@@ -670,7 +670,10 @@ def fetch_source(sid):
    items = [[clean(h.get("title", "")), int(h.get("created_at_i", 0)), ()] for h in resp.json().get("hits", [])[:n]]
   else:
    items = parse_feed(resp, n)
-  by_source[sid] = [[sid, it[0], it[1], it[2]] for it in items if it[0]]
+  _new = [[sid, it[0], it[1], it[2]] for it in items if it[0]]
+
+
+  if _new or sid not in by_source: by_source[sid] = _new
   status[sid] = "ok " + str(len(items))
   print("News:", sid, len(items), "headlines in", int((time.monotonic() - t0) * 1000), "ms")
  except Exception as e:

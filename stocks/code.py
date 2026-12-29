@@ -152,6 +152,13 @@ def fetch_quotes():
   q = _fetch_one(sym)
   if q:
    result.append((sym, q[0], q[1]))
+  else:
+
+
+   for _old in quotes:
+    if _old[0] == sym:
+     result.append(_old)
+     break
   gc.collect()
  quotes = result
  print("Fetched:", quotes)

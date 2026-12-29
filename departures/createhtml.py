@@ -33,7 +33,13 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
 
 
  import web_interface
- h = web.html(web_interface.navbar("Departures", app=True))
+ _pre = {}
+ try:
+  _pre["title"] = web_interface.tab_title()
+  _pre["cls"] = web_interface._html_cls()
+  _pre["link"] = web_interface.css_link()
+ except Exception as e: print("page parts:", e)
+ h = web.html(web_interface.navbar("Departures", app=True), _pre)
 
  if not functions.wifi.radio.connected: varinit.html_cache = h
  return h
@@ -226,7 +232,7 @@ def _page_get(request):
   else: return (200, {}, mkhtml())
 
   functions.switch(_screen=False)
-  return (200, {}, mkhtml())
+  return (200, {}, "" if getattr(request, "phone", False) else mkhtml())
 
  elif "checknet" in request.params:
   varinit.currentfont = 1
@@ -478,6 +484,13 @@ def _page_get(request):
   varinit.if_long = varinit.display.width
   varinit.if_tall = varinit.display.height
   varinit.rotated = new_r in (90, 270)
+
+
+  try:
+   import __main__
+   __main__.settings["rotation"] = new_r
+   if not __main__.savesettings(__main__.settings): print("rotation: not saved")
+  except Exception as e: print("rotation:", e)
   if varinit.rotated:
 
 
@@ -722,6 +735,7 @@ _VIA_PAGE = {
 }
 class _PhoneRequest:
  headers = {}
+ phone = True
  def __init__(self, params): self.params = params
 
 def _app_settings_set(key, value):
@@ -860,7 +874,8 @@ def _dns_save(request):
 
 @ampule.route('/settings')
 def _settings(request):
- return (200, {}, str(varinit.settings))
+
+ return (200, {}, str({k: v for k, v in varinit.settings.items() if k not in ("password", "dk_api_key")}))
 
 @ampule.route('/generate_204')
 def _android(request):

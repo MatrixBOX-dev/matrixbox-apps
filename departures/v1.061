@@ -80,5 +80,6 @@
 ,
 "v1.059" : ["Fixed: your own \"No departures text\" (Advanced) is now also shown when the data server itself answers that the stop has no departures. Before, the standard \"No departures\" was shown in that case"]
 ,
-"v1.060" : ["Fixed: the app's settings page could not be shown on a board with system 1.082 (\"Something went wrong ... pystack exhausted\"). The page now builds its header first, which leaves enough room"]
+"v1.060" : ["Fixed: the app's settings page could not be shown on a board with system 1.082 (\"Something went wrong ... pystack exhausted\"). The page now builds its header first, which leaves enough room"],
+"v1.061" : ["Fixed: tapping a text field on the settings page and leaving it without typing no longer wipes it (Minutes abbreviation, Show only these lines, Remove from destination names, Abbreviations, Custom message text). The fields now show the saved text", "Fixed: the Rotate button's rotation is kept after a restart and when the app closes", "The address /settings no longer shows the WiFi password or the API key", "Phone app: the on/off hours per day can only be set while Departures runs (before, they looked saved but did nothing when another app was running); changing the number of stations is faster", "The settings page has more room to spare on the board, so a later system update cannot bring back the \"pystack exhausted\" error"]
 }

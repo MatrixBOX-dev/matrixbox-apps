@@ -68,5 +68,6 @@
   "v1.017": ["A short press on the button switches the display off and on, as in the other apps (needs system 1.059). Tap a page's name on the app's page to show it; the stopwatch and countdown are started and paused there too"],
   "v1.018": ["Weather: the moving picture is drawn faster, and looks the same"],
   "v1.019": ["Two quick presses on the button show the next page. One press still switches the display off and on, and holding the button closes the app (needs system 1.061)"],
-  "v1.020": ["The app's own Brightness bar is gone: how bright the display is, is now one setting for the whole board, in the board's menu and in Settings (needs system 1.078). The app's colours are as bright as its bar was at 2, where it stood unless you had moved it"]
+  "v1.020": ["The app's own Brightness bar is gone: how bright the display is, is now one setting for the whole board, in the board's menu and in Settings (needs system 1.078). The app's colours are as bright as its bar was at 2, where it stood unless you had moved it"],
+"v1.021": ["Fixed: with only one page ticked, the weather, the calendar and the clock were never updated after the app started. They are now fetched as on a board with several pages"]
 }
