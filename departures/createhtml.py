@@ -29,7 +29,11 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
 
     varinit.html_cache = ""
     functions.tidy_memory()
-    h = web.html()
+    # The shared header is built here, not inside web.html(): that function is so large that
+    # too little call room was left under it, and the page failed with "pystack exhausted"
+    # (system 1.082, whose header needs more room than before).
+    import web_interface
+    h = web.html(web_interface.navbar("Departures", app=True))
     # Kept only while there is no WiFi (the setup page, see _page_get): it is about 85 KB.
     if not functions.wifi.radio.connected: varinit.html_cache = h
     return h
