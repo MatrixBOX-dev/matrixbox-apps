@@ -1279,6 +1279,9 @@ def _server_msg_row(data):
     # (e.g. "Use VBB/BVG" when a live source is down) can stay for a long time,
     # so list mode goes back to its normal refresh interval for it.
     varinit.server_msg = not str(data["msg"]).startswith("Loading")
+    # The server's own "No departures": the own text (Advanced) takes its place, since 1.059.
+    if own_no_dep() and str(data["msg"]).strip().rstrip(".").lower() == "no departures":
+        return [["1", own_no_dep(), "","",""]]
     return [["1", data["msg"], "","",""]]
 
 def traffic_parser(data, traffic_type, num="1"):
