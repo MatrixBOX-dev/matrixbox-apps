@@ -882,9 +882,9 @@ def convert_date(dt):
     __month = dt.split(_date + " ")[1][:3]
     _month = dicts.month[__month]
     _year = dt.split(__month + " ")[1][:4]
-    _hour = dt.split(_year + " ")[1][:2]
-    _minute = dt.split(_hour + ":")[1][:2]
-    _second = dt.split(_minute + ":")[1][:2]
+    # (the three parts of "22:22:41" by their place: looked up by their own digits, as before
+    # 1.062, the minute was not found whenever it equalled the hour, 22:22, and no clock was set)
+    _hour, _minute, _second = dt.split(_year + " ")[1][:8].split(":")
     
     if not varinit.first_start: varinit._currenttime = (_hour + ":" + _minute)
     _newtime = time.mktime(time.struct_time((int(_year), int(_month), int(_date), int(_hour), int(_minute), int(_second), 0, 0, -1)))
@@ -1442,6 +1442,7 @@ def _held_departures(num):
 
 def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _single=False):
     varinit.server_msg = False
+    _before = None      # (set when a new answer is stored: what was loaded before it)
     # Merged list: whoever asks for "the" departures (list, scroll view, any skin) gets all stations as one.
     if num == "1" and not _single and merged_list(): return merge_departures(merge_stations())
     if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _prompt(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
@@ -1507,30 +1508,48 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
             return _status(_D().get("data_error", "Data error"))
         _held = True
       if not _held:
+        _before = (varinit.cached_departure_data.get(num), varinit.cached_departure_at.get(num), varinit.fetch_fails.get(num, 0))
         varinit.cached_departure_data[num] = data
         varinit.cached_departure_at[num] = time.monotonic()
         varinit.fetch_fails[num] = 0
-    try:
-        dataout = []
-        print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
-        # Every traffic type switched off gives an empty list: say what to do instead of "No departures".
-        if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
-            return _prompt(_D().get("select_traffic", "Select traffic type"))
-        for t_types in varinit.traffic_dict:
-            if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
-        if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
-        else: dataout = sort_by_hours(dataout)[slice(varinit.settings["maxdest"])]
-        print(*dataout, sep='\n')
-    except Exception as e: 
-        print(e)
-        cls(topbottom)
+    while True:         # (a second time only with the departures loaded before, see below)
         try:
-            if not data["departures"] and "msg" in data: return _server_msg_row(data)
-        except: pass
-        # (the scroll view moves "***" instead of "No data available...")
-        if get_skin() == "scroll" and varinit.display.width > 64: return [["1", "***", "", "", ""]]
-        return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
-    return dataout
+            dataout = []
+            print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
+            # Every traffic type switched off gives an empty list: say what to do instead of "No departures".
+            if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
+                return _prompt(_D().get("select_traffic", "Select traffic type"))
+            for t_types in varinit.traffic_dict:
+                if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
+            if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
+            else: dataout = sort_by_hours(dataout)[slice(varinit.settings["maxdest"])]
+            print(*dataout, sep='\n')
+            return dataout
+        except Exception as e: 
+            print(e)
+            try:
+                if not data["departures"] and "msg" in data:
+                    cls(topbottom)
+                    return _server_msg_row(data)
+            except: pass
+            # A new answer that cannot be read (a departure without its time, no memory left...)
+            # counts as a failed call, since 1.062: it is not kept, and the departures loaded
+            # before it stay on the screen under the same rule (see _held_departures).
+            if _before is not None:
+                print("■ Answer not readable:", type(e).__name__, e)
+                if _before[0] is None:
+                    varinit.cached_departure_data.pop(num, None); varinit.cached_departure_at.pop(num, None)
+                else:
+                    varinit.cached_departure_data[num] = _before[0]; varinit.cached_departure_at[num] = _before[1]
+                varinit.fetch_fails[num] = _before[2]
+                _before = None; data = None
+                gc.collect()
+                data = _held_departures(num)
+                if data is not None: continue
+            cls(topbottom)
+            # (the scroll view moves "***" instead of "No data available...")
+            if get_skin() == "scroll" and varinit.display.width > 64: return [["1", "***", "", "", ""]]
+            return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
 
 def merge_departures(nums):
     # Fetch each configured stop's departures and merge them into one list,
