@@ -77,4 +77,6 @@
 "v1.057" : ["The board tidies its memory before every fetch of new departures (before: only when little was free). The memory in use no longer climbs as high between fetches, and the free memory stays in larger pieces, which the settings page needs to open"]
 ,
 "v1.058" : ["Fixed on a board whose LEDs get their power through the controller: the list no longer lights up at full brightness for half a second each time new departures are fetched. The app set its colours again for every row it drew, which undid the board's dimming for a moment"]
+,
+"v1.059" : ["Fixed: your own \"No departures text\" (Advanced) is now also shown when the data server itself answers that the stop has no departures. Before, the standard \"No departures\" was shown in that case"]
 }

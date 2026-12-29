@@ -1279,6 +1279,9 @@ def _server_msg_row(data):
 
 
  varinit.server_msg = not str(data["msg"]).startswith("Loading")
+
+ if own_no_dep() and str(data["msg"]).strip().rstrip(".").lower() == "no departures":
+  return [["1", own_no_dep(), "","",""]]
  return [["1", data["msg"], "","",""]]
 
 def traffic_parser(data, traffic_type, num="1"):
