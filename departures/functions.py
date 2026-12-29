@@ -882,9 +882,9 @@ def convert_date(dt):
  __month = dt.split(_date + " ")[1][:3]
  _month = dicts.month[__month]
  _year = dt.split(__month + " ")[1][:4]
- _hour = dt.split(_year + " ")[1][:2]
- _minute = dt.split(_hour + ":")[1][:2]
- _second = dt.split(_minute + ":")[1][:2]
+
+
+ _hour, _minute, _second = dt.split(_year + " ")[1][:8].split(":")
 
  if not varinit.first_start: varinit._currenttime = (_hour + ":" + _minute)
  _newtime = time.mktime(time.struct_time((int(_year), int(_month), int(_date), int(_hour), int(_minute), int(_second), 0, 0, -1)))
@@ -1442,6 +1442,7 @@ def _held_departures(num):
 
 def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _single=False):
  varinit.server_msg = False
+ _before = None
 
  if num == "1" and not _single and merged_list(): return merge_departures(merge_stations())
  if varinit.settings["stations"][num]["siteid"] == "00" or not varinit.settings["stations"][num]["operator"]: return _prompt(dicts.language[varinit.settings["language"]]["settings"]["select_operator"])
@@ -1507,30 +1508,48 @@ def get_departure(num = "1", dataout = [["1", "Data error...","","",""]], _singl
     return _status(_D().get("data_error", "Data error"))
    _held = True
   if not _held:
+   _before = (varinit.cached_departure_data.get(num), varinit.cached_departure_at.get(num), varinit.fetch_fails.get(num, 0))
    varinit.cached_departure_data[num] = data
    varinit.cached_departure_at[num] = time.monotonic()
    varinit.fetch_fails[num] = 0
- try:
-  dataout = []
-  print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
-
-  if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
-   return _prompt(_D().get("select_traffic", "Select traffic type"))
-  for t_types in varinit.traffic_dict:
-   if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
-  if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
-  else: dataout = sort_by_hours(dataout)[slice(varinit.settings["maxdest"])]
-  print(*dataout, sep='\n')
- except Exception as e:
-  print(e)
-  cls(topbottom)
+ while True:
   try:
-   if not data["departures"] and "msg" in data: return _server_msg_row(data)
-  except: pass
+   dataout = []
+   print("■", varinit.settings["stations"][num]["mystation"], varinit.settings["stations"][num]["siteid"])
 
-  if get_skin() == "scroll" and varinit.display.width > 64: return [["1", "***", "", "", ""]]
-  return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
- return dataout
+   if not [t for t in varinit.traffic_dict if int(varinit.settings["stations"][num][t])]:
+    return _prompt(_D().get("select_traffic", "Select traffic type"))
+   for t_types in varinit.traffic_dict:
+    if varinit.settings["stations"][num][t_types]: dataout.extend(traffic_parser(data, t_types, num))
+   if not varinit.settings["clocktime"]: dataout = sort_by_minutes(dataout)[slice(varinit.settings["maxdest"])]
+   else: dataout = sort_by_hours(dataout)[slice(varinit.settings["maxdest"])]
+   print(*dataout, sep='\n')
+   return dataout
+  except Exception as e:
+   print(e)
+   try:
+    if not data["departures"] and "msg" in data:
+     cls(topbottom)
+     return _server_msg_row(data)
+   except: pass
+
+
+
+   if _before is not None:
+    print("■ Answer not readable:", type(e).__name__, e)
+    if _before[0] is None:
+     varinit.cached_departure_data.pop(num, None); varinit.cached_departure_at.pop(num, None)
+    else:
+     varinit.cached_departure_data[num] = _before[0]; varinit.cached_departure_at[num] = _before[1]
+    varinit.fetch_fails[num] = _before[2]
+    _before = None; data = None
+    gc.collect()
+    data = _held_departures(num)
+    if data is not None: continue
+   cls(topbottom)
+
+   if get_skin() == "scroll" and varinit.display.width > 64: return [["1", "***", "", "", ""]]
+   return _status(dicts.language[varinit.settings["language"]]["settings"]["no_data"])
 
 def merge_departures(nums):
 
