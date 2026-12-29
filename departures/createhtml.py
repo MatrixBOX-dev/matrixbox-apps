@@ -29,7 +29,11 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
 
  varinit.html_cache = ""
  functions.tidy_memory()
- h = web.html()
+
+
+
+ import web_interface
+ h = web.html(web_interface.navbar("Departures", app=True))
 
  if not functions.wifi.radio.connected: varinit.html_cache = h
  return h

@@ -360,7 +360,8 @@ def skin_list_html():
 )
  return ('<tr><td colspan="2"><b>Downloaded skins</b></td></tr>' + rows) if rows else ""
 
-def html():
+def html(nav=None):
+
  import varinit, functions
  from web_interface import navbar, css as system_css, _html_cls, _nav_icon, tab_title
 
@@ -766,7 +767,7 @@ disabled=(not varinit.rotated and (cur_skin != "list" or (int(s.get("multiple", 
  _v = {
 
 "CSS_LINK": _sys_link, "CSS": _sys_css + css, "TITLE": tab_title(),
-"NAVBAR": navbar("Departures", app=True),
+"NAVBAR": nav if nav is not None else navbar("Departures", app=True),
 "USER_EMAIL": str(s.get("user", "")).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"),
 "SIG_BARS": sig_bars,
 "IP_DISPLAY": ip,
