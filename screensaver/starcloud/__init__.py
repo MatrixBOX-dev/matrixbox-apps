@@ -6,8 +6,9 @@ from load_screen import *
 microcontroller.cpu.frequency = 240000000
 import math, random
 
-center_x = settings["width"] // 2
-center_y = settings["height"] // 2
+# The display's size, not the panel's: on a board turned 90 or 270 the two are swapped.
+center_x = display_width() // 2
+center_y = display_height() // 2
 num_stars = 10
 
 # Initialize stars with random positions and orbital speeds

@@ -33,7 +33,13 @@ def mkhtml(checknet=0, version_message=False, reset_message=0):
     # too little call room was left under it, and the page failed with "pystack exhausted"
     # (system 1.082, whose header needs more room than before).
     import web_interface
-    h = web.html(web_interface.navbar("Departures", app=True))
+    _pre = {}
+    try:
+        _pre["title"] = web_interface.tab_title()
+        _pre["cls"] = web_interface._html_cls()
+        _pre["link"] = web_interface.css_link()     # (missing on a system before 1.081)
+    except Exception as e: print("page parts:", e)
+    h = web.html(web_interface.navbar("Departures", app=True), _pre)
     # Kept only while there is no WiFi (the setup page, see _page_get): it is about 85 KB.
     if not functions.wifi.radio.connected: varinit.html_cache = h
     return h
@@ -226,7 +232,7 @@ def _page_get(request):
         else: return (200, {}, mkhtml())
 
         functions.switch(_screen=False)
-        return (200, {}, mkhtml())
+        return (200, {}, "" if getattr(request, "phone", False) else mkhtml())
 
     elif "checknet" in request.params: 
         varinit.currentfont = 1
@@ -478,6 +484,13 @@ def _page_get(request):
         varinit.if_long = varinit.display.width
         varinit.if_tall = varinit.display.height
         varinit.rotated = new_r in (90, 270)
+        # The rotation is the system's setting: saved there, it holds after a restart and when
+        # the app closes. (It was only kept in this app's own settings, which nothing reads.)
+        try:
+            import __main__
+            __main__.settings["rotation"] = new_r
+            if not __main__.savesettings(__main__.settings): print("rotation: not saved")
+        except Exception as e: print("rotation:", e)
         if varinit.rotated:
             # 90 and 270 degrees: only the list. A skin leaves the screen; the chosen display
             # style stays in the settings for 0 and 180 degrees.
@@ -722,6 +735,7 @@ _VIA_PAGE = {
 }
 class _PhoneRequest:
     headers = {}
+    phone = True      # no page is built for the answer (see "width" in _page_get)
     def __init__(self, params): self.params = params
 
 def _app_settings_set(key, value):
@@ -860,7 +874,8 @@ def _dns_save(request):
 
 @ampule.route('/settings')
 def _settings(request):
-    return (200, {}, str(varinit.settings))
+    # Without the WiFi password and the API key: this address answers anyone on the network.
+    return (200, {}, str({k: v for k, v in varinit.settings.items() if k not in ("password", "dk_api_key")}))
 
 @ampule.route('/generate_204')
 def _android(request):

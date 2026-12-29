@@ -669,6 +669,7 @@
    "settings": [
     {
      "key": "timer_Monday",
+     "live": true,
      "type": "text",
      "label": "Monday",
      "max": 11,
@@ -677,6 +678,7 @@
     },
     {
      "key": "timer_Tuesday",
+     "live": true,
      "type": "text",
      "label": "Tuesday",
      "max": 11,
@@ -684,6 +686,7 @@
     },
     {
      "key": "timer_Wednesday",
+     "live": true,
      "type": "text",
      "label": "Wednesday",
      "max": 11,
@@ -691,6 +694,7 @@
     },
     {
      "key": "timer_Thursday",
+     "live": true,
      "type": "text",
      "label": "Thursday",
      "max": 11,
@@ -698,6 +702,7 @@
     },
     {
      "key": "timer_Friday",
+     "live": true,
      "type": "text",
      "label": "Friday",
      "max": 11,
@@ -705,6 +710,7 @@
     },
     {
      "key": "timer_Saturday",
+     "live": true,
      "type": "text",
      "label": "Saturday",
      "max": 11,
@@ -712,6 +718,7 @@
     },
     {
      "key": "timer_Sunday",
+     "live": true,
      "type": "text",
      "label": "Sunday",
      "max": 11,

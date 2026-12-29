@@ -1584,13 +1584,20 @@ while load_settings.app_running:
     if sec != last_sec:                       # once a second: the page is drawn again
         last_sec = sec
         hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
-        if cfg["secs"] and now - state["since"] >= hold and sum(cfg["pages"]) > 1:
+        _one = sum(cfg["pages"]) <= 1          # one page ticked: it never changes
+        if cfg["secs"] and now - state["since"] >= hold and not _one:
             if now - weather["last"] >= WX_MIN:   # between pages: the screen may stand still a moment
                 fetch_weather()
             if now - state.get("synced", 0) >= 6 * 3600 and sync_time(): state["synced"] = now
             next_page()
         else:
             redraw(); display.refresh()
-        if not cfg["secs"] and now - weather["last"] >= WX_MIN: fetch_weather()
+        # No page changes (Off, or one page): weather, calendar and the clock are fetched here.
+        # Until 1.020 a single page with seconds set never fetched again after the start.
+        if not cfg["secs"] or _one:
+            if now - weather["last"] >= WX_MIN: fetch_weather()
+            if now - state.get("synced", 0) >= 6 * 3600 and now - state.get("sync_try", 0) >= 600:
+                state["sync_try"] = now
+                if sync_time(): state["synced"] = now
     time.sleep(0.005)
 
