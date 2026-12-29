@@ -377,10 +377,14 @@ def paint_text(request):
 
 
 SAVE_DIR = "saves"
+# Made only when it is missing: a mkdir blanks the LEDs for a moment, also when the folder is there.
 try:
-    os.mkdir(SAVE_DIR)
-except:
-    pass
+    os.stat(SAVE_DIR)
+except OSError:
+    try:
+        os.mkdir(SAVE_DIR)
+    except Exception:
+        pass
 
 
 def _safe_name(name):
@@ -405,8 +409,11 @@ def paint_save(request):
         name = _safe_name(data["name"])
         if not name:
             return (400, {}, "bad name")
+        # json.dumps + one write: json.dump(obj, f) fails on the boards ("stream operation not
+        # supported") and left an empty file, so nothing was ever saved.
+        _text = json.dumps({"w": w, "h": h, "d": _grid_rows()})
         with open(SAVE_DIR + "/" + name + ".json", "w") as f:
-            json.dump({"w": w, "h": h, "d": _grid_rows()}, f)
+            f.write(_text)
     except Exception as e:
         print("save err:", e)
         return (500, {}, str(e))
