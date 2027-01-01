@@ -4,7 +4,9 @@
 </div>
 
 <div class="card">
-<div class="section-title">Competition</div>
+<div class="section-title">Sport</div>
+<select id="sport" onchange="setSport(this.value)"></select>
+<div class="section-title" style="margin-top:14px">Competition</div>
 <select id="league" onchange="setLeague(this.value)"></select>
 <div class="section-title" style="margin-top:14px">Team</div>
 <select id="team" onchange="setTeam(this.value)"><option value="">All teams</option></select>
@@ -44,7 +46,7 @@
 </style>
 
 <script>
-var S={league:"",team:"",leagues:[]};
+var S={sport:"",league:"",team:"",sports:[],leagues:[]};
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function el(i){return document.getElementById(i)}
 // Sends one change to the board, which saves it. When it fails an error shows and the
@@ -57,6 +59,8 @@ function hint(){
   el("orow").style.display=S.team?"":"none";
   el("th").textContent=S.team?"The board shows this team's match, live while it is played, and otherwise its next match and its last result.":"The board goes through the matches of the day. Choose a team to follow it.";
 }
+function fillLeagues(){var h="";S.leagues.forEach(function(x){if(x[0]===S.sport)h+='<option value="'+esc(x[1])+'"'+(x[1]===S.league?" selected":"")+'>'+esc(x[2])+'</option>'});el("league").innerHTML=h}
+function setSport(v){S.sport=v;var first="";S.leagues.forEach(function(x){if(!first&&x[0]===v)first=x[1]});fillLeagues();if(first){el("league").value=first;setLeague(first)}}
 function setLeague(v){S.league=v;S.team="";el("team").innerHTML='<option value="">All teams</option>';hint();p("league="+encodeURIComponent(v)).then(function(ok){if(ok)teams()})}
 function setTeam(v){S.team=v;hint();p("team="+encodeURIComponent(v))}
 function teams(){
@@ -91,9 +95,9 @@ var lt=0;
 function later(){clearTimeout(lt);lt=setTimeout(state,3500)}      // the board fetches after a change
 function load(){
   fetch("/settings").then(function(r){return r.json()}).then(function(s){
-    S.league=s.league;S.team=s.team||"";S.leagues=s.leagues||[];
-    var h="";S.leagues.forEach(function(x){h+='<option value="'+esc(x[0])+'"'+(x[0]===s.league?" selected":"")+'>'+esc(x[1])+'</option>'});
-    el("league").innerHTML=h;
+    S.sport=s.sport;S.league=s.league;S.team=s.team||"";S.sports=s.sports||[];S.leagues=s.leagues||[];
+    var h="";S.sports.forEach(function(x){h+='<option value="'+esc(x[0])+'"'+(x[0]===s.sport?" selected":"")+'>'+esc(x[1])+'</option>'});
+    el("sport").innerHTML=h;fillLeagues();
     el("table").checked=!!s.table;el("others").checked=!!s.others;setOn(s.dwell);hint();teams();
     var tz="";try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""}catch(e){}
     if(tz&&tz!==s.tz)fetch("/?tz="+encodeURIComponent(tz),{method:"POST"}).then(later).catch(function(){});   // start times on your clock

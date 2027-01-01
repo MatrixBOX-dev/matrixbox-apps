@@ -27,28 +27,43 @@ SERVER = "https://data.t-skylt.se/sports"
 SETTINGS = "sports_settings.json"
 
 
+
+SPORTS = (("soccer", "Football"), ("rugby", "Rugby"), ("hockey", "Ice hockey"),
+("basketball", "Basketball"), ("football", "American football"))
 LEAGUES = (
-("swe.1", "Allsvenskan"), ("eng.1", "Premier League"), ("eng.2", "Championship"), ("eng.fa", "FA Cup"),
-("esp.1", "LaLiga"), ("ger.1", "Bundesliga"), ("ita.1", "Serie A"), ("fra.1", "Ligue 1"),
-("ned.1", "Eredivisie"), ("por.1", "Primeira Liga"), ("sco.1", "Scottish Premiership"),
-("bel.1", "Belgian Pro League"), ("tur.1", "Super Lig"), ("nor.1", "Eliteserien"), ("den.1", "Superliga"),
-("usa.1", "MLS"), ("mex.1", "Liga MX"), ("bra.1", "Brasileirao"), ("arg.1", "Liga Profesional"),
-("ksa.1", "Saudi Pro League"), ("jpn.1", "J1 League"), ("aus.1", "A-League"),
-("eng.w.1", "Women's Super League"), ("uefa.champions", "Champions League"),
-("uefa.europa", "Europa League"), ("uefa.europa.conf", "Conference League"),
-("uefa.wchampions", "Women's Champions League"), ("uefa.nations", "Nations League"),
-("uefa.euro", "EURO"), ("fifa.world", "World Cup"), ("fifa.wwc", "Women's World Cup"),
-("rugby.six", "Rugby: Six Nations"), ("rugby.top14", "Rugby: Top 14"), ("rugby.prem", "Rugby: Premiership"),
-("rugby.urc", "Rugby: United Rugby Championship"), ("rugby.champions", "Rugby: Champions Cup"),
-("rugby.world", "Rugby: World Cup"), ("nhl", "Ice hockey: NHL"), ("nba", "Basketball: NBA"),
-("nfl", "American football: NFL"),
+("soccer", "eng.1", "Premier League"), ("soccer", "swe.1", "Allsvenskan"),
+("soccer", "eng.2", "Championship (England, 2nd division)"), ("soccer", "eng.fa", "FA Cup"),
+("soccer", "esp.1", "LaLiga"), ("soccer", "ger.1", "Bundesliga"), ("soccer", "ita.1", "Serie A"),
+("soccer", "fra.1", "Ligue 1"), ("soccer", "ned.1", "Eredivisie"), ("soccer", "por.1", "Primeira Liga"),
+("soccer", "sco.1", "Scottish Premiership"), ("soccer", "bel.1", "Belgian Pro League"),
+("soccer", "tur.1", "Super Lig"), ("soccer", "nor.1", "Eliteserien"), ("soccer", "den.1", "Superliga"),
+("soccer", "usa.1", "MLS"), ("soccer", "mex.1", "Liga MX"), ("soccer", "bra.1", "Brasileirao"),
+("soccer", "arg.1", "Liga Profesional"), ("soccer", "ksa.1", "Saudi Pro League"),
+("soccer", "jpn.1", "J1 League"), ("soccer", "aus.1", "A-League"),
+("soccer", "eng.w.1", "Women's Super League"), ("soccer", "uefa.champions", "Champions League"),
+("soccer", "uefa.europa", "Europa League"), ("soccer", "uefa.europa.conf", "Conference League"),
+("soccer", "uefa.wchampions", "Women's Champions League"), ("soccer", "uefa.nations", "Nations League"),
+("soccer", "uefa.euro", "EURO (European Championship)"), ("soccer", "fifa.world", "World Cup"),
+("soccer", "fifa.wwc", "Women's World Cup"),
+("rugby", "rugby.six", "Six Nations"), ("rugby", "rugby.top14", "Top 14 (France)"),
+("rugby", "rugby.prem", "Premiership (England)"), ("rugby", "rugby.urc", "United Rugby Championship"),
+("rugby", "rugby.champions", "Champions Cup"), ("rugby", "rugby.world", "World Cup"),
+("hockey", "nhl", "NHL"), ("basketball", "nba", "NBA"), ("football", "nfl", "NFL"),
 )
+def sport_of(league):
+ for l in LEAGUES:
+  if l[1] == league: return l[0]
+ return "soccer"
+def leagues_of(sport):
+ return [[l[1], l[2]] for l in LEAGUES if l[0] == sport]
 DWELLS = (5, 8, 15, 30)
 
 
 SCORED = {"soccer": "GOAL", "hockey": "GOAL", "rugby": "", "football": ""}
 TABLE_HOLD = 3
 TABLE_SPEED = 16
+NAME_HOLD = 2
+NAME_SPEED = 16
 
 try:
  with open(SETTINGS) as f: cfg = json.loads(f.read())
@@ -57,6 +72,8 @@ except Exception:
  cfg = {}
  _saved = None
 cfg.setdefault("league", "eng.1")
+if cfg["league"] not in [l[1] for l in LEAGUES]: cfg["league"] = "eng.1"
+cfg["sport"] = sport_of(cfg["league"])
 cfg.setdefault("team", "")
 cfg.setdefault("table", 1)
 cfg.setdefault("others", 0)
@@ -439,12 +456,50 @@ def score_w(hs, as_, scale):
 
  return big_w(hs, scale) + big_w(as_, scale) + 7 * scale
 
+
+
+
+
+
+FULL_NAMES = TWO or W >= 128
+rollers = []
+name_t0 = 0
+
+def name_far():
+ far = 0
+ for r in rollers:
+  if r[4] > far: far = r[4]
+ return far
+
+def name_pos(now, far):
+
+ if not far: return 0, False
+ run = far / NAME_SPEED
+ t = (now - name_t0) % (2 * (NAME_HOLD + run))
+ if t < NAME_HOLD: return 0, False
+ if t < NAME_HOLD + run: return int((t - NAME_HOLD) * NAME_SPEED + 0.5), True
+ if t < 2 * NAME_HOLD + run: return far, False
+ return far - int((t - 2 * NAME_HOLD - run) * NAME_SPEED + 0.5), True
+
+def roll_names(now):
+
+ global dirty
+ moving = False
+ for r in rollers:
+  off, m = name_pos(now, r[4])
+  if m: moving = True
+  if r[5] != off:
+   r[5] = off
+   mxdraw.blit(scr, r[0], r[1], r[3], None, x1=off, x2=off + r[2] - r[1])
+   dirty = True
+ return moving
+
 def match_layout(m):
 
 
 
 
- L = {"split": None, "abbr": False}
+ L = {"split": None}
  play = not (m["s"] == "pre" or (m["s"] == "off" and not (m["h"]["g"] or m["a"]["g"])))
  hs, as_ = str(m["h"]["g"]), str(m["a"]["g"])
  if TWO:
@@ -467,18 +522,17 @@ def match_layout(m):
   L["crest"] = ((0, y), (W - CREST, y))
   mid = 34
   if play: mid = max(mid, score_w(hs, as_, 1) + 4)
-  ny = 5 + (BIG_H - SMALL_H) // 2 - SMALL_TOP
-  L["score"] = ((W - mid) // 2, (W + mid) // 2, 5, 1)
-  L["name"] = ((CREST + 3, (W - mid) // 2, ny, font_small), ((W + mid) // 2, W - CREST - 3, ny, font_small))
-  L["status"] = (CREST + 2, W - CREST - 2, 5 + BIG_H + 4, 0)
-  room = (W - mid) // 2 - CREST - 3
-  if not (fits(m["h"]["a"], font_small, room - (0 if mid == 34 else 3)) and fits(m["a"]["a"], font_small, room - (0 if mid == 34 else 3))):
+  if (W - mid) // 2 - CREST - 3 >= 40:
 
-   sy = 5 + BIG_H + 4
-   w = max(ink(m["h"]["a"], font_mini), ink(m["a"]["a"], font_mini))
-   L["abbr"] = True
-   L["name"] = ((CREST + 3, CREST + 3 + w, sy, font_mini), (W - CREST - 3 - w, W - CREST - 3, sy, font_mini))
-   L["status"] = (CREST + 3 + w + 4, W - CREST - 3 - w - 4, sy, 0)
+   ny = 5 + (BIG_H - SMALL_H) // 2 - SMALL_TOP
+   L["score"] = ((W - mid) // 2, (W + mid) // 2, 5, 1)
+   L["name"] = ((CREST + 3, (W - mid) // 2 - 3, ny, font_small), ((W + mid) // 2 + 3, W - CREST - 3, ny, font_small))
+   L["status"] = (CREST + 2, W - CREST - 2, 5 + BIG_H + 4, 0)
+  else:
+
+   L["score"] = ((W - mid) // 2, (W + mid) // 2, 2, 1)
+   L["name"] = ((CREST + 3, W // 2 - 4, 14 - SMALL_TOP, font_small), (W // 2 + 4, W - CREST - 3, 14 - SMALL_TOP, font_small))
+   L["status"] = (CREST + 2, W - CREST - 2, 24, 0)
  else:
   L["crest"] = ((0, 1), (W - CREST, 1))
   x0, x1 = CREST, W - CREST
@@ -490,7 +544,7 @@ def match_layout(m):
    L["score"] = (x0, x1, 1 + (CREST - BIG_H) // 2, 1)
    L["name"] = ((0, CREST, CREST + 4, font_mini), (W - CREST, W, CREST + 4, font_mini))
    L["status"] = (CREST + 1, W - CREST - 1, CREST + 4, 0)
- L["sig"] = (bool(L["split"]), L["abbr"], L.get("score"))
+ L["sig"] = (bool(L["split"]), L.get("score"))
  return L
 
 def draw_score(m, L, blink_side=None, lit=True):
@@ -562,8 +616,9 @@ bool(crests.get(m["h"]["i"])), bool(crests.get(m["a"]["i"])), L["sig"])
 
 def draw_match(m, L):
 
- global shown
+ global shown, name_t0
  scr.fill(0)
+ rollers.clear()
  for side, k in ((0, "h"), (1, "a")):
   t = m[k]
   cx, cy = L["crest"][side]
@@ -575,7 +630,22 @@ def draw_match(m, L):
    continue
   if not L["name"]: continue
   x0, x1, y, f = L["name"][side]
-  name = t["n"] if not L["abbr"] and fits(t["n"], f, x1 - x0 - (4 if t.get("r") else 0)) else t["a"]
+  red = 4 if t.get("r") else 0
+  name = t["n"]
+  if not fits(name, f, x1 - x0 - red):
+   if FULL_NAMES:
+
+    if red:
+     if side == 0: x0 += red
+     else: x1 -= red
+     ry = y + (SMALL_TOP if f is font_small else 0)
+     ex = x0 - red if side == 0 else x1 + 2
+     mxdraw.rect(scr, ex, ry, ex + 2, ry + 4, C_RED)
+    strip = displayio.Bitmap(ink(name, f), f["fontheight"], 16)
+    mxdraw.text(strip, _case(name, f), -1, 0, C_TEXT, f)
+    rollers.append([strip, x0, x1, y, strip.width - (x1 - x0), -1])
+    continue
+   name = t["a"]
   if TWO or W < 128:
    put_mid(name, x0, x1, y, C_TEXT, f)
    ex = x0 + (x1 - x0 + ink(name, f)) // 2 + 2
@@ -585,17 +655,20 @@ def draw_match(m, L):
   else:
    put_right(name, x1, y, C_TEXT, f)
    ex = x1 - ink(name, f) - 4
-  if t.get("r"):
+  if red:
    ry = y + (SMALL_TOP if f is font_small else 0)
    mxdraw.rect(scr, ex, ry, ex + 2, ry + 4, C_RED)
  draw_score(m, L)
  draw_status(m, L)
+ name_t0 = time.monotonic()
+ roll_names(name_t0)
  shown = match_key(m, L)
 
 def draw_table(off):
 
 
  global shown, dirty
+ rollers.clear()
  hide_crests()
  scr.fill(0)
  rows = data.get("table") or []
@@ -630,6 +703,7 @@ def draw_table(off):
 
 def draw_note(text):
  global shown, dirty
+ rollers.clear()
  hide_crests()
  scr.fill(0)
  put_mid(text, 0, W, (H - MINI_H) // 2, C_MUTED, font_mini)
@@ -661,14 +735,16 @@ def dwell():
  v = views[view_i]
  d = cfg.get("dwell", 8)
  if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()
+ if v[0] == "match" and rollers:
+  d = max(d, 2 * NAME_HOLD + name_far() / NAME_SPEED)
  return d
 
 def go(i):
  global view_i, view_at, table_t0
  view_i = i % len(views)
  table_t0 = time.monotonic()
- view_at = table_t0 + dwell()
  draw_view()
+ view_at = table_t0 + dwell()
 
 
 
@@ -691,6 +767,7 @@ def leave(request):
 def get_settings(request):
  out = dict(cfg)
  out.pop("server", None)
+ out["sports"] = SPORTS
  out["leagues"] = LEAGUES
  return (200, {}, json.dumps(out))
 
@@ -715,11 +792,16 @@ def apply(p):
 
  global data, fetch_at, teams, shown, view_at, flash
  again = False
+ if "sport" in p and "league" not in p:
+  v = ampule.url_decoder(p["sport"])
+  if v not in [x[0] for x in SPORTS]: return "Unknown sport"
+  if v != cfg["sport"]: p = dict(p); p["league"] = leagues_of(v)[0][0]
  if "league" in p:
   v = ampule.url_decoder(p["league"])
-  if v not in [l[0] for l in LEAGUES]: return "Unknown competition"
+  if v not in [l[1] for l in LEAGUES]: return "Unknown competition"
   if v != cfg["league"]:
    cfg["league"] = v
+   cfg["sport"] = sport_of(v)
    cfg["team"] = ""
    teams = None
    crests.clear()
@@ -765,11 +847,12 @@ def _phone_values():
  out["table"] = bool(cfg["table"])
  out["others"] = bool(cfg["others"])
  if teams is None or teams_for != cfg["league"]: fetch_teams()
- out["_options"] = {"team": [["", "All teams"]] + [[t[0], t[1]] for t in (teams or [])]}
+ out["_options"] = {"league": leagues_of(cfg["sport"]),
+"team": [["", "All teams"]] + [[t[0], t[1]] for t in (teams or [])]}
  return out
 
 def _phone_set(key, value):
- if key not in ("league", "team", "table", "others", "dwell"): return "Not a setting of this app"
+ if key not in ("sport", "league", "team", "table", "others", "dwell"): return "Not a setting of this app"
  if isinstance(value, bool): value = 1 if value else 0
  answer = apply({key: str(value)})
  return None if answer == "ok" else answer
@@ -800,6 +883,8 @@ while load_settings.app_running:
  if views[view_i][0] == "table" and data is not None and not flash:
   off, moving = table_pos(now)
   if shown != ("table", off): draw_table(off)
+ elif rollers and views[view_i][0] == "match":
+  moving = roll_names(now)
 
  if moving:
   if double_due:
@@ -819,10 +904,11 @@ while load_settings.app_running:
    build_views()
    draw_view()
   if not load_settings.app_running: break
+  took = time.monotonic() - now
   if views[view_i][0] == "table":
-   took = time.monotonic() - now
    table_t0 += took
    view_at += took
+  elif rollers: name_t0 += took
  elif data is not None and _wanted() and not asleep():
   before = time.monotonic()
   if fetch_crests(): draw_view()
@@ -830,6 +916,7 @@ while load_settings.app_running:
    took = time.monotonic() - before
    table_t0 += took
    view_at += took
+  elif rollers: name_t0 += time.monotonic() - before
  elif double_due:
   double_due = False
   if len(views) > 1: go(view_i + 1)
