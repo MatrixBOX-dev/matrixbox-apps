@@ -53,6 +53,8 @@ def ad_message():
     varinit.ad_timer = time.monotonic()
     data = fetch_data(host="data.t-skylt.se", port=89, args="/settings?ad")
     ad = json.loads(data)
+    # [on, text, minutes to the next question]; without usable minutes the wait stays as it is
+    if len(ad) > 2 and isinstance(ad[2], int) and 1 <= ad[2] <= 60: varinit.ad_delay = ad[2]
     return str(ad[1]) if ad[0] else False
 
 # (The button is read in code.py, check_button(), through check_if_button_pressed(), which
