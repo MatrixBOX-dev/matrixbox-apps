@@ -95,6 +95,32 @@ _ROADS_GREY = (16, 16, 16)
 
 
 
+_WEAK_2X = "S3-Zero" in os.uname().machine and display.width * display.height >= 128 * 64
+_land = 32
+
+def _show():
+
+
+
+
+
+
+ global _land
+ br = _sys.modules.get("brightness") if _WEAK_2X else None
+ if br and hasattr(br, "look"):
+  f = br.factor()
+  h = 8 - min(5, load_screen._bit_depth)
+  level = lambda v: max(1, int((v >> h) * f + 0.5))
+  v = 32
+  while v < 128 and level(v) <= level(_ROADS_GREY[0]): v += 8
+  if v != _land:
+   _land = v
+   palette[6] = (v, v, v)
+  br.look()
+ display.refresh()
+
+
+
 SETTINGS_FILE = "flights_settings.json"
 REFRESH_CHOICES = (120, 300, 600)
 MAX_PLANES_CHOICES = (5, 10, 15, 20, 30, 50, 0)
@@ -1311,7 +1337,7 @@ def render_map():
   _basemap_dirty = False
   _last_overlay_msg = msg
  _update_plane_sprites()
- display.refresh()
+ _show()
 
 def fetch_flights():
  global flights, last_fetch, fetch_error
@@ -1495,7 +1521,7 @@ def render():
   else:
    msg = "Loading..."
   _render_row(msg, 0, color="white", font=f)
-  display.refresh()
+  _show()
   return
 
  for i, flight in enumerate(shown):
@@ -1511,7 +1537,7 @@ def render():
 
   _render_row(line_text, y, color=color, font=f)
 
- display.refresh()
+ _show()
 
 def _pad(s, n):
  s = s[:n]
