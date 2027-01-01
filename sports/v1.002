@@ -1,0 +1,19 @@
+{
+ "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA) and American football (NFL): your team's match live with both crests, its next match and last result, and the league table",
+ "system": "1.078",
+ "v1.002": [
+  "New sports: rugby (Six Nations, Top 14, Premiership, United Rugby Championship, Champions Cup, World Cup), ice hockey (NHL), basketball (NBA) and American football (NFL). Choose them under Competition",
+  "The league table now rolls: its top shows for 3 seconds, then the table moves down to the last row and stays there for 3 seconds. Every team is shown, also when you follow one",
+  "A high score (34-27, 112-108) gets room: each team's figure stands under its own crest, with the period and its clock between the crests",
+  "Ice hockey, basketball and American football show the period and the time left in it (P2 12:34, Q3 5:32), and OT or SO after a match that took extra time",
+  "NBA and NFL tables show won, lost and the share of matches won in per cent. Without a team the board shows the whole league in one table, with a team its half of the league"
+ ],
+ "v1.001": [
+  "First release: football from 31 competitions, among them Allsvenskan, the Premier League, the Champions League and the World Cup",
+  "Choose a team and the board follows it: the score and the minute while it plays, otherwise its next match with the start time on your clock, its last result and its place in the table",
+  "Without a team the board goes through the matches of the day and the whole table",
+  "Both teams' crests (or flags) in colour; a goal makes the scorer's figure blink orange; a red card shows as a small red card by the team",
+  "Two quick presses on the button show the next screen; holding the button closes the app",
+  "Every setting saves itself when you change it, and can be changed from the MatrixBOX phone app"
+ ]
+}

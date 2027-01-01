@@ -38,8 +38,17 @@ LEAGUES = (
 ("uefa.europa", "Europa League"), ("uefa.europa.conf", "Conference League"),
 ("uefa.wchampions", "Women's Champions League"), ("uefa.nations", "Nations League"),
 ("uefa.euro", "EURO"), ("fifa.world", "World Cup"), ("fifa.wwc", "Women's World Cup"),
+("rugby.six", "Rugby: Six Nations"), ("rugby.top14", "Rugby: Top 14"), ("rugby.prem", "Rugby: Premiership"),
+("rugby.urc", "Rugby: United Rugby Championship"), ("rugby.champions", "Rugby: Champions Cup"),
+("rugby.world", "Rugby: World Cup"), ("nhl", "Ice hockey: NHL"), ("nba", "Basketball: NBA"),
+("nfl", "American football: NFL"),
 )
 DWELLS = (5, 8, 15, 30)
+
+
+SCORED = {"soccer": "GOAL", "hockey": "GOAL", "rugby": "", "football": ""}
+TABLE_HOLD = 3
+TABLE_SPEED = 16
 
 try:
  with open(SETTINGS) as f: cfg = json.loads(f.read())
@@ -277,11 +286,12 @@ def fetch():
  fails = 0
  error = ""
 
+ word = SCORED.get(d.get("sport", "soccer"))
  for m in d["m"]:
   g = (m["h"]["g"], m["a"]["g"])
   old = goals.get(m["i"])
-  if old is not None and m["s"] in ("in", "ht") and g != old and (g[0] > old[0] or g[1] > old[1]):
-   flash = [m["i"], 0 if g[0] > old[0] else 1, now + 12]
+  if word is not None and old is not None and m["s"] in ("in", "ht") and g != old and (g[0] > old[0] or g[1] > old[1]):
+   flash = [m["i"], 0 if g[0] > old[0] else 1, now + 12, word]
   if m["s"] in ("in", "ht", "pre"): goals[m["i"]] = g
   else: goals.pop(m["i"], None)
  data = d
@@ -339,6 +349,38 @@ def table_rows():
  if TWO: return (H - 8) // 11
  return max(1, (H + 2) // 10)
 
+
+
+
+TABLE_STEP = 11 if TWO else 10
+table_t0 = 0
+
+def table_far():
+
+ if data is None: return 0
+ return max(0, (len(data.get("table") or []) - table_rows()) * TABLE_STEP)
+
+def _table_ramp(far):
+ return min(0.8, far / TABLE_SPEED)
+
+def table_time():
+
+ far = table_far()
+ return far / TABLE_SPEED + _table_ramp(far) if far else 0
+
+def table_pos(now):
+
+ far = table_far()
+ t = now - table_t0 - TABLE_HOLD
+ if not far or t <= 0: return 0, False
+ ramp = _table_ramp(far)
+ total = far / TABLE_SPEED + ramp
+ if t >= total: return far, False
+ if t < ramp: at = TABLE_SPEED * t * t / (2 * ramp)
+ elif t > total - ramp: at = far - TABLE_SPEED * (total - t) * (total - t) / (2 * ramp)
+ else: at = TABLE_SPEED * (t - ramp / 2)
+ return int(at + 0.5), True
+
 def build_views():
 
  global views, view_i
@@ -361,18 +403,11 @@ def build_views():
     for m in ms[:10]:
      if m["i"] not in have: v.append(("match", m))
    rows = data.get("table") or []
-   if cfg["table"] and rows and not live:
-    at = 0
-    for i in range(len(rows)):
-     if rows[i][1] == cfg["team"]: at = i
-    n = table_rows()
-    v.append(("table", max(0, min(len(rows) - n, at - n // 2))))
+   if cfg["table"] and rows and not live: v.append(("table", 0))
   else:
    for m in ms[:10]: v.append(("match", m))
    rows = data.get("table") or []
-   if cfg["table"] and rows and not [m for m in ms if m["s"] in ("in", "ht")]:
-    n = table_rows()
-    for first in range(0, len(rows), n): v.append(("table", first))
+   if cfg["table"] and rows and not [m for m in ms if m["s"] in ("in", "ht")]: v.append(("table", 0))
   if not v: v.append(("note", "No matches"))
  views = v
 
@@ -384,7 +419,7 @@ def build_views():
     break
  load_settings.double_hook = double_hook if len(views) > 1 else None
 
-def status_text(m, room):
+def status_text(m, room, f):
 
  s = m["s"]
  if s in ("in", "ht"): return m.get("c") or "Live", C_ORANGE
@@ -394,41 +429,88 @@ def status_text(m, room):
   end = m.get("c") or "FT"
   if "p" in m["h"] and "p" in m["a"]:
    t = "Pens " + str(m["h"]["p"]) + "-" + str(m["a"]["p"])
-   if fits(t, font_mini, room): return t, C_MUTED
+   if fits(t, f, room): return t, C_MUTED
   if day in ("", "Today"): return end, C_MUTED
  for t in (day, m.get("w", "")):
-  if t and fits(t, font_mini, room): return t, C_TEXT if day == "Today" and s == "pre" else C_MUTED
+  if t and fits(t, f, room): return t, C_TEXT if day == "Today" and s == "pre" else C_MUTED
  return "", C_MUTED
 
-def match_layout():
+def score_w(hs, as_, scale):
 
- L = {}
+ return big_w(hs, scale) + big_w(as_, scale) + 7 * scale
+
+def match_layout(m):
+
+
+
+
+ L = {"split": None, "abbr": False}
+ play = not (m["s"] == "pre" or (m["s"] == "off" and not (m["h"]["g"] or m["a"]["g"])))
+ hs, as_ = str(m["h"]["g"]), str(m["a"]["g"])
  if TWO:
   half = W // 2
   cx = max(0, (half - 22 - CREST) // 2)
   L["crest"] = ((cx, 3), (W - cx - CREST, 3))
-  L["score"] = (cx + CREST + 1, W - cx - CREST - 1, 5, 2)
-  L["name"] = ((0, half - 14, CREST + 7, font_small), (half + 14, W, CREST + 7, font_small))
-  L["status"] = (half - 30, half + 30, CREST + 20)
-  L["red"] = None
+  x0, x1 = cx + CREST + 1, W - cx - CREST - 1
+  if play and score_w(hs, as_, 2) - 2 > x1 - x0:
+   side = 2 * cx + CREST
+   L["crest"] = ((cx, 0), (W - cx - CREST, 0))
+   L["split"] = ((0, side), (W - side, W), CREST + 3, 2)
+   L["name"] = ((0, side, CREST + 26, font_mini), (W - side, W, CREST + 26, font_mini))
+   L["status"] = (x0 + 2, x1 - 2, 0, CREST)
+  else:
+   L["score"] = (x0, x1, 5, 2)
+   L["name"] = ((0, half - 14, CREST + 7, font_small), (half + 14, W, CREST + 7, font_small))
+   L["status"] = (half - 30, half + 30, CREST + 20, 0)
  elif W >= 128:
   y = (H - CREST) // 2
   L["crest"] = ((0, y), (W - CREST, y))
   mid = 34
+  if play: mid = max(mid, score_w(hs, as_, 1) + 4)
+  ny = 5 + (BIG_H - SMALL_H) // 2 - SMALL_TOP
   L["score"] = ((W - mid) // 2, (W + mid) // 2, 5, 1)
-  L["name"] = ((CREST + 3, (W - mid) // 2, 5 + (BIG_H - SMALL_H) // 2 - SMALL_TOP, font_small),
-((W + mid) // 2, W - CREST - 3, 5 + (BIG_H - SMALL_H) // 2 - SMALL_TOP, font_small))
-  L["status"] = (CREST + 2, W - CREST - 2, 5 + BIG_H + 4)
+  L["name"] = ((CREST + 3, (W - mid) // 2, ny, font_small), ((W + mid) // 2, W - CREST - 3, ny, font_small))
+  L["status"] = (CREST + 2, W - CREST - 2, 5 + BIG_H + 4, 0)
+  room = (W - mid) // 2 - CREST - 3
+  if not (fits(m["h"]["a"], font_small, room - (0 if mid == 34 else 3)) and fits(m["a"]["a"], font_small, room - (0 if mid == 34 else 3))):
+
+   sy = 5 + BIG_H + 4
+   w = max(ink(m["h"]["a"], font_mini), ink(m["a"]["a"], font_mini))
+   L["abbr"] = True
+   L["name"] = ((CREST + 3, CREST + 3 + w, sy, font_mini), (W - CREST - 3 - w, W - CREST - 3, sy, font_mini))
+   L["status"] = (CREST + 3 + w + 4, W - CREST - 3 - w - 4, sy, 0)
  else:
   L["crest"] = ((0, 1), (W - CREST, 1))
-  L["score"] = (CREST, W - CREST, 1 + (CREST - BIG_H) // 2, 1)
-  L["name"] = ((0, CREST, CREST + 4, font_mini), (W - CREST, W, CREST + 4, font_mini))
-  L["status"] = (CREST + 1, W - CREST - 1, CREST + 4)
+  x0, x1 = CREST, W - CREST
+  if play and W >= 64 and score_w(hs, as_, 1) - 2 > x1 - x0 and not fits(hs + "-" + as_, font_small, x1 - x0 - 4):
+   L["split"] = ((0, CREST), (W - CREST, W), CREST + 3, 0)
+   L["name"] = None
+   L["status"] = (CREST + 1, W - CREST - 1, 1, CREST)
+  else:
+   L["score"] = (x0, x1, 1 + (CREST - BIG_H) // 2, 1)
+   L["name"] = ((0, CREST, CREST + 4, font_mini), (W - CREST, W, CREST + 4, font_mini))
+   L["status"] = (CREST + 1, W - CREST - 1, CREST + 4, 0)
+ L["sig"] = (bool(L["split"]), L["abbr"], L.get("score"))
  return L
 
 def draw_score(m, L, blink_side=None, lit=True):
 
  global dirty
+ dirty = True
+ hs, as_ = str(m["h"]["g"]), str(m["a"]["g"])
+ ch = C_TEXT if not (blink_side == 0) else (C_ORANGE if lit else C_BLACK)
+ ca = C_TEXT if not (blink_side == 1) else (C_ORANGE if lit else C_BLACK)
+ if L["split"]:
+  left, right, y, scale = L["split"]
+  for box, t, c in ((left, hs, ch), (right, as_, ca)):
+   x0, x1 = box
+   if scale:
+    mxdraw.rect(scr, x0, y, x1, y + BIG_H * scale, 0)
+    if c: big(t, x0 + (x1 - x0 - big_w(t, scale) + scale) // 2 - scale, y, c, scale)
+   else:
+    mxdraw.rect(scr, x0, y, x1, y + SMALL_H, 0)
+    if c: put_mid(t, x0, x1, y - SMALL_TOP, c, font_small)
+  return
  x0, x1, y, scale = L["score"]
  mxdraw.rect(scr, x0, y - 1, x1, y + BIG_H * scale + 1, 0)
  if m["s"] == "pre" or (m["s"] == "off" and not (m["h"]["g"] or m["a"]["g"])):
@@ -438,53 +520,62 @@ def draw_score(m, L, blink_side=None, lit=True):
   else:
    f = font_small
    put_mid(t, x0, x1, y + (BIG_H * scale - SMALL_H) // 2 - SMALL_TOP, C_TEXT, f)
-  dirty = True
   return
- hs, as_ = str(m["h"]["g"]), str(m["a"]["g"])
  gap = 3 * scale
  line = 3 * scale
- w = big_w(hs, scale) + big_w(as_, scale) + 2 * gap + line - 2 * scale
+ w = score_w(hs, as_, scale) - 2 * scale
  if w > x1 - x0 and scale == 1:
   put_mid(hs + "-" + as_, x0, x1, y + (BIG_H - SMALL_H) // 2 - SMALL_TOP, C_TEXT, font_small)
-  dirty = True
   return
  x = x0 + (x1 - x0 - w) // 2
- ch = C_TEXT if not (blink_side == 0) else (C_ORANGE if lit else C_BLACK)
- ca = C_TEXT if not (blink_side == 1) else (C_ORANGE if lit else C_BLACK)
  if ch: big(hs, x - scale, y, ch, scale)
  x += big_w(hs, scale) - scale + gap
  ly = y + (BIG_H * scale - scale * 2) // 2
  mxdraw.rect(scr, x, ly, x + line, ly + 2 * scale, C_DIM)
  x += line + gap
  if ca: big(as_, x - scale, y, ca, scale)
- dirty = True
 
 def draw_status(m, L):
- global dirty
- x0, x1, y = L["status"]
- f = font_small if TWO else font_mini
- mxdraw.rect(scr, x0, y, x1, y + (8 if TWO else MINI_H), 0)
- t, c = status_text(m, x1 - x0)
- if flash and flash[0] == m["i"] and fits("GOAL", f, x1 - x0): t, c = "GOAL", C_ORANGE
- if t: put_mid(t, x0, x1, y - (SMALL_TOP if TWO else 0), c, f)
- dirty = True
 
-def draw_match(m):
+
+ global dirty
+ x0, x1, y, tall = L["status"]
+ f = font_small if TWO else font_mini
+ fh = SMALL_H if TWO else MINI_H
+ top = SMALL_TOP if TWO else 0
+ mxdraw.rect(scr, x0, y, x1, y + (tall or (8 if TWO else MINI_H)), 0)
+ dirty = True
+ t, c = status_text(m, x1 - x0, f)
+ if flash and flash[0] == m["i"] and flash[3] and fits(flash[3], f, x1 - x0): t, c = flash[3], C_ORANGE
+ if not t: return
+ lines = [t]
+ if not fits(t, f, x1 - x0) and " " in t:
+  lines = t.split(" ", 1) if tall else [t.split(" ")[0]]
+ if tall: y += (tall - len(lines) * fh - (len(lines) - 1) * 3) // 2
+ for t in lines:
+  put_mid(t, x0, x1, y - top, c, f)
+  y += fh + 3
+
+def match_key(m, L):
+ return ("match", m["i"], m["h"]["g"], m["a"]["g"], m["s"], m.get("c"), m.get("d"), m.get("D"),
+bool(crests.get(m["h"]["i"])), bool(crests.get(m["a"]["i"])), L["sig"])
+
+def draw_match(m, L):
 
  global shown
- L = match_layout()
  scr.fill(0)
  for side, k in ((0, "h"), (1, "a")):
   t = m[k]
   cx, cy = L["crest"][side]
   show_crest(side, t["i"], cx, cy)
-  x0, x1, y, f = L["name"][side]
-  name = t["n"] if fits(t["n"], f, x1 - x0 - (4 if t.get("r") else 0)) else t["a"]
   have = t["i"] in crests and crests[t["i"]]
   if not have and not TWO and W < 128:
 
-   put_mid(t["a"], x0, x1, 1 + (CREST - SMALL_H) // 2 - SMALL_TOP, C_TEXT, font_small)
+   put_mid(t["a"], cx, cx + CREST, 1 + (CREST - SMALL_H) // 2 - SMALL_TOP, C_TEXT, font_small)
    continue
+  if not L["name"]: continue
+  x0, x1, y, f = L["name"][side]
+  name = t["n"] if not L["abbr"] and fits(t["n"], f, x1 - x0 - (4 if t.get("r") else 0)) else t["a"]
   if TWO or W < 128:
    put_mid(name, x0, x1, y, C_TEXT, f)
    ex = x0 + (x1 - x0 + ink(name, f)) // 2 + 2
@@ -499,27 +590,24 @@ def draw_match(m):
    mxdraw.rect(scr, ex, ry, ex + 2, ry + 4, C_RED)
  draw_score(m, L)
  draw_status(m, L)
- shown = ("match", m["i"], m["h"]["g"], m["a"]["g"], m["s"], m.get("c"), m.get("d"), m.get("D"),
-bool(crests.get(m["h"]["i"])), bool(crests.get(m["a"]["i"])))
+ shown = match_key(m, L)
 
-def draw_table(first):
+def draw_table(off):
+
 
  global shown, dirty
  hide_crests()
  scr.fill(0)
  rows = data.get("table") or []
  wide = W >= 128
- y = 1
- if TWO:
-  put_right("Pts", W - 1, 1, C_MUTED, font_mini)
-  put_right("+/-", W - 22, 1, C_MUTED, font_mini)
-  put_right("P", W - 50, 1, C_MUTED, font_mini)
-  if data.get("group"): put(data["group"], 1, 1, C_MUTED, font_mini)
-  y = 9
- step = 11 if TWO else 10
  n = table_rows()
- if not TWO: y = max(0, (H - (n * step - 2)) // 2)
- for r in rows[first:first + n]:
+ y0 = 9 if TWO else max(0, (H - (n * TABLE_STEP - 2)) // 2)
+ top = 8 if TWO else 0
+ for i in range(max(0, off // TABLE_STEP - 1), len(rows)):
+  y = y0 + i * TABLE_STEP - off
+  if y >= H: break
+  if y + SMALL_H <= top: continue
+  r = rows[i]
   me = r[1] == cfg["team"]
   c = C_ORANGE if me else C_TEXT
   c2 = C_ORANGE if me else C_MUTED
@@ -530,8 +618,14 @@ def draw_table(first):
   if wide:
    put_right(r[4], W - 22, ty, c2, font_small)
    put_right(r[3], W - 50, ty, c2, font_small)
-  y += step
- shown = ("table", first)
+ if TWO:
+  cols = data.get("cols") or ("P", "+/-", "Pts")
+  mxdraw.rect(scr, 0, 0, W, 8, 0)
+  put_right(cols[2], W - 1, 1, C_MUTED, font_mini)
+  put_right(cols[1], W - 22, 1, C_MUTED, font_mini)
+  put_right(cols[0], W - 50, 1, C_MUTED, font_mini)
+  if data.get("group"): put(data["group"], 1, 1, C_MUTED, font_mini)
+ shown = ("table", off)
  dirty = True
 
 def draw_note(text):
@@ -548,31 +642,32 @@ def draw_view():
  v = views[view_i]
  if v[0] == "match":
   m = v[1]
-  key = ("match", m["i"], m["h"]["g"], m["a"]["g"], m["s"], m.get("c"), m.get("d"), m.get("D"),
-bool(crests.get(m["h"]["i"])), bool(crests.get(m["a"]["i"])))
+  L = match_layout(m)
+  key = match_key(m, L)
   if shown == key: return
   if shown and shown[:2] == key[:2] and shown[4] == key[4] and shown[6:] == key[6:]:
-   L = match_layout()
    if shown[2:4] != key[2:4]: draw_score(m, L)
    draw_status(m, L)
    shown = key
    return
-  draw_match(m)
+  draw_match(m, L)
  elif v[0] == "table":
-  if shown != ("table", v[1]): draw_table(v[1])
+  off = table_pos(time.monotonic())[0]
+  if shown != ("table", off): draw_table(off)
  else:
   if shown != ("note", v[1]): draw_note(v[1])
 
 def dwell():
  v = views[view_i]
  d = cfg.get("dwell", 8)
- if v[0] == "table" and not cfg["team"]: return max(4, d // 2)
+ if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()
  return d
 
 def go(i):
- global view_i, view_at
+ global view_i, view_at, table_t0
  view_i = i % len(views)
- view_at = time.monotonic() + dwell()
+ table_t0 = time.monotonic()
+ view_at = table_t0 + dwell()
  draw_view()
 
 
@@ -627,6 +722,8 @@ def apply(p):
    cfg["league"] = v
    cfg["team"] = ""
    teams = None
+   crests.clear()
+   crest_now[0] = crest_now[1] = None
    again = True
  if "team" in p:
   v = "".join([ch for ch in ampule.url_decoder(p["team"]) if ch.isalpha() or ch.isdigit()])[:12]
@@ -697,7 +794,18 @@ while load_settings.app_running:
   break
  now = time.monotonic()
 
- if now >= fetch_at and not asleep():
+
+
+ moving = False
+ if views[view_i][0] == "table" and data is not None and not flash:
+  off, moving = table_pos(now)
+  if shown != ("table", off): draw_table(off)
+
+ if moving:
+  if double_due:
+   double_due = False
+   if len(views) > 1: go(view_i + 1)
+ elif now >= fetch_at and not asleep():
   was = data is not None
   if fetch() or stale():
    if stale(): data = None
@@ -711,12 +819,21 @@ while load_settings.app_running:
    build_views()
    draw_view()
   if not load_settings.app_running: break
+  if views[view_i][0] == "table":
+   took = time.monotonic() - now
+   table_t0 += took
+   view_at += took
  elif data is not None and _wanted() and not asleep():
+  before = time.monotonic()
   if fetch_crests(): draw_view()
+  if views[view_i][0] == "table":
+   took = time.monotonic() - before
+   table_t0 += took
+   view_at += took
  elif double_due:
   double_due = False
   if len(views) > 1: go(view_i + 1)
- elif len(views) > 1 and now >= view_at and not flash:
+ elif now >= view_at and not flash and (len(views) > 1 or views[0][0] == "table" and table_far()):
   go(view_i + 1)
 
  if flash:
@@ -729,11 +846,11 @@ while load_settings.app_running:
   elif now >= blink_at:
    blink_on = not blink_on
    blink_at = now + 0.4
-   draw_score(v[1], match_layout(), flash[1], blink_on)
+   draw_score(v[1], match_layout(v[1]), flash[1], blink_on)
 
  if dirty:
   display.refresh()
   dirty = False
- time.sleep(0.05)
+ time.sleep(0.01 if moving else 0.05)
 
 save_cfg()
