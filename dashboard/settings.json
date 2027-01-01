@@ -39,6 +39,7 @@
           "key": "secs",
           "type": "choice",
           "label": "Seconds per page",
+          "hint": "The calendar stays longer when it needs to: until all its events and long titles have been shown.",
           "default": 5,
           "options": [
             [

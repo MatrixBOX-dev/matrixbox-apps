@@ -1151,6 +1151,9 @@ def draw_forecast(t):
 # at a time to the bottom, then back down one line at a time to the top. Every move, of the list and
 # of a sliding title or time, starts slowly, is fastest halfway and ends slowly. Today's passed events stay
 # on the list in the soft colour; the list starts at the first event that has not passed.
+# Everything is shown before anything moves on: a title (or time) starts to slide when its line has
+# come into full view, the list waits for the slides in view to reach their end before it moves, and
+# the page stays (whatever "Seconds per page" says) until every line has been shown that way.
 # An event's end: on a wide board (X, XL, 2X) the time reads "14:00-15:30" and stands still. The XS
 # shows only the start, turned or not. On a turned 2X "14:00-15:30" (the end in the accent colour)
 # slides back and forth inside the time column, as wide as "00:00"; on a turned X or XL the start and
@@ -1163,7 +1166,8 @@ TITLE_X = text_w("00:00", font_compact) + 2   # titles start here (after the tim
 WIDE = DISP_W >= 128  # room for "14:00-15:30" before the title
 ENDS = max(DISP_W, DISP_H) > 64      # the XS shows only when an event starts
 BAR_W = 4             # the upright all-day bar (2 px) and its gap
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0,
+       "need": [], "h0": [], "seen": b"", "left": 0}
 
 def _end(m): return hm(m // 60, m % 60) if ENDS and m >= 0 else ""
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
@@ -1249,6 +1253,33 @@ def cal_prepare(t):
     cal["t0"] = time.monotonic()
     cal["alt"] = alt
     cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] or len(o) > 5 for o in out)
+    need = []                                     # steps each line must be in full view to have been shown
+    for o in out:
+        w = max(o[3], o[5] if len(o) > 5 else 0)
+        need.append(max(LIST_HOLD, 2 * PAUSE + max(w, 10) if w else ALT_STEPS if o[1] is not None else 0))   # at least about 3 s to read
+    cal["need"] = need
+    cal["h0"] = [-1] * len(out)                   # the step at which each line came into full view (-1: not in view)
+    cal["seen"] = bytearray(len(out))
+    cal["left"] = len(out)                        # lines not shown yet; the page stays until it is 0
+    _cal_view()
+
+def _cal_view():
+    """Notes the lines in full view and marks those that have been there long enough as shown.
+    True when every line in full view has had its time (the list may move on)."""
+    v, h, h0, need, seen = cal["v"], cal["h"], cal["h0"], cal["need"], cal["seen"]
+    bottom = v + DISP_H - LIST_Y
+    first = v // LINE
+    ok = True
+    for i in range(max(0, first - 1), min(len(h0), first + (DISP_H - LIST_Y) // LINE + 2)):
+        y = i * LINE
+        if y >= v and y + LINE <= bottom:
+            if h0[i] < 0: h0[i] = h
+            if h - h0[i] < need[i]: ok = False
+            elif not seen[i]:
+                seen[i] = 1
+                cal["left"] -= 1
+        elif y + LINE <= v or y >= bottom: h0[i] = -1
+    return ok
 
 def _blit_clip(src, sx, x, y, w, ytop):
     """Part of src (columns sx.. sx+w) at x, y; rows above ytop are left out."""
@@ -1259,6 +1290,7 @@ def _blit_clip(src, sx, x, y, w, ytop):
     mxdraw.blit(bmp, src, x, y + y1, T, x1=sx, y1=y1, x2=sx + w, y2=y2)
 
 PAUSE = 25            # steps a title waits at each end before it slides back
+ALT_STEPS = 140       # steps for a start and an end that take turns (3 s each) to both have shown
 def _ease(k, n): return (1 - math.cos(math.pi * k / n)) / 2     # 0 to 1 in n steps: slow, fast, slow
 def _pingpong(over, h):
     if not over: return 0
@@ -1277,14 +1309,16 @@ def cal_draw_list():
     vis = (DISP_H - LIST_Y) // LINE
     second = cal["alt"] and int((time.monotonic() - cal["t0"]) / 3) % 2 == 1     # the ends' turn
     first = cal["v"] // LINE
+    h0 = cal["h0"]
     for k in range(vis + 1):
         i = first + k
         if i >= n: continue
         y = LIST_Y + k * LINE - cal["v"] % LINE
+        h = cal["h"] - h0[i] if h0[i] >= 0 else 0     # a slide starts when its line is in full view
         tb, tb2, xb, over, x = lines[i][:5]
-        if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], cal["h"]), 0, y, x - 2, LIST_Y)
+        if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], h), 0, y, x - 2, LIST_Y)
         elif tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
-        if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
+        if xb is not None: _blit_clip(xb, _pingpong(over, h), x, y, DISP_W - x, LIST_Y)
 
 def rect_fill(x0, y0, x1, y1, c=C_BG): mxdraw.rect(bmp, x0, y0, x1, y1, c)
 
@@ -1295,8 +1329,9 @@ def cal_step():
     if not cal["moving"]: return False
     cal["h"] += 1
     n = len(cal["lines"])
+    ok = _cal_view()
     if n * LINE > DISP_H - LIST_Y:
-        cal["vt"] += 1
+        if cal["vt"] != LIST_HOLD or ok: cal["vt"] += 1     # the list waits for the slides in view
         if cal["vt"] > LIST_HOLD:                    # move to the next line in LIST_MOVE steps: slow, fast, slow
             last = n * LINE - (DISP_H - LIST_Y)       # how far down the list can go
             k = cal["vt"] - LIST_HOLD
@@ -1583,9 +1618,10 @@ while load_settings.app_running:
     sec = loc % 86400
     if sec != last_sec:                       # once a second: the page is drawn again
         last_sec = sec
-        hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
         _one = sum(cfg["pages"]) <= 1          # one page ticked: it never changes
-        if cfg["secs"] and now - state["since"] >= hold and not _one:
+        # The calendar stays until all of it has been shown: the list to its end, every long title slid out.
+        _more = PAGES[state["page"]] == "calendar" and cal["moving"] and cal["left"] > 0
+        if cfg["secs"] and now - state["since"] >= cfg["secs"] and not _one and not _more:
             if now - weather["last"] >= WX_MIN:   # between pages: the screen may stand still a moment
                 fetch_weather()
             if now - state.get("synced", 0) >= 6 * 3600 and sync_time(): state["synced"] = now
