@@ -37,6 +37,9 @@ The board keeps its own settings in `dashboardsettings.txt` in the app's folder;
    each day also has the chance of rain and the strongest wind.
 4. **Calendar**: the date, then the events of today, then tomorrow's. The time stands still and
    long titles slide back and forth. More events than fit: the list moves down and back up.
+   - Everything is shown before the page changes, whatever "Seconds per page" says: a title starts
+     to slide when its line has come into full view, the list waits for the slides in view to reach
+     their end before it moves, and the page stays until every line has been shown that way.
    - Passed events of today (ended, or without an end begun more than 30 minutes ago) stay on
      the list in the soft colour; the list opens at the first event that has not passed.
    - An event's end: X, XL and 2X show `14:00-15:30`; the XS shows only the start. On a turned 2X
