@@ -669,14 +669,28 @@ def draw_match(m, L):
     shown = match_key(m, L)
 
 # The names in the table: the short one on the XS, the team's name on the wider boards, as much
-# of it as there is room for before the first column of figures. Worked out once per answer.
-_tnames = [None, ()]
+# of it as there is room for before the first column of figures. The columns of figures stand
+# as far right as their widest figure (and heading, on the 2X) allows, TABLE_GAP pixels apart,
+# so the names get the rest. Worked out once per answer.
+TABLE_GAP = 7
+_tnames = [None, (), (0, 0, 0)]        # the answer, the names, the right edge of the two first columns and the names' room
+
+def _col_w(rows, i, head):
+    w = ink(head, font_mini) if TWO else 0
+    for r in rows:
+        k = ink(r[i], font_small)
+        if k > w: w = k
+    return w
 
 def table_names():
     if _tnames[0] is not data:
         rows = data.get("table") or []
+        cols = data.get("cols") or ("P", "+/-", "Pts")
         out = []
-        room = W - 50 - max([ink(r[3], font_small) for r in rows] or [0]) - 5 - 15
+        x2 = W - 1 - _col_w(rows, 5, cols[2]) - TABLE_GAP          # right edge of the middle column
+        x1 = x2 - _col_w(rows, 4, cols[1]) - TABLE_GAP             # and of the first
+        room = x1 - _col_w(rows, 3, cols[0]) - 5 - 15
+        _tnames[2] = (x1, x2, room)
         for r in rows:
             n = r[6] if W >= 128 and len(r) > 6 else r[2]
             while len(n) > 1 and W >= 128 and not fits(n, font_small, room): n = n[:-1].rstrip()
@@ -711,14 +725,14 @@ def draw_table(off):
         put(names[i], 15, ty, c, font_small)
         put_right(r[5], W - 1, ty, c, font_small)
         if wide:
-            put_right(r[4], W - 22, ty, c2, font_small)
-            put_right(r[3], W - 50, ty, c2, font_small)
+            put_right(r[4], _tnames[2][1], ty, c2, font_small)
+            put_right(r[3], _tnames[2][0], ty, c2, font_small)
     if TWO:
         cols = data.get("cols") or ("P", "+/-", "Pts")
         mxdraw.rect(scr, 0, 0, W, 8, 0)                   # rows on their way out pass under the headings
         put_right(cols[2], W - 1, 1, C_MUTED, font_mini)
-        put_right(cols[1], W - 22, 1, C_MUTED, font_mini)
-        put_right(cols[0], W - 50, 1, C_MUTED, font_mini)
+        put_right(cols[1], _tnames[2][1], 1, C_MUTED, font_mini)
+        put_right(cols[0], _tnames[2][0], 1, C_MUTED, font_mini)
         if data.get("group"): put(data["group"], 1, 1, C_MUTED, font_mini)
     shown = ("table", off)
     dirty = True
