@@ -1157,13 +1157,17 @@ def draw_forecast(t):
 
 
 
+
+
+
 LIST_Y = 8
 LINE = 8
 TITLE_X = text_w("00:00", font_compact) + 2
 WIDE = DISP_W >= 128
 ENDS = max(DISP_W, DISP_H) > 64
 BAR_W = 4
-cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0}
+cal = {"lines": [], "key": "", "v": 0, "vt": 0, "h": 0, "dir": 1, "moving": False, "t0": 0.0, "alt": 0, "v0": 0,
+"need": [], "h0": [], "seen": b"", "left": 0}
 
 def _end(m): return hm(m // 60, m % 60) if ENDS and m >= 0 else ""
 def _tag(m): return "hol" if m == -2 else "--:--" if m < 0 else hm(m // 60, m % 60)
@@ -1249,6 +1253,33 @@ def cal_prepare(t):
  cal["t0"] = time.monotonic()
  cal["alt"] = alt
  cal["moving"] = alt or len(out) * LINE > DISP_H - LIST_Y or any(o[3] or len(o) > 5 for o in out)
+ need = []
+ for o in out:
+  w = max(o[3], o[5] if len(o) > 5 else 0)
+  need.append(max(LIST_HOLD, 2 * PAUSE + max(w, 10) if w else ALT_STEPS if o[1] is not None else 0))
+ cal["need"] = need
+ cal["h0"] = [-1] * len(out)
+ cal["seen"] = bytearray(len(out))
+ cal["left"] = len(out)
+ _cal_view()
+
+def _cal_view():
+
+
+ v, h, h0, need, seen = cal["v"], cal["h"], cal["h0"], cal["need"], cal["seen"]
+ bottom = v + DISP_H - LIST_Y
+ first = v // LINE
+ ok = True
+ for i in range(max(0, first - 1), min(len(h0), first + (DISP_H - LIST_Y) // LINE + 2)):
+  y = i * LINE
+  if y >= v and y + LINE <= bottom:
+   if h0[i] < 0: h0[i] = h
+   if h - h0[i] < need[i]: ok = False
+   elif not seen[i]:
+    seen[i] = 1
+    cal["left"] -= 1
+  elif y + LINE <= v or y >= bottom: h0[i] = -1
+ return ok
 
 def _blit_clip(src, sx, x, y, w, ytop):
 
@@ -1259,6 +1290,7 @@ def _blit_clip(src, sx, x, y, w, ytop):
  mxdraw.blit(bmp, src, x, y + y1, T, x1=sx, y1=y1, x2=sx + w, y2=y2)
 
 PAUSE = 25
+ALT_STEPS = 140
 def _ease(k, n): return (1 - math.cos(math.pi * k / n)) / 2
 def _pingpong(over, h):
  if not over: return 0
@@ -1277,14 +1309,16 @@ def cal_draw_list():
  vis = (DISP_H - LIST_Y) // LINE
  second = cal["alt"] and int((time.monotonic() - cal["t0"]) / 3) % 2 == 1
  first = cal["v"] // LINE
+ h0 = cal["h0"]
  for k in range(vis + 1):
   i = first + k
   if i >= n: continue
   y = LIST_Y + k * LINE - cal["v"] % LINE
+  h = cal["h"] - h0[i] if h0[i] >= 0 else 0
   tb, tb2, xb, over, x = lines[i][:5]
-  if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], cal["h"]), 0, y, x - 2, LIST_Y)
+  if len(lines[i]) > 5: _blit_clip(tb, _pingpong(lines[i][5], h), 0, y, x - 2, LIST_Y)
   elif tb is not None: _blit_clip(tb2 if tb2 is not None and second else tb, 0, 0, y, x, LIST_Y)
-  if xb is not None: _blit_clip(xb, _pingpong(over, cal["h"]), x, y, DISP_W - x, LIST_Y)
+  if xb is not None: _blit_clip(xb, _pingpong(over, h), x, y, DISP_W - x, LIST_Y)
 
 def rect_fill(x0, y0, x1, y1, c=C_BG): mxdraw.rect(bmp, x0, y0, x1, y1, c)
 
@@ -1295,8 +1329,9 @@ def cal_step():
  if not cal["moving"]: return False
  cal["h"] += 1
  n = len(cal["lines"])
+ ok = _cal_view()
  if n * LINE > DISP_H - LIST_Y:
-  cal["vt"] += 1
+  if cal["vt"] != LIST_HOLD or ok: cal["vt"] += 1
   if cal["vt"] > LIST_HOLD:
    last = n * LINE - (DISP_H - LIST_Y)
    k = cal["vt"] - LIST_HOLD
@@ -1583,9 +1618,10 @@ while load_settings.app_running:
  sec = loc % 86400
  if sec != last_sec:
   last_sec = sec
-  hold = cfg["secs"] * (2 if PAGES[state["page"]] == "calendar" and cal["moving"] else 1)
   _one = sum(cfg["pages"]) <= 1
-  if cfg["secs"] and now - state["since"] >= hold and not _one:
+
+  _more = PAGES[state["page"]] == "calendar" and cal["moving"] and cal["left"] > 0
+  if cfg["secs"] and now - state["since"] >= cfg["secs"] and not _one and not _more:
    if now - weather["last"] >= WX_MIN:
     fetch_weather()
    if now - state.get("synced", 0) >= 6 * 3600 and sync_time(): state["synced"] = now
