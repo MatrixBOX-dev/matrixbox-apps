@@ -1,0 +1,27 @@
+{
+ "file": "homeassistant_settings.json",
+ "sections": [
+  {
+   "title": "Display",
+   "settings": [
+    {
+     "key": "dwell",
+     "type": "choice",
+     "label": "Time per screen",
+     "hint": "When there are more values than fit on one screen",
+     "default": 8,
+     "live": true,
+     "options": [[5, "5 s"], [8, "8 s"], [15, "15 s"], [30, "30 s"]]
+    },
+    {
+     "key": "colour",
+     "type": "choice",
+     "label": "Colour of the values",
+     "default": "orange",
+     "live": true,
+     "options": [["orange", "Orange"], ["white", "White"], ["green", "Green"], ["blue", "Blue"]]
+    }
+   ]
+  }
+ ]
+}

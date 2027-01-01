@@ -1,0 +1,12 @@
+{
+ "description": "Values from your Home Assistant smart home on the board: temperatures, the power price, whether a door is open, and whatever else you choose there",
+ "system": "1.096",
+ "v1.001": [
+  "First release: the board shows values from Home Assistant, each with its name, large enough to read across the room",
+  "Which values, in what order and under what names is chosen in Home Assistant, with the MatrixBOX integration (github.com/MatrixBOX-dev/matrixbox-homeassistant). The board gets a new value a few seconds after it changes",
+  "As many values per screen as the board has room for: one on the XS, two on the X, three on the XL, four on the 2X. More values take turns",
+  "When Home Assistant has been silent for five minutes the values turn grey, so an old figure is not taken for a fresh one",
+  "Two quick presses on the button show the next screen; holding the button closes the app",
+  "Every setting saves itself when you change it, and can be changed from the MatrixBOX phone app"
+ ]
+}
