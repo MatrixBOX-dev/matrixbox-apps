@@ -1,6 +1,12 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA) and American football (NFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.003": [
+  "Choose the sport first, then the competition: Football, Rugby, Ice hockey, Basketball or American football, each with its own list",
+  "Clearer names in the list: Championship (England, 2nd division) and EURO (European Championship)",
+  "The X, 2X and XL show a team's whole name, not its three letters. A name too long for its place moves sideways to its end and back, so all of it can be read",
+  "On the X the two names have a line of their own under the score"
+ ],
  "v1.002": [
   "New sports: rugby (Six Nations, Top 14, Premiership, United Rugby Championship, Champions Cup, World Cup), ice hockey (NHL), basketball (NBA) and American football (NFL). Choose them under Competition",
   "The league table now rolls: its top shows for 3 seconds, then the table moves down to the last row and stays there for 3 seconds. Every team is shown, also when you follow one",
