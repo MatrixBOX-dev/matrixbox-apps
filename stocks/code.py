@@ -1,5 +1,5 @@
 from __main__ import *
-import sys, time, gc
+import os, sys, time, gc
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
@@ -53,6 +53,27 @@ C_RED_EDGE, C_GREEN_EDGE, C_GREEN_HI, C_SHADOW = 12, 13, 14, 15
 
 # Frame delay per step, for the speed settings 1 (slow) to 5 (fast)
 SPEED_DELAY = {1: 0.10, 2: 0.06, 3: 0.03, 4: 0.02, 5: 0.012}
+
+# On a 2X with an S3-Zero the standing graph flickered while the processor slept between two loops,
+# and stood still while it worked (seen on a board, 2027-01-02). So there the graph's wait keeps the
+# processor awake. Only there and only for the graph: nothing else waits this way.
+_STEADY = "S3-Zero" in os.uname().machine and PANEL_W * PANEL_H >= 128 * 64
+
+def _wait(s):
+    """The pause of one loop."""
+    if not _STEADY or cfg["mode"] != "graph" or load_settings.led_off or asleep():
+        time.sleep(s)
+        return
+    end = time.monotonic_ns() + int(s * 1000000000)
+    while time.monotonic_ns() < end: pass
+
+def _limit_colors():
+    """The board's brightness limit (lib/brightness.py), at once: called before a new picture is
+    shown. By itself the system looks at the colours a moment after they were drawn. The graph is
+    drawn once, so its first picture stayed at full strength until the next stock, and a 2X whose
+    LEDs get their power through the controller lost power."""
+    look = getattr(sys.modules.get("brightness"), "look", None)   # (system 1.082)
+    if look: look()
 
 def _border_rgb():
     """The colour picked on the web page, as "#rrggbb"."""
@@ -587,6 +608,7 @@ def _rebuild_current_mode():
         build_graph_bitmap()
     else:
         build_ticker_bitmap()
+    _limit_colors()       # (the list and the ticker are first shown by the main loop)
 
 def _fetch_history(sym):
     """Fetch closing prices for charting. Returns list of floats."""
@@ -719,6 +741,7 @@ def build_graph_bitmap():
     root = displayio.Group(scale=SCALE)
     root.append(tg)
     display.root_group = root
+    _limit_colors()
     display.refresh()
     gc.collect()
 
@@ -964,7 +987,7 @@ while load_settings.app_running:
         else:
             pprint("no data", 0)
 
-    time.sleep(spd)
+    _wait(spd)
     ampule.listen(socket)
 
     if check_if_button_pressed() == 2:
