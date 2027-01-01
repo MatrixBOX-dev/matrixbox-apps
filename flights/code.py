@@ -93,6 +93,32 @@ palette[6] = (32, 32, 32)
 # Set again in _draw_basemap(), because the shared palette can change while the app runs.
 _ROADS_GREY = (16, 16, 16)   # 16 = the darkest grey bit depth 4 can show (10 was dark at depth 5 only)
 
+# A 2X with an S3-Zero only (its LEDs may get their power through the controller). Every other
+# board shows its pictures exactly as before.
+_WEAK_2X = "S3-Zero" in os.uname().machine and display.width * display.height >= 128 * 64
+_land = 32      # land's grey now (index 6)
+
+def _show():
+    """display.refresh(), and on a 2X with an S3-Zero the board's brightness limit
+    (lib/brightness.py, system 1.082) first. By itself the system looks at the colours after
+    a picture was shown, so the first map was at full strength until the next one.
+    There the land's grey is also chosen anew: dimmed to the limit, both greys of the map
+    became the panel's lowest level and looked the same. Land gets the lowest value that is
+    still a level above the other grey."""
+    global _land
+    br = _sys.modules.get("brightness") if _WEAK_2X else None
+    if br and hasattr(br, "look"):
+        f = br.factor()
+        h = 8 - min(5, load_screen._bit_depth)
+        level = lambda v: max(1, int((v >> h) * f + 0.5))
+        v = 32
+        while v < 128 and level(v) <= level(_ROADS_GREY[0]): v += 8
+        if v != _land:
+            _land = v
+            palette[6] = (v, v, v)
+        br.look()
+    display.refresh()
+
 
 # ── Settings ────────────────────────────────────────────────────────────────
 SETTINGS_FILE = "flights_settings.json"
@@ -1311,7 +1337,7 @@ def render_map():
         _basemap_dirty = False
         _last_overlay_msg = msg
     _update_plane_sprites()
-    display.refresh()
+    _show()
 
 def fetch_flights():
     global flights, last_fetch, fetch_error
@@ -1495,7 +1521,7 @@ def render():
         else:
             msg = "Loading..."
         _render_row(msg, 0, color="white", font=f)
-        display.refresh()
+        _show()
         return
 
     for i, flight in enumerate(shown):
@@ -1511,7 +1537,7 @@ def render():
 
         _render_row(line_text, y, color=color, font=f)
 
-    display.refresh()
+    _show()
 
 def _pad(s, n):
     s = s[:n]
