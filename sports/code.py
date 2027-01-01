@@ -664,6 +664,23 @@ def draw_match(m, L):
  roll_names(name_t0)
  shown = match_key(m, L)
 
+
+
+_tnames = [None, ()]
+
+def table_names():
+ if _tnames[0] is not data:
+  rows = data.get("table") or []
+  out = []
+  room = W - 50 - max([ink(r[3], font_small) for r in rows] or [0]) - 5 - 15
+  for r in rows:
+   n = r[6] if W >= 128 and len(r) > 6 else r[2]
+   while len(n) > 1 and W >= 128 and not fits(n, font_small, room): n = n[:-1].rstrip()
+   out.append(n)
+  _tnames[0] = data
+  _tnames[1] = out
+ return _tnames[1]
+
 def draw_table(off):
 
 
@@ -673,6 +690,7 @@ def draw_table(off):
  scr.fill(0)
  rows = data.get("table") or []
  wide = W >= 128
+ names = table_names()
  n = table_rows()
  y0 = 9 if TWO else max(0, (H - (n * TABLE_STEP - 2)) // 2)
  top = 8 if TWO else 0
@@ -686,7 +704,7 @@ def draw_table(off):
   c2 = C_ORANGE if me else C_MUTED
   ty = y - SMALL_TOP
   put_right(str(r[0]), 11, ty, c2, font_small)
-  put(r[2], 15, ty, c, font_small)
+  put(names[i], 15, ty, c, font_small)
   put_right(r[5], W - 1, ty, c, font_small)
   if wide:
    put_right(r[4], W - 22, ty, c2, font_small)
