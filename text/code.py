@@ -25,8 +25,9 @@ tile_groupgroup = load_screen.tile_groupgroup
 
 # No power guard work in this app (1.112). On a board with a power budget the guard measured
 # every frame before showing it, and every animation stuttered. In the guard's hold mode
-# (system 1.067) frames go straight to the panel, and this app never asks it to measure,
-# so nothing here is measured or dimmed. Other boards and older systems have no hold().
+# (system 1.067) frames go straight to the panel, and this app never asks it to measure.
+# What limits the light here is the board's brightness setting, see limit_colors(). Other
+# boards and older systems have no hold().
 _hold = getattr(display, "hold", None)
 if _hold: _hold(True)
 
@@ -230,6 +231,14 @@ def clamp(value, low, high):
 
 def color_distance(first, second):
     return sum((a - b) ** 2 for a, b in zip(display_rgb(first), display_rgb(second)))
+
+
+def limit_colors():
+    """The brightness setting (lib/brightness.py), at once. By itself it looks at the colours
+    every 2 seconds, and a colour this app had just set showed at full strength until then:
+    a board whose LEDs get their power through the controller lost power on bright text."""
+    look = getattr(sys.modules.get("brightness"), "look", None)   # (system 1.082)
+    if look: look()
 
 
 class TextLayout:
@@ -806,6 +815,7 @@ class TextDisplay:
         self.revealed = 0.0    # typewriter: characters typed so far
         self.effect_time = 0.0
         self._shown_colors = None
+        self.recolored = True  # colours were set since the last frame, see limit_colors()
         self.block_width = 1   # scene size in panel pixels
         self.block_height = 1
         self.position = 0.0    # scroll position along the moving axis, in panel pixels
@@ -1154,6 +1164,9 @@ class TextDisplay:
         self.motion_group = displayio.Group(scale=scale)
         root = displayio.Group()
         root.append(self.motion_group)
+        # One see-through pixel that is always there: the brightness setting only knows the
+        # palettes on the display, and between pages or letters no piece of text may be.
+        root.append(displayio.TileGrid(displayio.Bitmap(1, 1, _PALETTE_SIZE), pixel_shader=self.palette))
         root.hidden = load_settings.led_off  # a new root would otherwise relight a panel switched off from the menu
         display.root_group = root
 
@@ -1560,6 +1573,7 @@ class TextDisplay:
         self._apply_colors(level, color)
 
     def _apply_colors(self, level=1.0, color=None):
+        self.recolored = True
         self.palette[_FOREGROUND] = dimmed(color or self.state["color"], level)
         self.palette[_SHADOW] = dimmed(self.state["shadow"], level)
         rainbow = self.state["effect"] == "rainbow"   # every letter runs through the rainbow
@@ -1727,6 +1741,9 @@ while not exit:
     now = time.monotonic_ns()
     text_display.step(min((now - last_frame) / 1e9, 0.1))
     last_frame = now
+    if text_display.recolored:
+        text_display.recolored = False
+        limit_colors()       # before the new colours are seen
     refresh()
 
     # Only the hold: a short press switches the display off and on, and is the system's (1.059)
