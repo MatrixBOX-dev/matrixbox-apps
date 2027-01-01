@@ -1,6 +1,6 @@
 {
  "description": "Values from your Home Assistant smart home on the board: temperatures, the power price, whether a door is open, and whatever else you choose there",
- "system": "1.096",
+ "system": "1.100",
  "v1.001": [
   "First release: the board shows values from Home Assistant, each with its name, large enough to read across the room",
   "Which values, in what order and under what names is chosen in Home Assistant, with the MatrixBOX integration (github.com/MatrixBOX-dev/matrixbox-homeassistant). The board gets a new value a few seconds after it changes",
