@@ -1,5 +1,5 @@
 from __main__ import *
-import sys, time, gc
+import sys, time, gc, math
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
@@ -62,8 +62,12 @@ DWELLS = (5, 8, 15, 30)
 SCORED = {"soccer": "GOAL", "hockey": "GOAL", "rugby": "", "football": ""}
 TABLE_HOLD = 3          # seconds the top of the table shows before it moves, and its end after
 TABLE_SPEED = 16        # pixels a second while it moves
-NAME_HOLD = 2           # seconds a long team name stands still at its start, and at its end
-NAME_SPEED = 16         # pixels a second while it moves
+NAME_HOLD = 0.2         # seconds a long team name stands still at each end (the soft start and stop add about 0.3 to the eye)
+NAME_SPEED = 12         # pixels a second it moves, as a mean: it starts and stops softly
+
+def name_run(far):
+    """Seconds a name takes to move far pixels."""
+    return far / NAME_SPEED + 0.4
 
 try:
     with open(SETTINGS) as f: cfg = json.loads(f.read())
@@ -474,12 +478,12 @@ def name_far():
 def name_pos(now, far):
     """(pixels a name with far pixels to go has moved, True while it moves) at the time now."""
     if not far: return 0, False
-    run = far / NAME_SPEED
+    run = name_run(far)
     t = (now - name_t0) % (2 * (NAME_HOLD + run))
     if t < NAME_HOLD: return 0, False
-    if t < NAME_HOLD + run: return int((t - NAME_HOLD) * NAME_SPEED + 0.5), True
+    if t < NAME_HOLD + run: return int(far * (1 - math.cos(math.pi * (t - NAME_HOLD) / run)) / 2 + 0.5), True      # half a sine wave
     if t < 2 * NAME_HOLD + run: return far, False
-    return far - int((t - 2 * NAME_HOLD - run) * NAME_SPEED + 0.5), True
+    return far - int(far * (1 - math.cos(math.pi * (t - 2 * NAME_HOLD - run) / run)) / 2 + 0.5), True
 
 def roll_names(now):
     """Copies each long name's window to the display. True while one of them moves."""
@@ -665,14 +669,28 @@ def draw_match(m, L):
     shown = match_key(m, L)
 
 # The names in the table: the short one on the XS, the team's name on the wider boards, as much
-# of it as there is room for before the first column of figures. Worked out once per answer.
-_tnames = [None, ()]
+# of it as there is room for before the first column of figures. The columns of figures stand
+# as far right as their widest figure (and heading, on the 2X) allows, TABLE_GAP pixels apart,
+# so the names get the rest. Worked out once per answer.
+TABLE_GAP = 7
+_tnames = [None, (), (0, 0, 0)]        # the answer, the names, the right edge of the two first columns and the names' room
+
+def _col_w(rows, i, head):
+    w = ink(head, font_mini) if TWO else 0
+    for r in rows:
+        k = ink(r[i], font_small)
+        if k > w: w = k
+    return w
 
 def table_names():
     if _tnames[0] is not data:
         rows = data.get("table") or []
+        cols = data.get("cols") or ("P", "+/-", "Pts")
         out = []
-        room = W - 50 - max([ink(r[3], font_small) for r in rows] or [0]) - 5 - 15
+        x2 = W - 1 - _col_w(rows, 5, cols[2]) - TABLE_GAP          # right edge of the middle column
+        x1 = x2 - _col_w(rows, 4, cols[1]) - TABLE_GAP             # and of the first
+        room = x1 - _col_w(rows, 3, cols[0]) - 5 - 15
+        _tnames[2] = (x1, x2, room)
         for r in rows:
             n = r[6] if W >= 128 and len(r) > 6 else r[2]
             while len(n) > 1 and W >= 128 and not fits(n, font_small, room): n = n[:-1].rstrip()
@@ -707,14 +725,14 @@ def draw_table(off):
         put(names[i], 15, ty, c, font_small)
         put_right(r[5], W - 1, ty, c, font_small)
         if wide:
-            put_right(r[4], W - 22, ty, c2, font_small)
-            put_right(r[3], W - 50, ty, c2, font_small)
+            put_right(r[4], _tnames[2][1], ty, c2, font_small)
+            put_right(r[3], _tnames[2][0], ty, c2, font_small)
     if TWO:
         cols = data.get("cols") or ("P", "+/-", "Pts")
         mxdraw.rect(scr, 0, 0, W, 8, 0)                   # rows on their way out pass under the headings
         put_right(cols[2], W - 1, 1, C_MUTED, font_mini)
-        put_right(cols[1], W - 22, 1, C_MUTED, font_mini)
-        put_right(cols[0], W - 50, 1, C_MUTED, font_mini)
+        put_right(cols[1], _tnames[2][1], 1, C_MUTED, font_mini)
+        put_right(cols[0], _tnames[2][0], 1, C_MUTED, font_mini)
         if data.get("group"): put(data["group"], 1, 1, C_MUTED, font_mini)
     shown = ("table", off)
     dirty = True
@@ -754,7 +772,7 @@ def dwell():
     d = cfg.get("dwell", 8)
     if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()      # its own pace
     if v[0] == "match" and rollers:                       # long enough to read a long name to its end
-        d = max(d, 2 * NAME_HOLD + name_far() / NAME_SPEED)
+        d = max(d, 2 * NAME_HOLD + name_run(name_far()))
     return d
 
 def go(i):

@@ -1,6 +1,10 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA) and American football (NFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.005": [
+  "Long team names move more softly: they start and stop gently, and rest about half a second at each end (was 2 seconds)",
+  "League table on the X, 2X and XL: the columns of figures stand closer together at the right, so more of each team's name fits"
+ ],
  "v1.004": [
   "The league table on the X, 2X and XL shows the teams' names, not their three letters: the whole name on the XL, and as much of it as there is room for on the X and 2X"
  ],
