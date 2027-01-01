@@ -1,5 +1,5 @@
 from __main__ import *
-import sys, time, gc
+import sys, time, gc, math
 import load_screen
 from check_button import check_if_button_pressed
 from load_screen import *
@@ -62,8 +62,12 @@ DWELLS = (5, 8, 15, 30)
 SCORED = {"soccer": "GOAL", "hockey": "GOAL", "rugby": "", "football": ""}
 TABLE_HOLD = 3          # seconds the top of the table shows before it moves, and its end after
 TABLE_SPEED = 16        # pixels a second while it moves
-NAME_HOLD = 2           # seconds a long team name stands still at its start, and at its end
-NAME_SPEED = 16         # pixels a second while it moves
+NAME_HOLD = 0.2         # seconds a long team name stands still at each end (the soft start and stop add about 0.3 to the eye)
+NAME_SPEED = 12         # pixels a second it moves, as a mean: it starts and stops softly
+
+def name_run(far):
+    """Seconds a name takes to move far pixels."""
+    return far / NAME_SPEED + 0.4
 
 try:
     with open(SETTINGS) as f: cfg = json.loads(f.read())
@@ -474,12 +478,12 @@ def name_far():
 def name_pos(now, far):
     """(pixels a name with far pixels to go has moved, True while it moves) at the time now."""
     if not far: return 0, False
-    run = far / NAME_SPEED
+    run = name_run(far)
     t = (now - name_t0) % (2 * (NAME_HOLD + run))
     if t < NAME_HOLD: return 0, False
-    if t < NAME_HOLD + run: return int((t - NAME_HOLD) * NAME_SPEED + 0.5), True
+    if t < NAME_HOLD + run: return int(far * (1 - math.cos(math.pi * (t - NAME_HOLD) / run)) / 2 + 0.5), True      # half a sine wave
     if t < 2 * NAME_HOLD + run: return far, False
-    return far - int((t - 2 * NAME_HOLD - run) * NAME_SPEED + 0.5), True
+    return far - int(far * (1 - math.cos(math.pi * (t - 2 * NAME_HOLD - run) / run)) / 2 + 0.5), True
 
 def roll_names(now):
     """Copies each long name's window to the display. True while one of them moves."""
@@ -754,7 +758,7 @@ def dwell():
     d = cfg.get("dwell", 8)
     if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()      # its own pace
     if v[0] == "match" and rollers:                       # long enough to read a long name to its end
-        d = max(d, 2 * NAME_HOLD + name_far() / NAME_SPEED)
+        d = max(d, 2 * NAME_HOLD + name_run(name_far()))
     return d
 
 def go(i):
