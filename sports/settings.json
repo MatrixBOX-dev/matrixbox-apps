@@ -30,6 +30,10 @@
       [
        "football",
        "American football"
+      ],
+      [
+       "mma",
+       "MMA"
       ]
      ]
     },
@@ -199,6 +203,14 @@
       [
        "nfl",
        "NFL"
+      ],
+      [
+       "ufc",
+       "UFC"
+      ],
+      [
+       "pfl",
+       "PFL"
       ]
      ]
     },
@@ -225,7 +237,8 @@
      "key": "table",
      "type": "switch",
      "label": "League table",
-     "default": true
+     "default": true,
+     "hint": "In MMA: the event's whole fight card"
     },
     {
      "key": "others",

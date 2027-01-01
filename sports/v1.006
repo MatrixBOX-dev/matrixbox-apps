@@ -1,6 +1,11 @@
 {
- "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA) and American football (NFL): your team's match live with both crests, its next match and last result, and the league table",
+ "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.006": [
+  "New sport: MMA, with UFC and PFL. The board follows the whole event: the fight that is on, the one that is next and the last result",
+  "Each fight shows both fighters with their flags, and figures that take turns: odds and records before the fight, strikes, takedowns and control time during and after it, and the judges' scores after a decision",
+  "Before and after an event the board shows the event, its main fights and the whole fight card as a rolling list (the League table switch turns the list off)"
+ ],
  "v1.005": [
   "Long team names move more softly: they start and stop gently, and rest about half a second at each end (was 2 seconds)",
   "League table on the X, 2X and XL: the columns of figures stand closer together at the right, so more of each team's name fits"
