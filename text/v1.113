@@ -17,5 +17,6 @@
   "v1.109": ["The first messages of a new install: \"Show whatever you want!\" is green"],
   "v1.110": ["Text draws its letters with the system's shared drawing instead of its own copy: it looks the same (needs system 1.057)"],
   "v1.111": ["The button works as in every other app: a short press switches the display off and on, a long press closes the app (needs system 1.059). Messages and modes are chosen on the app's page"],
-  "v1.112": ["Smooth animations on a board whose LEDs get their power through the controller: the power guard no longer measures every frame of this app (it made scrolling and effects stutter). On such a board Text is no longer dimmed", "Text runs at the board's normal processor speed (160 MHz instead of 240)"]
+  "v1.112": ["Smooth animations on a board whose LEDs get their power through the controller: the power guard no longer measures every frame of this app (it made scrolling and effects stutter). On such a board Text is no longer dimmed", "Text runs at the board's normal processor speed (160 MHz instead of 240)"],
+  "v1.113": ["On a board whose LEDs get their power through the controller, the board's Brightness limit now holds from the first frame of every message and effect. Before, new colours could show at full strength for up to 2 seconds, and the board could lose power"]
 }

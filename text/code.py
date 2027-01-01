@@ -27,6 +27,7 @@ tile_groupgroup = load_screen.tile_groupgroup
 
 
 
+
 _hold = getattr(display, "hold", None)
 if _hold: _hold(True)
 
@@ -230,6 +231,14 @@ def clamp(value, low, high):
 
 def color_distance(first, second):
  return sum((a - b) ** 2 for a, b in zip(display_rgb(first), display_rgb(second)))
+
+
+def limit_colors():
+
+
+
+ look = getattr(sys.modules.get("brightness"), "look", None)
+ if look: look()
 
 
 class TextLayout:
@@ -806,6 +815,7 @@ class TextDisplay:
   self.revealed = 0.0
   self.effect_time = 0.0
   self._shown_colors = None
+  self.recolored = True
   self.block_width = 1
   self.block_height = 1
   self.position = 0.0
@@ -1154,6 +1164,9 @@ state["colors"], len(text), _FOREGROUND, _FIRST_CUSTOM, MAX_COLORS, color_distan
   self.motion_group = displayio.Group(scale=scale)
   root = displayio.Group()
   root.append(self.motion_group)
+
+
+  root.append(displayio.TileGrid(displayio.Bitmap(1, 1, _PALETTE_SIZE), pixel_shader=self.palette))
   root.hidden = load_settings.led_off
   display.root_group = root
 
@@ -1560,6 +1573,7 @@ self.font, self.shadow_index, width)
   self._apply_colors(level, color)
 
  def _apply_colors(self, level=1.0, color=None):
+  self.recolored = True
   self.palette[_FOREGROUND] = dimmed(color or self.state["color"], level)
   self.palette[_SHADOW] = dimmed(self.state["shadow"], level)
   rainbow = self.state["effect"] == "rainbow"
@@ -1727,6 +1741,9 @@ while not exit:
  now = time.monotonic_ns()
  text_display.step(min((now - last_frame) / 1e9, 0.1))
  last_frame = now
+ if text_display.recolored:
+  text_display.recolored = False
+  limit_colors()
  refresh()
 
 
