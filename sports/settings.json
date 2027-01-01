@@ -134,6 +134,42 @@
       [
        "fifa.wwc",
        "Women's World Cup"
+      ],
+      [
+       "rugby.six",
+       "Rugby: Six Nations"
+      ],
+      [
+       "rugby.top14",
+       "Rugby: Top 14"
+      ],
+      [
+       "rugby.prem",
+       "Rugby: Premiership"
+      ],
+      [
+       "rugby.urc",
+       "Rugby: United Rugby Championship"
+      ],
+      [
+       "rugby.champions",
+       "Rugby: Champions Cup"
+      ],
+      [
+       "rugby.world",
+       "Rugby: World Cup"
+      ],
+      [
+       "nhl",
+       "Ice hockey: NHL"
+      ],
+      [
+       "nba",
+       "Basketball: NBA"
+      ],
+      [
+       "nfl",
+       "American football: NFL"
       ]
      ]
     },
@@ -195,7 +231,8 @@
        30,
        "30 s"
       ]
-     ]
+     ],
+     "hint": "The league table keeps its own time: it rolls from its top to its last row"
     }
    ]
   }
