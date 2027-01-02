@@ -107,6 +107,12 @@ palette[C_MUTED] = (110, 110, 126)      # what is over or still to come: FT, the
 palette[C_ORANGE] = (255, 138, 31)      # what is happening now: the minute, a goal, your team
 palette[C_RED] = (255, 60, 60)          # a problem: a red card, a match called off
 palette[C_DIM] = (48, 48, 58)           # the line between the two scores
+# Eight fixed colours for the small flags of a list (MMA's fight card): many flags show at once,
+# so they share these (the server draws each flag in them).
+FLAT0 = 6
+for _i, _c in enumerate(((240, 240, 246), (255, 30, 30), (30, 70, 255), (0, 170, 50), (255, 200, 0),
+                         (70, 160, 255), (255, 120, 0), (48, 48, 58))):
+    palette[FLAT0 + _i] = _c
 
 # -- THE SCREEN ----------------------------------------------------------------
 # One bitmap for texts, and two small pictures on top of it for the teams' crests. A crest has
@@ -323,6 +329,19 @@ def fetch():
     except Exception: fetch_at = now + 300
     return True
 
+minis = {}            # country -> small flag in the fixed colours (a bitmap), or None
+
+def _want_minis():
+    """The countries of the fight card whose small flag we lack, when the card shows now or next."""
+    if data is None or "f" not in data or not views: return []
+    if "table" not in (views[view_i][0], views[(view_i + 1) % len(views)][0]): return []
+    out = []
+    for f in data["f"]:
+        for k in ("a", "b"):
+            c = f[k]["f"]
+            if c and c not in minis and c not in out: out.append(c)
+    return out
+
 def _wanted():
     """Team ids whose crest this screen or the next one needs and we have not asked for yet.
     (Not the whole match day at once: every fetch stops the board for a moment.)"""
@@ -343,7 +362,27 @@ def _wanted():
 def fetch_crests():
     """Fetches up to four missing crests. True when one of them is on the screen now."""
     want = _wanted()[:4]
-    if not want: return False
+    if not want:
+        want = _want_minis()[:12]                 # the small flags of the fight card, all at once
+        if not want: return False
+        if len(minis) > 80: minis.clear()
+        for c in want: minis[c] = None
+        try:
+            got = _get(base() + "/crests?league=" + cfg["league"] + "&ids=" + ",".join(want) + "&size=9&flat=1")
+            for c in got:
+                w, h, px = int(got[c]["w"]), int(got[c]["h"]), got[c]["px"]
+                if "pal" in got[c] or w > 14 or h > 10 or len(px) != w * h: continue      # (an older server: a crest in its own colours)
+                b = displayio.Bitmap(w, h, 16)
+                for i in range(w * h):
+                    v = ord(px[i]) - 48
+                    if 0 < v < 9: b[i % w, i // w] = FLAT0 + v - 1
+                minis[c] = b
+        except Exception as e:
+            print("Sports: flags failed:", e)
+            for c in want: minis.pop(c, None)
+            return False
+        gc.collect()
+        return True
     if len(crests) > CREST_KEEP: crests.clear()
     for tid in want: crests[tid] = None           # asked: not asked again when the server has none
     try:
@@ -761,10 +800,11 @@ def draw_table(off):
     dirty = True
 
 # -- MMA -------------------------------------------------------------------------
-# A fight is two rows, one per fighter: flag, name, and a column of figures at the right (odds
-# and records before the fight; strikes, takedowns and control time during and after it; the
-# judges' scores after a decision). The narrow boards show one column at a time and change it
-# every COL_TIME seconds; the XL shows two, the 2X all of them under the names.
+# A fight is two rows, one per fighter: flag, name ("Y. Rodriguez"), and columns of figures at
+# the right: odds and records before the fight; strikes, takedowns and control time during and
+# after it; the judges' scores after a decision. The X and XL show a group of columns at once,
+# the XS one column at a time (changed every COL_TIME seconds). The 2X has one fighter at the
+# left and one at the right, with their figures under them. A name too long for its place rolls.
 FLAG = 14               # pixels a flag is wide
 COL_TIME = 3
 fight_i = 0             # which column shows
@@ -773,19 +813,27 @@ def last_name(n):
     return n.split(" ")[-1]
 
 def fight_cols(f):
+    """(heading, short heading, the first fighter's figure, the second's), .."""
     a, b = f["a"], f["b"]
     out = []
     if f["s"] == "pre":
-        if a.get("o") and b.get("o"): out.append(("ODDS", a["o"], b["o"]))
-        if a.get("rec") and b.get("rec"): out.append(("RECORD", a["rec"], b["rec"]))
+        if a.get("o") and b.get("o"): out.append(("ODDS", "ODDS", a["o"], b["o"]))
+        if a.get("rec") and b.get("rec"): out.append(("RECORD", "REC", a["rec"], b["rec"]))
     else:
-        if a.get("j") and b.get("j"): out.append(("JUDGES", a["j"], b["j"]))
+        if a.get("j") and b.get("j"): out.append(("JUDGES", "JUDGES", a["j"], b["j"]))
         sa, sb = a.get("st"), b.get("st")
         if sa and sb:
-            out.append(("STRIKES", sa[0], sb[0]))
-            out.append(("TAKEDOWNS", sa[1], sb[1]))
-            out.append(("CONTROL", sa[2], sb[2]))
+            out.append(("STRIKES", "STR", sa[0], sb[0]))
+            out.append(("TAKEDOWNS", "TD", sa[1], sb[1]))
+            out.append(("CONTROL", "CTRL", sa[2], sb[2]))
     return out
+
+def fight_groups(f):
+    """The columns in the groups that show together on this board."""
+    cols = fight_cols(f)
+    if W < 128: return [[c] for c in cols]
+    if len(cols) > 1 and cols[0][0] == "JUDGES": return [cols[:1], cols[1:]]       # the scores are wide
+    return [cols] if cols else []
 
 def fight_status(f, nxt):
     """(word, more, colour): NOW and the round, how it ended, or the weight class."""
@@ -796,10 +844,9 @@ def fight_status(f, nxt):
     return ("NEXT" if nxt else ""), f["w"] + "  " + str(f["r"]) + " RD", C_MUTED
 
 def fight_turns(f):
-    """How many different columns the fight's screen shows in turn."""
-    n = len(fight_cols(f))
+    """How many different screens the fight shows in turn."""
     if TWO: return 1
-    if W >= 192: return n if n > 2 else 1
+    n = len(fight_groups(f))
     if W < 128: return n + 1                              # the XS: the status line takes a turn too
     return max(1, n)
 
@@ -813,66 +860,87 @@ def _cut(n, f, room):
     while len(n) > 1 and not fits(n, f, room): n = n[:-1].rstrip()
     return n
 
+def _strip(s, c, f):
+    """s on a bitmap of its own, for a name that rolls."""
+    b = displayio.Bitmap(max(1, ink(s, f)), f["fontheight"], 16)
+    mxdraw.text(b, _case(s, f), -1, 0, c, f)
+    return b
+
+def name_box(s, x0, x1, y, c, f, right=False):
+    """s in the place x0..x1 (y as for put): as it is when it fits, else it rolls."""
+    if fits(s, f, x1 - x0):
+        if right: put_right(s, x1, y, c, f)
+        else: put(s, x0, y, c, f)
+        return
+    b = _strip(s, c, f)
+    rollers.append([b, x0, x1, y, b.width - (x1 - x0), -1])
+
 def draw_fight(v, turn):
-    global shown, dirty, fight_i
+    global shown, dirty, fight_i, name_t0
     f = v[1]
+    now = time.monotonic()
+    if not shown or shown[:2] != ("fight", f["i"]): name_t0 = now       # (a rolling name goes on through the turns)
     rollers.clear()
     scr.fill(0)
-    cols = fight_cols(f)
     word, more, sc = fight_status(f, v[2])
     status = (word + "  " + more).strip()
-    xs = W < 128
-    col = col2 = None
-    if xs:
-        if cols and turn % (len(cols) + 1): col = cols[turn % (len(cols) + 1) - 1]
-    elif cols:
-        col = cols[0 if TWO else turn % len(cols)]
-        if W >= 192 and len(cols) > 1: col2 = cols[(turn + 1) % len(cols)]
-    beside = col is not None and not (xs and (ink(col[1], font_small) > 13 or ink(col[2], font_small) > 13))
-    ys = (9, 20) if TWO else (1, 12)
-    for i in (0, 1):
-        p = f["b" if i else "a"]
-        y = ys[i]
-        lost = f["s"] == "post" and not p.get("win") and f["a" if i else "b"].get("win")
-        c = C_MUTED if lost else C_TEXT
-        show_flag(i, p["f"], 0, y)
-        x1 = W
-        if beside:
-            put_right(col[1 + i], W - 46 if col2 else W, y + 1 - SMALL_TOP, c, font_small)
-            x1 = (W - 46 if col2 else W) - max(ink(col[1], font_small), ink(col[2], font_small)) - 4
-            if col2: put_right(col2[1 + i], W, y + 1 - SMALL_TOP, c, font_small)
-        if xs:
-            put(_cut(last_name(p["n"]), font_mini, x1 - FLAG - 2), FLAG + 2, y + 2, c, font_mini)
-        else:
-            n = p["n"]
-            if TWO or not fits(n, font_small, x1 - FLAG - 3): n = p["s"]
-            if W < 192 and not TWO or not fits(n, font_small, x1 - FLAG - 3): n = last_name(p["n"])
-            put(_cut(n, font_small, x1 - FLAG - 3), FLAG + 3, y + 1 - SMALL_TOP, c, font_small)
-    if xs:
-        if col is None or not beside and not fits(col[1] + " " + col[0] + " " + col[2], font_mini, W):
-            if not fits(status, font_mini, W): status = word if f["s"] != "pre" else f["w"]
-            put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
-        elif beside: put_mid(col[0], 0, W, 25, C_MUTED, font_mini)
-        else: put_mid(col[1] + " " + col[0] + " " + col[2], 0, W, 25, C_MUTED, font_mini)
-    elif TWO:
+    a, b = f["a"], f["b"]
+    ca = C_MUTED if f["s"] == "post" and b.get("win") and not a.get("win") else C_TEXT
+    cb = C_MUTED if f["s"] == "post" and a.get("win") and not b.get("win") else C_TEXT
+    if TWO:
+        # one fighter at each side, their figures under them
         put(word or f["w"], 1, 1, sc, font_mini)
         if word and fits(more, font_mini, W - ink(word, font_mini) - 6): put_right(more, W, 1, sc, font_mini)
-        y = 34
-        for cl in cols[1:4]:
-            put_right(cl[1], 44, y - SMALL_TOP, C_TEXT, font_small)
-            put_mid(cl[0], 44, 84, y + 1, C_MUTED, font_mini)
-            put(cl[2], 85, y - SMALL_TOP, C_TEXT, font_small)
+        show_flag(0, a["f"], 0, 9)
+        show_flag(1, b["f"], W - FLAG, 9)
+        put_mid("x", 0, W, 10 - SMALL_TOP, C_MUTED, font_small)
+        name_box(a["s"], 0, W // 2 - 3, 21 - SMALL_TOP, ca, font_small)
+        name_box(b["s"], W // 2 + 3, W, 21 - SMALL_TOP, cb, font_small, True)
+        y = 33
+        for cl in fight_cols(f)[:3]:
+            put(cl[2], 0, y - SMALL_TOP, ca, font_small)
+            put_mid(cl[0], 0, W, y + 1, C_MUTED, font_mini)
+            put_right(cl[3], W, y - SMALL_TOP, cb, font_small)
             y += 10
     else:
-        room = W - 2
-        if col:
-            put_right(col[0], W - 46 if col2 else W, 25, C_MUTED, font_mini)
-            if col2: put_right(col2[0], W, 25, C_MUTED, font_mini)
-            room = (W - 46 if col2 else W) - ink(col[0], font_mini) - 6
-        if not fits(status, font_mini, room): status = (word + "  " + f["w"]).strip() if f["s"] == "pre" else word
-        put(_cut(status, font_mini, room), 1, 25, sc, font_mini)
+        xs = W < 128
+        groups = fight_groups(f)
+        cols = []
+        if xs:
+            if groups and turn % (len(groups) + 1): cols = groups[turn % (len(groups) + 1) - 1]
+        elif groups: cols = groups[turn % len(groups)]
+        beside = bool(cols) and not (xs and (ink(cols[0][2], font_small) > 13 or ink(cols[0][3], font_small) > 13))
+        places = []                                       # (column, its right edge, its heading)
+        x1 = W
+        if beside:
+            for cl in reversed(cols):
+                head = cl[0] if W >= 192 else cl[1]
+                places.append((cl, x1, head))
+                x1 -= max(ink(cl[2], font_small), ink(cl[3], font_small), 0 if xs else ink(head, font_mini)) + 7
+            x1 += 3                                       # where the names end
+        for i in (0, 1):
+            p = b if i else a
+            c = cb if i else ca
+            y = 12 if i else 1
+            show_flag(i, p["f"], 0, y)
+            for cl, x, head in places: put_right(cl[2 + i], x, y + 1 - SMALL_TOP, c, font_small)
+            if xs: name_box(p["s"], FLAG + 2, x1, y + 2, c, font_mini)
+            else: name_box(p["n"] if W >= 192 and fits(p["n"], font_small, x1 - FLAG - 3) else p["s"], FLAG + 3, x1, y + 1 - SMALL_TOP, c, font_small)
+        if xs:
+            if not cols or not beside and not fits(cols[0][2] + " " + cols[0][0] + " " + cols[0][3], font_mini, W):
+                if not fits(status, font_mini, W): status = word if f["s"] != "pre" else f["w"]
+                put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
+            elif beside: put_mid(cols[0][0], 0, W, 25, C_MUTED, font_mini)
+            else: put_mid(cols[0][2] + " " + cols[0][0] + " " + cols[0][3], 0, W, 25, C_MUTED, font_mini)
+        else:
+            for cl, x, head in places: put_right(head, x, 25, C_MUTED, font_mini)
+            room = x1 - 6 if places else W - 2
+            if not fits(status, font_mini, room): status = (word + "  " + f["w"]).strip() if f["s"] == "pre" else word
+            if not fits(status, font_mini, room) and f["s"] == "pre": status = word or f["w"]
+            put(_cut(status, font_mini, room), 1, 25, sc, font_mini)
     fight_i = turn
     shown = ("fight", f["i"], turn)
+    roll_names(now)
     dirty = True
 
 def draw_gala(v):
@@ -914,45 +982,81 @@ def draw_gala(v):
     shown = ("gala", f["i"])
     dirty = True
 
-# The card: every fight of the event as a list that rolls like a league table. Worked out once
-# per answer: (first name, its colour, second name, its colour, the word at the right).
-_card = [None, ()]
+# The card: every fight of the event as a list that rolls like a league table. Each row: the
+# two fighters with a small flag each and an x between them, in columns (every second flag at
+# the same place), and at the right how the fight ended. The winner stands first, the loser is
+# grey. A name too long for its column rolls. Worked out once per answer.
+_card = [None, (), None, False]      # the answer, the rows, the columns' places, True when a name rolls
+
+def _card_name(s, c, f_, room):
+    """(text, colour, its own bitmap when it has to roll)"""
+    return (s, c, None if fits(s, f_, room) else _strip(s, c, f_))
 
 def card_rows():
     if _card[0] is not data:
-        out = []
-        f_ = font_mini if W < 128 else font_small
+        xs = W < 128
+        f_ = font_mini if xs else font_small
+        full = W >= 192
+        pre = []
         for f in data["f"]:
             a, b = f["a"], f["b"]
             if b.get("win"): a, b = b, a                   # the winner first
             if f["s"] == "post":
-                r = (f.get("res") or "") + ((" " + f["rt"].split(" ")[0]) if f.get("rt") else "")
+                r = f.get("res") or ""
+                if (full or xs) and f.get("rt"): r += " " + f["rt"].split(" ")[0]
                 ca, cb = C_TEXT, C_MUTED if a.get("win") else C_TEXT
             elif f["s"] == "in": r, ca, cb = "NOW", C_ORANGE, C_ORANGE
-            else: r, ca, cb = f.get("d", ""), C_TEXT, C_TEXT
-            full = W >= 192
-            na = a["n"] if full else last_name(a["n"])
-            nb = b["n"] if full else last_name(b["n"])
-            room = W - 1 - ink(r, f_) - 5
-            if W < 128:
-                if f["s"] == "post": nb = ""               # the XS: the winner and how
-                else: r = ""; room = W; na = _cut(na, f_, 30); nb = _cut(nb, f_, 30)
-            if not fits(na + "  " + nb, f_, room) and full: na, nb = last_name(a["n"]), last_name(b["n"])
-            na = _cut(na, f_, room)
-            nb = _cut(nb, f_, room - ink(na, f_) - 6) if nb and room - ink(na, f_) - 6 > 8 else ""
-            out.append((na, ca, nb, cb, r))
+            else: r, ca, cb = (f.get("d", "") if full else ""), C_TEXT, C_TEXT
+            pre.append((f, a, b, r, ca, cb))
+        rw = 0
+        for x in pre:
+            if ink(x[3], f_) > rw: rw = ink(x[3], f_)
+        xr = W - rw - 5 if rw else W                        # where the names' part ends
+        if xs: g = (0, 0, 0, 0, 0, 0)
+        else:
+            xm = xr // 2                                    # the x between the two
+            g = (11, xm - 6, xm, xm + 6, xm + 17, xr)       # first name from..to, x, second flag, second name from..to
+        out = []
+        rolls = False
+        for f, a, b, r, ca, cb in pre:
+            if xs:
+                if f["s"] == "post": row = (a["f"], _card_name(last_name(a["n"]), ca, f_, xr - 11), None, None, r, 11, xr)
+                else: row = (None, _card_name(last_name(a["n"]), ca, f_, 27), None, _card_name(last_name(b["n"]), cb, f_, 27), r, 0, 27)
+            else:
+                na, nb = a["n"], b["n"]
+                if not full or not fits(na, f_, g[1] - g[0]) or not fits(nb, f_, g[5] - g[4]): na, nb = last_name(na), last_name(nb)
+                row = (a["f"], _card_name(na, ca, f_, g[1] - g[0]), b["f"], _card_name(nb, cb, f_, g[5] - g[4]), r, 0, 0)
+            if row[1][2] or row[3] and row[3][2]: rolls = True
+            out.append(row)
         _card[0] = data
         _card[1] = out
+        _card[2] = g
+        _card[3] = rolls
     return _card[1]
+
+def _card_put(n, x0, x1, ty, now, f_, right=False):
+    s, c, strip = n
+    if strip is None:
+        if right: put_right(s, x1, ty, c, f_)
+        else: put(s, x0, ty, c, f_)
+    else:
+        o = name_pos(now, strip.width - (x1 - x0))[0]
+        mxdraw.blit(scr, strip, x0, ty, None, x1=o, x2=o + x1 - x0)
+
+def _card_flag(code, x, y):
+    m = minis.get(code)
+    if m: mxdraw.blit(scr, m, x, y + (7 - m.height) // 2, 0)
 
 def draw_card(off):
     global shown, dirty
+    now = time.monotonic()
     rollers.clear()
     hide_crests()
     scr.fill(0)
     rows = card_rows()
-    mini = W < 128
-    f_ = font_mini if mini else font_small
+    g = _card[2]
+    xs = W < 128
+    f_ = font_mini if xs else font_small
     n = table_rows()
     y0 = 9 if TWO else max(0, (H - (n * TABLE_STEP - 2)) // 2)
     top = 8 if TWO else 0
@@ -960,11 +1064,23 @@ def draw_card(off):
         y = y0 + i * TABLE_STEP - off
         if y >= H: break
         if y + SMALL_H <= top: continue
-        na, ca, nb, cb, r = rows[i]
-        ty = y + 1 if mini else y - SMALL_TOP
-        put(na, 1 if not mini else 0, ty, ca, f_)
-        if nb: put(nb, (1 if not mini else 0) + ink(na, f_) + 6, ty, cb, f_)
-        if r: put_right(r, W, ty, C_MUTED if r != "NOW" else C_ORANGE, f_)
+        fa, na, fb, nb, r, x0, x1 = rows[i]
+        ty = y + 1 if xs else y - SMALL_TOP
+        if xs:
+            if nb is None:                                # over: flag, winner, how
+                _card_flag(fa, 0, y)
+                _card_put(na, x0, x1, ty, now, f_)
+            else:
+                _card_put(na, 0, 27, ty, now, f_)
+                put_mid("x", 28, 36, ty, C_MUTED, f_)
+                _card_put(nb, 37, W, ty, now, f_, True)
+        else:
+            _card_flag(fa, 0, y)
+            _card_put(na, g[0], g[1], ty, now, f_)
+            put_mid("x", g[2] - 3, g[2] + 3, ty, C_MUTED, f_)
+            _card_flag(fb, g[3], y)
+            _card_put(nb, g[4], g[5], ty, now, f_)
+        if r: put_right(r, W, ty, C_ORANGE if r == "NOW" else C_MUTED, f_)
     if TWO:
         mxdraw.rect(scr, 0, 0, W, 8, 0)
         put(_cut((data.get("ev") or {}).get("n") or data.get("name", ""), font_mini, W - 40), 1, 1, C_ORANGE, font_mini)
@@ -1011,14 +1127,15 @@ def dwell():
     d = cfg.get("dwell", 8)
     if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()      # its own pace
     if v[0] == "fight": d = max(d, fight_turns(v[1]) * COL_TIME)      # every column gets its turn
-    if v[0] == "match" and rollers:                       # long enough to read a long name to its end
+    if v[0] in ("match", "fight") and rollers:                       # long enough to read a long name to its end
         d = max(d, 2 * NAME_HOLD + name_run(name_far()))
     return d
 
 def go(i):
-    global view_i, view_at, table_t0
+    global view_i, view_at, table_t0, name_t0
     view_i = i % len(views)
     table_t0 = time.monotonic()
+    if views[view_i][0] == "table": name_t0 = table_t0      # (the names of a fight card roll by this clock)
     draw_view()
     view_at = table_t0 + dwell()
 
@@ -1166,11 +1283,12 @@ while load_settings.app_running:
     moving = False
     if views[view_i][0] == "table" and data is not None and not flash:
         off, moving = table_pos(now)
-        if shown != ("table", off): draw_table(off)
+        if shown != ("table", off) or "f" in data and _card[3]: draw_table(off)      # (a card with rolling names: every time)
     elif rollers and views[view_i][0] == "match":
         moving = roll_names(now)                           # (a fetch waits for a name to stand still too)
     elif views[view_i][0] == "fight":                      # MMA: the next column of figures
         if int((now - table_t0) / COL_TIME) % fight_turns(views[view_i][1]) != fight_i: draw_view()
+        elif rollers: moving = roll_names(now)
 
     if moving:
         if double_due:
@@ -1195,7 +1313,7 @@ while load_settings.app_running:
             table_t0 += took
             view_at += took
         elif rollers: name_t0 += took
-    elif data is not None and _wanted() and not asleep():
+    elif data is not None and (_wanted() or _want_minis()) and not asleep():
         before = time.monotonic()
         if fetch_crests(): draw_view()                     # a crest for the screen that is showing
         if views[view_i][0] == "table":
