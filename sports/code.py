@@ -258,6 +258,8 @@ fails = 0
 error = ""            # why there is no data, for the app's page
 goals = {}            # match id -> (home goals, away goals) as last seen, to notice a goal
 flash = None          # [match id, side, until, word]: a goal just now, its digit blinks
+fighting = {}         # MMA: fight id -> when we last saw it being fought
+finish = None         # [fight, when it began]: a knockout or submission just now, its animation runs
 teams = None          # [[id, name], ..] of the chosen competition, for the page and the phone app
 teams_for = ""
 
@@ -296,7 +298,7 @@ def _get(url):
 
 def fetch():
     """Asks the server for the matches. On failure the old answer stays for a while."""
-    global data, data_at, fetch_at, fails, error, flash
+    global data, data_at, fetch_at, fails, error, flash, finish
     now = time.monotonic()
     try:
         d = _get(base() + "/board?league=" + cfg["league"] + "&team=" + cfg["team"]
@@ -324,6 +326,15 @@ def fetch():
             flash = [m["i"], 0 if g[0] > old[0] else 1, now + 12, word]
         if m["s"] in ("in", "ht", "pre"): goals[m["i"]] = g
         else: goals.pop(m["i"], None)
+    # MMA: a fight we saw being fought has ended by a knockout or a submission: that is celebrated.
+    # (The result can come a little after the end, so a fight is remembered for a while.)
+    for f in d.get("f", ()):
+        if f["s"] == "in": fighting[f["i"]] = now
+        elif f["i"] in fighting:
+            won = f["a"].get("win") or f["b"].get("win")
+            if f["s"] == "post" and f.get("res") in ("KO", "SUB") and won and now - fighting[f["i"]] < 600: finish = [f, now]
+            if f["s"] != "post" or f.get("res") and (won or f["res"] in ("DRAW", "NC")) or now - fighting[f["i"]] >= 600:
+                fighting.pop(f["i"])
     data = d
     data_at = now
     try: fetch_at = now + max(10, min(900, int(d.get("poll", 300))))
@@ -1013,6 +1024,123 @@ def draw_fight(v, turn):
     roll_names(now)
     dirty = True
 
+# A knockout or a submission, seen live, gets an animation before its result is shown.
+# A knockout: a blow spreads from the middle and the word lands with a shake. A submission: two
+# jaws close, open again with the word between them and squeeze three times (tap, tap, tap).
+# Then the winner's name comes up in green. No fast flashing: it can hurt people with epilepsy.
+FINISH_TIME = 6
+
+def _ease(t):
+    return 0 if t <= 0 else 1 if t >= 1 else (1 - math.cos(math.pi * t)) / 2
+
+def _jaw(y, up):
+    """A jaw from the display's edge to row y, with teeth. Only its lip is bright: a whole display
+    in full colour would draw a lot of power."""
+    if up:
+        if y <= 0: return
+        mxdraw.rect(scr, 0, 0, W, y, C_DIM)
+        mxdraw.rect(scr, 0, max(0, y - 2), W, y, C_ORANGE)
+        for x in range(0, W, 8): mxdraw.rect(scr, x, y, x + 4, min(H, y + 2), C_ORANGE)
+    else:
+        if y >= H: return
+        mxdraw.rect(scr, 0, y, W, H, C_DIM)
+        mxdraw.rect(scr, 0, y, W, min(H, y + 2), C_ORANGE)
+        for x in range(4, W, 8): mxdraw.rect(scr, x, max(0, y - 2), x + 4, y, C_ORANGE)
+
+_fin = [None, None, None, None, None]      # the fight, its texts as bitmaps (word, winner, when and how), the last frame
+
+def _finish_texts(f):
+    """Draws the texts of the animation once, before it begins; every frame copies them."""
+    global shown
+    hide_crests()
+    rollers.clear()
+    shown = None
+    _fin[4] = None
+    def keep(h):                                          # what now stands at the top of the display, as a bitmap
+        x1 = W
+        x0 = 0
+        while x0 < W - 1 and not any([scr[x0, y] for y in range(h)]): x0 += 1
+        while x1 > x0 + 1 and not any([scr[x1 - 1, y] for y in range(h)]): x1 -= 1
+        b = displayio.Bitmap(x1 - x0, h, 16)
+        mxdraw.blit(b, scr, 0, 0, None, x1=x0, x2=x1, y2=h)
+        scr.fill(0)
+        return b
+    ko = f["res"] == "KO"
+    for word, scale in ((("KNOCKOUT", 2), ("KO", 2)) if ko else (("SUBMISSION", 2), ("SUBMISSION", 1), ("SUBMISSION", 0))):
+        if (big_w(word, scale) if scale else ink(word, font_small)) <= W - 2: break
+    scr.fill(0)
+    if scale: big(word, 0, 0, C_ORANGE if ko else C_TEXT, scale)
+    else: put(word, 0, -SMALL_TOP, C_TEXT, font_small)
+    _fin[1] = keep(BIG_H * scale if scale else SMALL_H)
+    p = f["a"] if f["a"].get("win") else f["b"]
+    put(_cut(p["n"] if fits(p["n"], font_small, W) else p["s"], font_small, W), 0, -SMALL_TOP, C_WIN, font_small)
+    _fin[2] = keep(SMALL_H + 2)                            # (with the tails of g and y)
+    more = ((f.get("rt") or "") + "  " + (f.get("how") or "")).strip() if TWO else ""
+    _fin[3] = None
+    if more:
+        put(_cut(more, font_mini, W), 0, 0, C_MUTED, font_mini)
+        _fin[3] = keep(6)
+    _fin[0] = f["i"]
+
+def draw_finish(f, t):
+    """The animation t seconds after it began."""
+    global shown, dirty
+    if _fin[0] != f["i"] or shown is not None: _finish_texts(f)
+    ko = f["res"] == "KO"
+    word, name, more = _fin[1:4]
+    wh = word.height
+    y = (H - wh - 4 - SMALL_H - (9 if more else 0)) // 2     # word, winner (and on the 2X: when and how)
+    dx = dy = jaw = r = 0
+    yw = y
+    if ko:
+        show = t >= 0.3
+        if t < 0.9: r = int((W // 2 + 12) * math.sin(min(1, t / 0.8) * math.pi / 2))
+        if 0.3 <= t < 1.1: dx = int(round(4 * (1.1 - t) * math.cos(t * 45)))
+    else:
+        show = t >= 0.7
+        if t < 0.6: k = _ease(t / 0.5)                    # the jaws close ..
+        elif t < 1.1: k = 1 - 0.85 * _ease((t - 0.6) / 0.5)      # .. open, and squeeze three times
+        elif t < 2.6:
+            b = (t - 1.1) % 0.5
+            k = 0.15 + 0.12 * math.sin(math.pi * min(1, b / 0.35))
+            dy = 1 if b < 0.35 else 0
+        else: k = 0.15 * (1 - _ease((t - 2.6) / 0.4))
+        jaw = int(H // 2 * k) if t < 3 else 0
+        yw += int(((H - wh) // 2 - y) * (1 - _ease((t - 2.6) / 0.4))) + dy      # in the middle of the jaws first
+    t0 = 1.3 if ko else 2.9
+    ny = H
+    if t >= t0:                                           # the winner comes up from below
+        ny = y + wh + 4
+        ny += int((H - ny) * (1 - _ease((t - t0) / 0.5)))
+    last = more is not None and t >= t0 + 0.5
+    key = (r, dx, yw, jaw, ny, show, last)
+    if key == _fin[4]: return                             # nothing moved
+    _fin[4] = key
+    scr.fill(0)
+    if r:                                                 # the blow: a ring and sparks, outwards
+        cx, cy = W // 2, H // 2
+        for yy in range(0, H, 2):
+            d = r * r - (yy - cy) * (yy - cy)
+            if d <= 0: continue
+            a = int(math.sqrt(d))
+            d = (r - 4) * (r - 4) - (yy - cy) * (yy - cy)
+            b = int(math.sqrt(d)) if r > 4 and d > 0 else 0
+            if cx <= b: continue                          # outside the display
+            mxdraw.rect(scr, max(0, cx - a), yy, cx - b, yy + 2, C_ORANGE)
+            mxdraw.rect(scr, cx + b, yy, min(W, cx + a), yy + 2, C_ORANGE)
+        for n in range(14):
+            q = r * (0.45 + 0.1 * (n * 7 % 5))
+            px = int(cx + q * math.cos(n * 0.449 + 0.2))
+            py = int(cy + q * math.sin(n * 0.449 + 0.2) * 0.8)
+            if 0 <= px < W - 2 and 0 <= py < H - 2: mxdraw.rect(scr, px, py, px + 2, py + 2, C_RED if n % 3 else C_TEXT)
+    if show: mxdraw.blit(scr, word, (W - word.width) // 2 + dx, yw, 0)
+    if jaw:
+        _jaw(jaw, True)
+        _jaw(H - jaw, False)
+    if ny < H: mxdraw.blit(scr, name, (W - name.width) // 2, ny, 0)
+    if last: mxdraw.blit(scr, more, (W - more.width) // 2, ny + SMALL_H + 3, 0)
+    dirty = True
+
 def draw_gala(v):
     """The event: its name, the main fight, when and where."""
     global shown, dirty
@@ -1252,7 +1380,7 @@ def post(request):
 
 def apply(p):
     """One or more changes as the page sends them (all values text). "ok" or what is wrong."""
-    global data, fetch_at, teams, shown, view_at, flash
+    global data, fetch_at, teams, shown, view_at, flash, finish
     again = False
     if "sport" in p and "league" not in p:                # another sport: its first competition
         v = ampule.url_decoder(p["sport"])
@@ -1292,8 +1420,9 @@ def apply(p):
         cfg["dwell"] = v
     if again:
         data = None                       # the old competition's matches are not shown any longer
-        flash = None
+        flash = finish = None
         goals.clear()
+        fighting.clear()
         fetch_at = time.monotonic() + 0.5   # after this answer has gone to the page
     build_views()
     shown = None
@@ -1342,7 +1471,18 @@ while load_settings.app_running:
     # A table on its way down is not held up: a fetch stops the board for a second, and that
     # would show as a jerk. The fetch waits for the table's end (some seconds).
     moving = False
-    if views[view_i][0] == "table" and data is not None and not flash:
+    if finish:                                             # MMA: a knockout or submission just now
+        if now - finish[1] < FINISH_TIME and not double_due and not asleep():
+            draw_finish(finish[0], now - finish[1])
+            moving = True
+        else:                                              # then that fight and how it ended
+            _fin[0] = _fin[1] = _fin[2] = _fin[3] = None
+            k = [i for i in range(len(views)) if views[i][0] == "fight" and views[i][1]["i"] == finish[0]["i"]]
+            finish = None
+            double_due = False
+            shown = None
+            go(k[0] if k else view_i)
+    elif views[view_i][0] == "table" and data is not None and not flash:
         off, moving = table_pos(now)
         if shown != ("table", off) or "f" in data and _card[3]: draw_table(off)      # (a card with rolling names: every time)
     elif rollers and views[view_i][0] == "match":
@@ -1360,7 +1500,10 @@ while load_settings.app_running:
         if fetch() or stale():
             if stale(): data = None                        # too old to show as the score
             build_views()
-            draw_view()
+            if finish:                                     # the animation begins when its texts are ready
+                _finish_texts(finish[0])
+                finish[1] = time.monotonic()
+            else: draw_view()
             if flash:                                      # a goal: show that match now
                 for i in range(len(views)):
                     if views[i][0] == "match" and views[i][1]["i"] == flash[0]: go(i)

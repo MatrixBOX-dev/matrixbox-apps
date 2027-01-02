@@ -2,6 +2,7 @@
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
  "v1.007": [
+  "MMA: a knockout or a submission gets an animation the moment it happens, with the winner's name",
   "MMA, a fight: the first letter of the first name shows on every board (Y. Rodriguez); a name too long for its place rolls",
   "MMA: the winner of a fight is green and the loser grey, on every board",
   "MMA on the X and XL: the figures stand as columns side by side (odds and record; strikes, takedowns and control time)",
