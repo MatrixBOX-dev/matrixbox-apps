@@ -326,7 +326,7 @@ def fetch():
         else: goals.pop(m["i"], None)
     data = d
     data_at = now
-    try: fetch_at = now + max(20, min(900, int(d.get("poll", 300))))
+    try: fetch_at = now + max(10, min(900, int(d.get("poll", 300))))
     except Exception: fetch_at = now + 300
     return True
 
@@ -822,6 +822,10 @@ def fight_cols(f):
     if f["s"] == "pre":
         if a.get("o") and b.get("o"): out.append(("ODDS", "ODDS", a["o"], b["o"]))
         if a.get("rec") and b.get("rec"): out.append(("RECORD", "REC", a["rec"], b["rec"]))
+        xa, xb = a.get("x"), b.get("x")
+        if TWO and xa and xb:                             # the 2X has room to compare the two
+            for i, t in ((4, "KO WINS"), (0, "AGE"), (1, "HEIGHT CM"), (2, "REACH CM"), (3, "STANCE")):
+                if len(out) < 6 and xa[i] and xb[i]: out.append((t, t, xa[i], xb[i]))
     else:
         if a.get("j") and b.get("j"): out.append(("JUDGES", "JUDGES", a["j"], b["j"]))
         sa, sb = a.get("st"), b.get("st")
