@@ -220,12 +220,6 @@
      "label": "Team",
      "default": "",
      "live": true,
-     "options": [
-      [
-       "",
-       "All teams"
-      ]
-     ],
      "hint": "The board follows this team: its match live, and otherwise its next match and last result",
      "show_if": {
       "key": "sport",

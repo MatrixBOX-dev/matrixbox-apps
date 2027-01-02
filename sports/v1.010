@@ -1,6 +1,7 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.010": ["MatrixBOX phone app: a team can be chosen. Before, the board refused every team chosen from the phone"],
  "v1.009": [
   "MMA: a UFC Fight Night shows its number (UFC Fight Night 296, or Fight Night 296 where there is less room)"
  ],
