@@ -29,7 +29,7 @@ SETTINGS = "sports_settings.json"
 # The sports, and the competitions of each (the same lists are in settings.json for the phone
 # app, and on the server). The first competition of a sport is the one shown when it is chosen.
 SPORTS = (("soccer", "Football"), ("rugby", "Rugby"), ("hockey", "Ice hockey"),
-          ("basketball", "Basketball"), ("football", "American football"))
+          ("basketball", "Basketball"), ("football", "American football"), ("mma", "MMA"))
 LEAGUES = (
     ("soccer", "eng.1", "Premier League"), ("soccer", "swe.1", "Allsvenskan"),
     ("soccer", "eng.2", "Championship (England, 2nd division)"), ("soccer", "eng.fa", "FA Cup"),
@@ -49,6 +49,7 @@ LEAGUES = (
     ("rugby", "rugby.prem", "Premiership (England)"), ("rugby", "rugby.urc", "United Rugby Championship"),
     ("rugby", "rugby.champions", "Champions Cup"), ("rugby", "rugby.world", "World Cup"),
     ("hockey", "nhl", "NHL"), ("basketball", "nba", "NBA"), ("football", "nfl", "NFL"),
+    ("mma", "ufc", "UFC"), ("mma", "pfl", "PFL"),
 )
 def sport_of(league):
     for l in LEAGUES:
@@ -123,6 +124,7 @@ crest_bmp, crest_pal, crest_tg, crest_now = [], [], [], [None, None]
 for _i in range(2):
     crest_bmp.append(displayio.Bitmap(CREST, CREST, 8))
     crest_pal.append(displayio.Palette(8))
+    crest_pal[_i].make_transparent(0)     # (two flags stand close: the empty part of one must not hide the other)
     crest_tg.append(displayio.TileGrid(crest_bmp[_i], pixel_shader=crest_pal[_i]))
     crest_tg[_i].hidden = True
     root.append(crest_tg[_i])
@@ -257,7 +259,7 @@ def stale():
     would be wrong), an hour otherwise (a fixture and a table stay true for long)."""
     if data is None: return False
     age = time.monotonic() - data_at
-    for m in data.get("m") or []:
+    for m in (data.get("m") or []) + (data.get("f") or []):
         if m["s"] in ("in", "ht"): return age > 600
     return age > 3600
 
@@ -328,6 +330,10 @@ def _wanted():
     for n in (0, 1):
         if not views: break
         v = views[(view_i + n) % len(views)]
+        if v[0] in ("fight", "gala"):                     # MMA: the two fighters' flags
+            for k in ("a", "b"):
+                tid = v[1][k]["f"]
+                if tid and tid not in crests and tid not in out: out.append(tid)
         if v[0] != "match": continue
         for k in ("h", "a"):
             tid = v[1][k]["i"]
@@ -341,7 +347,7 @@ def fetch_crests():
     if len(crests) > CREST_KEEP: crests.clear()
     for tid in want: crests[tid] = None           # asked: not asked again when the server has none
     try:
-        got = _get(base() + "/crests?league=" + cfg["league"] + "&ids=" + ",".join(want) + "&size=" + str(CREST))
+        got = _get(base() + "/crests?league=" + cfg["league"] + "&ids=" + ",".join(want) + "&size=" + str(FLAG if "f" in data else CREST))
         for tid in got: _keep_crest(tid, got[tid])
     except Exception as e:
         print("Sports: crests failed:", e)
@@ -361,7 +367,7 @@ def fetch_teams():
     return teams
 
 # -- SCREENS -------------------------------------------------------------------
-views = []            # ("match", match) | ("table", 0) | ("note", text)
+views = []            # ("match", match) | ("table", 0) | ("note", text) | MMA: ("gala", main fight) | ("fight", fight, next up)
 view_i = 0
 view_at = 0           # when the next screen is due
 shown = None          # what the screen shows now, to draw only what changed
@@ -379,7 +385,7 @@ table_t0 = 0                        # when the table came on the display
 def table_far():
     """How many pixels the table has to move to show its last row."""
     if data is None: return 0
-    return max(0, (len(data.get("table") or []) - table_rows()) * TABLE_STEP)
+    return max(0, (len(data.get("f") or data.get("table") or []) - table_rows()) * TABLE_STEP)
 
 def _table_ramp(far):
     return min(0.8, far / TABLE_SPEED)             # seconds to reach full speed, and to stop
@@ -409,6 +415,22 @@ def build_views():
     v = []
     if data is None:
         v.append(("note", "No data" if fails else "Loading"))
+    elif "f" in data:
+        # MMA: the event. While it is on: the fight in the cage, the one that is next and the
+        # last result. Before and after it: the event, its main fights, and the whole card.
+        fs = data["f"]                                     # the main event first
+        live = [f for f in fs if f["s"] == "in"]
+        pre = [f for f in fs if f["s"] == "pre"]
+        post = [f for f in fs if f["s"] == "post"]
+        if live or (pre and post):
+            for f in live: v.append(("fight", f, False))
+            if pre: v.append(("fight", pre[-1], True))
+            if post: v.append(("fight", post[0], False))
+        elif fs:
+            if data.get("ev"): v.append(("gala", fs[0]))
+            for f in fs[:5]: v.append(("fight", f, False))
+        if cfg["table"] and fs and not live: v.append(("table", 0))
+        if not v: v.append(("note", "No fights"))
     else:
         ms = data.get("m") or []
         mine = data.get("team")
@@ -435,7 +457,7 @@ def build_views():
     view_i = 0
     if old is not None:
         for i in range(len(v)):
-            if v[i][0] == old[0] and (v[i][1]["i"] == old[1]["i"] if old[0] == "match" else v[i][1] == old[1]):
+            if v[i][0] == old[0] and (v[i][1]["i"] == old[1]["i"] if old[0] in ("match", "fight", "gala") else v[i][1] == old[1]):
                 view_i = i
                 break
     load_settings.double_hook = double_hook if len(views) > 1 else None
@@ -703,6 +725,7 @@ def draw_table(off):
     """The table, moved off pixels up: place, team, (played, goal difference,) points. Your team
     in orange. Only the rows that show are drawn; on the 2X the headings stay where they are."""
     global shown, dirty
+    if "f" in data: return draw_card(off)
     rollers.clear()
     hide_crests()
     scr.fill(0)
@@ -737,6 +760,218 @@ def draw_table(off):
     shown = ("table", off)
     dirty = True
 
+# -- MMA -------------------------------------------------------------------------
+# A fight is two rows, one per fighter: flag, name, and a column of figures at the right (odds
+# and records before the fight; strikes, takedowns and control time during and after it; the
+# judges' scores after a decision). The narrow boards show one column at a time and change it
+# every COL_TIME seconds; the XL shows two, the 2X all of them under the names.
+FLAG = 14               # pixels a flag is wide
+COL_TIME = 3
+fight_i = 0             # which column shows
+
+def last_name(n):
+    return n.split(" ")[-1]
+
+def fight_cols(f):
+    a, b = f["a"], f["b"]
+    out = []
+    if f["s"] == "pre":
+        if a.get("o") and b.get("o"): out.append(("ODDS", a["o"], b["o"]))
+        if a.get("rec") and b.get("rec"): out.append(("RECORD", a["rec"], b["rec"]))
+    else:
+        if a.get("j") and b.get("j"): out.append(("JUDGES", a["j"], b["j"]))
+        sa, sb = a.get("st"), b.get("st")
+        if sa and sb:
+            out.append(("STRIKES", sa[0], sb[0]))
+            out.append(("TAKEDOWNS", sa[1], sb[1]))
+            out.append(("CONTROL", sa[2], sb[2]))
+    return out
+
+def fight_status(f, nxt):
+    """(word, more, colour): NOW and the round, how it ended, or the weight class."""
+    if f["s"] == "in": return "NOW", f.get("c") or "", C_ORANGE
+    if f["s"] == "post":
+        r = f.get("res") or "OVER"
+        return ("DECISION" if r == "DEC" else r), f.get("rt") or "", C_ORANGE
+    return ("NEXT" if nxt else ""), f["w"] + "  " + str(f["r"]) + " RD", C_MUTED
+
+def fight_turns(f):
+    """How many different columns the fight's screen shows in turn."""
+    n = len(fight_cols(f))
+    if TWO: return 1
+    if W >= 192: return n if n > 2 else 1
+    if W < 128: return n + 1                              # the XS: the status line takes a turn too
+    return max(1, n)
+
+def show_flag(side, code, x, y):
+    """The flag with its top left corner at x, y (in a row 9 pixels high)."""
+    c = crests.get(code)
+    if not c: show_crest(side, None, 0, 0)
+    else: show_crest(side, code, x - (CREST - c[0]) // 2, y + (9 - c[1]) // 2 - (CREST - c[1]) // 2)
+
+def _cut(n, f, room):
+    while len(n) > 1 and not fits(n, f, room): n = n[:-1].rstrip()
+    return n
+
+def draw_fight(v, turn):
+    global shown, dirty, fight_i
+    f = v[1]
+    rollers.clear()
+    scr.fill(0)
+    cols = fight_cols(f)
+    word, more, sc = fight_status(f, v[2])
+    status = (word + "  " + more).strip()
+    xs = W < 128
+    col = col2 = None
+    if xs:
+        if cols and turn % (len(cols) + 1): col = cols[turn % (len(cols) + 1) - 1]
+    elif cols:
+        col = cols[0 if TWO else turn % len(cols)]
+        if W >= 192 and len(cols) > 1: col2 = cols[(turn + 1) % len(cols)]
+    beside = col is not None and not (xs and (ink(col[1], font_small) > 13 or ink(col[2], font_small) > 13))
+    ys = (9, 20) if TWO else (1, 12)
+    for i in (0, 1):
+        p = f["b" if i else "a"]
+        y = ys[i]
+        lost = f["s"] == "post" and not p.get("win") and f["a" if i else "b"].get("win")
+        c = C_MUTED if lost else C_TEXT
+        show_flag(i, p["f"], 0, y)
+        x1 = W
+        if beside:
+            put_right(col[1 + i], W - 46 if col2 else W, y + 1 - SMALL_TOP, c, font_small)
+            x1 = (W - 46 if col2 else W) - max(ink(col[1], font_small), ink(col[2], font_small)) - 4
+            if col2: put_right(col2[1 + i], W, y + 1 - SMALL_TOP, c, font_small)
+        if xs:
+            put(_cut(last_name(p["n"]), font_mini, x1 - FLAG - 2), FLAG + 2, y + 2, c, font_mini)
+        else:
+            n = p["n"]
+            if TWO or not fits(n, font_small, x1 - FLAG - 3): n = p["s"]
+            if W < 192 and not TWO or not fits(n, font_small, x1 - FLAG - 3): n = last_name(p["n"])
+            put(_cut(n, font_small, x1 - FLAG - 3), FLAG + 3, y + 1 - SMALL_TOP, c, font_small)
+    if xs:
+        if col is None or not beside and not fits(col[1] + " " + col[0] + " " + col[2], font_mini, W):
+            if not fits(status, font_mini, W): status = word if f["s"] != "pre" else f["w"]
+            put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
+        elif beside: put_mid(col[0], 0, W, 25, C_MUTED, font_mini)
+        else: put_mid(col[1] + " " + col[0] + " " + col[2], 0, W, 25, C_MUTED, font_mini)
+    elif TWO:
+        put(word or f["w"], 1, 1, sc, font_mini)
+        if word and fits(more, font_mini, W - ink(word, font_mini) - 6): put_right(more, W, 1, sc, font_mini)
+        y = 34
+        for cl in cols[1:4]:
+            put_right(cl[1], 44, y - SMALL_TOP, C_TEXT, font_small)
+            put_mid(cl[0], 44, 84, y + 1, C_MUTED, font_mini)
+            put(cl[2], 85, y - SMALL_TOP, C_TEXT, font_small)
+            y += 10
+    else:
+        room = W - 2
+        if col:
+            put_right(col[0], W - 46 if col2 else W, 25, C_MUTED, font_mini)
+            if col2: put_right(col2[0], W, 25, C_MUTED, font_mini)
+            room = (W - 46 if col2 else W) - ink(col[0], font_mini) - 6
+        if not fits(status, font_mini, room): status = (word + "  " + f["w"]).strip() if f["s"] == "pre" else word
+        put(_cut(status, font_mini, room), 1, 25, sc, font_mini)
+    fight_i = turn
+    shown = ("fight", f["i"], turn)
+    dirty = True
+
+def draw_gala(v):
+    """The event: its name, the main fight, when and where."""
+    global shown, dirty
+    f = v[1]
+    ev = data.get("ev") or {}
+    rollers.clear()
+    scr.fill(0)
+    a, b = last_name(f["a"]["n"]), last_name(f["b"]["n"])
+    name = ev.get("n") or data.get("name", "")
+    when = (ev.get("D", "") + " " + ev.get("d", "")).strip()
+    if W < 128:
+        hide_crests()
+        if fits(name, font_small, W): put_mid(name, 0, W, 1 - SMALL_TOP, C_ORANGE, font_small)
+        else: put_mid(_cut(name, font_mini, W), 0, W, 2, C_ORANGE, font_mini)
+        put_mid(_cut(a, font_mini, W), 0, W, 11, C_TEXT, font_mini)
+        put_mid(_cut("vs " + b, font_mini, W), 0, W, 18, C_TEXT, font_mini)
+        put_mid(_cut(when, font_mini, W), 0, W, 26, C_MUTED, font_mini)
+    elif TWO:
+        put_mid(_cut(name, font_small, W), 0, W, 3 - SMALL_TOP, C_ORANGE, font_small)
+        show_flag(0, f["a"]["f"], 10, 18)
+        show_flag(1, f["b"]["f"], W - 10 - FLAG, 18)
+        put_mid("vs", 0, W, 19 - SMALL_TOP, C_MUTED, font_small)
+        put(_cut(a, font_small, W // 2 - 3), 1, 33 - SMALL_TOP, C_TEXT, font_small)
+        put_right(_cut(b, font_small, W // 2 - 3), W, 33 - SMALL_TOP, C_TEXT, font_small)
+        put_mid(_cut(f["w"] + "  " + str(f["r"]) + " ROUNDS", font_mini, W), 0, W, 46, C_MUTED, font_mini)
+        if ev.get("p") and fits(when + "  " + ev["p"], font_mini, W): when += "  " + ev["p"]
+        put_mid(_cut(when, font_mini, W), 0, W, 56, C_MUTED, font_mini)
+    else:
+        hide_crests()
+        put_mid(_cut(name, font_small, W), 0, W, 2 - SMALL_TOP, C_ORANGE, font_small)
+        t = ev.get("t") or (a + " vs " + b)
+        if not fits(t, font_small, W): t = a + " vs " + b
+        put_mid(_cut(t, font_small, W), 0, W, 13 - SMALL_TOP, C_TEXT, font_small)
+        if ev.get("p") and fits(when + "  " + ev["p"], font_mini, W): when += "  " + ev["p"]
+        if ev.get("k") and fits(when + "  " + str(ev["k"]) + " FIGHTS", font_mini, W): when += "  " + str(ev["k"]) + " FIGHTS"
+        put_mid(_cut(when, font_mini, W), 0, W, 25, C_MUTED, font_mini)
+    shown = ("gala", f["i"])
+    dirty = True
+
+# The card: every fight of the event as a list that rolls like a league table. Worked out once
+# per answer: (first name, its colour, second name, its colour, the word at the right).
+_card = [None, ()]
+
+def card_rows():
+    if _card[0] is not data:
+        out = []
+        f_ = font_mini if W < 128 else font_small
+        for f in data["f"]:
+            a, b = f["a"], f["b"]
+            if b.get("win"): a, b = b, a                   # the winner first
+            if f["s"] == "post":
+                r = (f.get("res") or "") + ((" " + f["rt"].split(" ")[0]) if f.get("rt") else "")
+                ca, cb = C_TEXT, C_MUTED if a.get("win") else C_TEXT
+            elif f["s"] == "in": r, ca, cb = "NOW", C_ORANGE, C_ORANGE
+            else: r, ca, cb = f.get("d", ""), C_TEXT, C_TEXT
+            full = W >= 192
+            na = a["n"] if full else last_name(a["n"])
+            nb = b["n"] if full else last_name(b["n"])
+            room = W - 1 - ink(r, f_) - 5
+            if W < 128:
+                if f["s"] == "post": nb = ""               # the XS: the winner and how
+                else: r = ""; room = W; na = _cut(na, f_, 30); nb = _cut(nb, f_, 30)
+            if not fits(na + "  " + nb, f_, room) and full: na, nb = last_name(a["n"]), last_name(b["n"])
+            na = _cut(na, f_, room)
+            nb = _cut(nb, f_, room - ink(na, f_) - 6) if nb and room - ink(na, f_) - 6 > 8 else ""
+            out.append((na, ca, nb, cb, r))
+        _card[0] = data
+        _card[1] = out
+    return _card[1]
+
+def draw_card(off):
+    global shown, dirty
+    rollers.clear()
+    hide_crests()
+    scr.fill(0)
+    rows = card_rows()
+    mini = W < 128
+    f_ = font_mini if mini else font_small
+    n = table_rows()
+    y0 = 9 if TWO else max(0, (H - (n * TABLE_STEP - 2)) // 2)
+    top = 8 if TWO else 0
+    for i in range(max(0, off // TABLE_STEP - 1), len(rows)):
+        y = y0 + i * TABLE_STEP - off
+        if y >= H: break
+        if y + SMALL_H <= top: continue
+        na, ca, nb, cb, r = rows[i]
+        ty = y + 1 if mini else y - SMALL_TOP
+        put(na, 1 if not mini else 0, ty, ca, f_)
+        if nb: put(nb, (1 if not mini else 0) + ink(na, f_) + 6, ty, cb, f_)
+        if r: put_right(r, W, ty, C_MUTED if r != "NOW" else C_ORANGE, f_)
+    if TWO:
+        mxdraw.rect(scr, 0, 0, W, 8, 0)
+        put(_cut((data.get("ev") or {}).get("n") or data.get("name", ""), font_mini, W - 40), 1, 1, C_ORANGE, font_mini)
+        put_right("CARD", W, 1, C_MUTED, font_mini)
+    shown = ("table", off)
+    dirty = True
+
 def draw_note(text):
     global shown, dirty
     rollers.clear()
@@ -764,6 +999,10 @@ def draw_view():
     elif v[0] == "table":
         off = table_pos(time.monotonic())[0]
         if shown != ("table", off): draw_table(off)
+    elif v[0] == "fight":
+        draw_fight(v, int((time.monotonic() - table_t0) / COL_TIME) % fight_turns(v[1]))
+    elif v[0] == "gala":
+        draw_gala(v)
     else:
         if shown != ("note", v[1]): draw_note(v[1])
 
@@ -771,6 +1010,7 @@ def dwell():
     v = views[view_i]
     d = cfg.get("dwell", 8)
     if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()      # its own pace
+    if v[0] == "fight": d = max(d, fight_turns(v[1]) * COL_TIME)      # every column gets its turn
     if v[0] == "match" and rollers:                       # long enough to read a long name to its end
         d = max(d, 2 * NAME_HOLD + name_run(name_far()))
     return d
@@ -811,7 +1051,15 @@ def get_settings(request):
 def get_state(request):
     """What the board shows: the matches of the last answer, for the page's list."""
     if data is None: return (200, {}, json.dumps({"err": error or "", "m": []}))
-    return (200, {}, json.dumps({"name": data.get("name", ""), "m": data.get("m", []),
+    ms = data.get("m", [])
+    if "f" in data:                       # MMA: each fight as a line of the page's list
+        ms = []
+        for f in data["f"]:
+            w, more, _ = fight_status(f, False)
+            ms.append({"i": f["i"], "s": f["s"], "d": f.get("d", ""), "c": (w + " " + more).strip() if f["s"] != "pre" else "",
+                       "h": {"i": "", "n": f["a"]["n"], "g": "W" if f["a"].get("win") else ""},
+                       "a": {"i": "", "n": f["b"]["n"], "g": "W" if f["b"].get("win") else ""}})
+    return (200, {}, json.dumps({"name": data.get("name", ""), "m": ms,
                                  "team": data.get("team"), "err": error,
                                  "age": int(time.monotonic() - data_at)}))
 
@@ -921,6 +1169,8 @@ while load_settings.app_running:
         if shown != ("table", off): draw_table(off)
     elif rollers and views[view_i][0] == "match":
         moving = roll_names(now)                           # (a fetch waits for a name to stand still too)
+    elif views[view_i][0] == "fight":                      # MMA: the next column of figures
+        if int((now - table_t0) / COL_TIME) % fight_turns(views[view_i][1]) != fight_i: draw_view()
 
     if moving:
         if double_due:
