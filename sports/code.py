@@ -875,8 +875,20 @@ def put_line(line, x0, x1, y, mid=True):
         put(t, x, y, c, font_mini)
         x += ink(t, font_mini) + GAP
 
-def event_name():
-    return (data.get("ev") or {}).get("n") or data.get("name", "")
+def event_names():
+    """The event's name, the longest way first. A Fight Night has a number of its own, which is
+    never cut off: UFC Fight Night 296, Fight Night 296, FN 296. (Not "UFC 296": that is another event.)"""
+    ev = data.get("ev") or {}
+    n = ev.get("n") or data.get("name", "")
+    no = ev.get("no")
+    return (n + " " + no, "Fight Night " + no, "FN " + no) if no else (n,)
+
+def event_name(room=999, f=None):
+    """The longest way to write the event's name that fits in room."""
+    names = event_names()
+    for n in names:
+        if fits(n, f or font_mini, room): return n
+    return names[-1]
 
 def fight_when(f):
     """When the fight is (or was), the longest way first: Sun 17 Jan 02:00, 17 Jan 02:00, 17 Jan."""
@@ -889,11 +901,12 @@ def fight_when(f):
 
 def event_lines(f, room, c):
     """The event's name and the fight's day: on one line when they fit, else on two."""
-    name, whens = (event_name(), c), fight_when(f)
+    whens = fight_when(f)
     cw = C_TEXT if f["s"] == "pre" else C_MUTED
-    for t in whens[:-1] if f["s"] == "pre" else whens:    # (the time of day is not left out to fit on one line)
-        if line_w([name, (t, cw)]) <= room: return [[name, (t, cw)]]
-    out = [[name]]
+    for n in event_names()[:2]:
+        for t in whens[:-1] if f["s"] == "pre" else whens:    # (the time of day is not left out to fit on one line)
+            if line_w([(n, c), (t, cw)]) <= room: return [[(n, c), (t, cw)]]
+    out = [[(event_name(room), c)]]
     for t in whens:
         if fits(t, font_mini, room):
             out.append([(t, cw)])
@@ -906,8 +919,8 @@ def fight_lines(f, nxt, room):
     if f["s"] == "pre":
         first = [(t, c) for t in (word, more) if t]
         if line_w(first) > room: first = [(f["w"], c)] if W < 128 else [(t, c) for t in (word, f["w"]) if t]
-        if nxt: return [first] + ([[(event_name(), C_ORANGE)]] if W >= 128 else [])      # (next up: it is today)
-        if W < 128: return [first, [(event_name(), C_ORANGE)]] + ([] if len(fight_groups(f)) > 1 else event_lines(f, 1, C_ORANGE)[1:] or [[(t, C_TEXT)] for t in fight_when(f)[1:2]])
+        if nxt: return [first] + ([[(event_name(room), C_ORANGE)]] if W >= 128 else [])      # (next up: it is today)
+        if W < 128: return [first, [(event_name(room), C_ORANGE)]] + ([] if len(fight_groups(f)) > 1 else event_lines(f, 1, C_ORANGE)[1:] or [[(t, C_TEXT)] for t in fight_when(f)[1:2]])
         return [first] + event_lines(f, room, C_ORANGE)
     t = (word + "  " + more).strip()
     how = f.get("how") if f["s"] == "post" else ""
@@ -1087,7 +1100,7 @@ def draw_fight(v, turn):
         if line: put_line(line, 0 if xs else 1, W if xs else x1 - 6 if places else W - 2, 25, xs)
         elif xs:                                          # beside the heading: the day, then the time; or the event
             room = W - ink(cols[0][0], font_mini) - 4
-            t, c = event_name(), C_MUTED
+            t, c = event_name(room), C_MUTED
             if f["s"] == "pre":
                 t = "" if v[2] else f.get("d", "") if turn - len(lines) else (fight_when(f) or [""])[-1]
                 c = C_TEXT
@@ -1222,17 +1235,17 @@ def draw_gala(v):
     rollers.clear()
     scr.fill(0)
     a, b = last_name(f["a"]["n"]), last_name(f["b"]["n"])
-    name = ev.get("n") or data.get("name", "")
     when = (ev.get("D", "") + " " + ev.get("d", "")).strip()
     if W < 128:
         hide_crests()
+        name = event_names()[0]
         if fits(name, font_small, W): put_mid(name, 0, W, 1 - SMALL_TOP, C_ORANGE, font_small)
-        else: put_mid(_cut(name, font_mini, W), 0, W, 2, C_ORANGE, font_mini)
+        else: put_mid(_cut(event_name(W), font_mini, W), 0, W, 2, C_ORANGE, font_mini)
         put_mid(_cut(a, font_mini, W), 0, W, 11, C_TEXT, font_mini)
         put_mid(_cut("vs " + b, font_mini, W), 0, W, 18, C_TEXT, font_mini)
         put_mid(_cut(when, font_mini, W), 0, W, 26, C_MUTED, font_mini)
     elif TWO:
-        put_mid(_cut(name, font_small, W), 0, W, 3 - SMALL_TOP, C_ORANGE, font_small)
+        put_mid(_cut(event_name(W, font_small), font_small, W), 0, W, 3 - SMALL_TOP, C_ORANGE, font_small)
         show_flag(0, f["a"]["f"], 10, 18)
         show_flag(1, f["b"]["f"], W - 10 - FLAG, 18)
         put_mid("vs", 0, W, 19 - SMALL_TOP, C_MUTED, font_small)
@@ -1243,7 +1256,7 @@ def draw_gala(v):
         put_mid(_cut(when, font_mini, W), 0, W, 56, C_MUTED, font_mini)
     else:
         hide_crests()
-        put_mid(_cut(name, font_small, W), 0, W, 2 - SMALL_TOP, C_ORANGE, font_small)
+        put_mid(_cut(event_name(W, font_small), font_small, W), 0, W, 2 - SMALL_TOP, C_ORANGE, font_small)
         t = ev.get("t") or (a + " vs " + b)
         if not fits(t, font_small, W): t = a + " vs " + b
         put_mid(_cut(t, font_small, W), 0, W, 13 - SMALL_TOP, C_TEXT, font_small)
@@ -1345,7 +1358,7 @@ def draw_card(off):
         if r: put_right(r, W, ty, C_ORANGE if r == "NOW" else C_MUTED if xs else C_TEXT, f_)
     if TWO:
         mxdraw.rect(scr, 0, 0, W, 8, 0)
-        put(_cut((data.get("ev") or {}).get("n") or data.get("name", ""), font_mini, W - 40), 1, 1, C_ORANGE, font_mini)
+        put(_cut(event_name(W - 40), font_mini, W - 40), 1, 1, C_ORANGE, font_mini)
         put_right("CARD", W, 1, C_MUTED, font_mini)
     shown = ("table", off)
     dirty = True
