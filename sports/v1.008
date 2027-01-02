@@ -1,6 +1,10 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.008": [
+  "MMA: every fight also shows the event (UFC 336, PFL Lyon) and, before it, the day and time",
+  "MMA: no choice of team in the settings, and the switch for the list of all fights is called Fight card"
+ ],
  "v1.007": [
   "MMA: a knockout or a submission gets an animation the moment it happens, with the winner's name",
   "MMA, a fight: the first letter of the first name shows on every board (Y. Rodriguez); a name too long for its place rolls",

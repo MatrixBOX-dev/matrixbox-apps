@@ -226,7 +226,11 @@
        "All teams"
       ]
      ],
-     "hint": "The board follows this team: its match live, and otherwise its next match and last result"
+     "hint": "The board follows this team: its match live, and otherwise its next match and last result",
+     "show_if": {
+      "key": "sport",
+      "not": "mma"
+     }
     }
    ]
   },
@@ -238,7 +242,22 @@
      "type": "switch",
      "label": "League table",
      "default": true,
-     "hint": "In MMA: the event's whole fight card"
+     "show_if": {
+      "key": "sport",
+      "not": "mma"
+     }
+    },
+    {
+     "key": "card",
+     "type": "switch",
+     "label": "Fight card",
+     "default": true,
+     "live": true,
+     "hint": "All fights of the event, in a list that rolls",
+     "show_if": {
+      "key": "sport",
+      "equals": "mma"
+     }
     },
     {
      "key": "others",
@@ -274,7 +293,7 @@
        "30 s"
       ]
      ],
-     "hint": "The league table keeps its own time: it rolls from its top to its last row"
+     "hint": "The league table and the fight card keep their own time: they roll from top to bottom"
     }
    ]
   }
