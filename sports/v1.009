@@ -1,6 +1,9 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.009": [
+  "MMA: a UFC Fight Night shows its number (UFC Fight Night 296, or Fight Night 296 where there is less room)"
+ ],
  "v1.008": [
   "MMA: every fight also shows the event (UFC 336, PFL Lyon) and, before it, the day and time",
   "MMA: no choice of team in the settings, and the switch for the list of all fights is called Fight card"
