@@ -39,7 +39,6 @@
           "key": "secs",
           "type": "choice",
           "label": "Seconds per page",
-          "hint": "The calendar stays longer when it needs to: until all its events and long titles have been shown.",
           "default": 5,
           "options": [
             [
@@ -63,7 +62,7 @@
               "12 s"
             ]
           ],
-          "hint": "Off: the board stays on one page. Tap a page's name on the board's own web page to show it."
+          "hint": "Off: the board stays on one page. Tap a page's name on the board's own web page to show it. The calendar stays longer when it needs to: until all its events and long titles have been shown."
         }
       ]
     },
@@ -176,6 +175,7 @@
           "key": "preset",
           "type": "text",
           "label": "Countdown from",
+          "live": true,
           "max": 8,
           "placeholder": "01:00",
           "hint": "Minutes:seconds, or h:mm:ss.",

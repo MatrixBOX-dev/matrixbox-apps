@@ -34,6 +34,7 @@
      "key": "long",
      "type": "choice",
      "label": "Number of stations",
+     "live": true,
      "default": 0,
      "options": [
       [
@@ -85,17 +86,7 @@
      "label": "Display style",
      "live": true,
      "default": "list",
-     "options": [
-      [
-       "list",
-       "List"
-      ],
-      [
-       "scroll",
-       "SL Scroll (Stockholm)"
-      ]
-     ],
-     "hint": "The other display styles are chosen on the board’s own page."
+     "hint": "List, SL Scroll, or a style from another city. A style that is not on the board yet is downloaded when it is chosen."
     },
     {
      "key": "live_scroll",
@@ -510,6 +501,7 @@
      "key": "show_lines",
      "type": "list",
      "label": "Show only these lines",
+     "live": true,
      "max_items": 30,
      "max": 12,
      "placeholder": "17",
@@ -528,6 +520,7 @@
      "key": "dest_abbrev",
      "type": "list",
      "label": "Destination abbreviations",
+     "live": true,
      "max_items": 20,
      "max": 80,
      "placeholder": "Hauptbahnhof=Hbf",
@@ -661,68 +654,6 @@
      "type": "switch",
      "label": "Periodically show station name",
      "default": 0
-    }
-   ]
-  },
-  {
-   "title": "Display on/off schedule",
-   "settings": [
-    {
-     "key": "timer_Monday",
-     "live": true,
-     "type": "text",
-     "label": "Monday",
-     "max": 11,
-     "placeholder": "07:00-22:00",
-     "hint": "For every app on this board. The hours the display is on, as 07:00-22:00. Empty: on all day. off: off all day. An off time earlier than the on time runs past midnight."
-    },
-    {
-     "key": "timer_Tuesday",
-     "live": true,
-     "type": "text",
-     "label": "Tuesday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
-    },
-    {
-     "key": "timer_Wednesday",
-     "live": true,
-     "type": "text",
-     "label": "Wednesday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
-    },
-    {
-     "key": "timer_Thursday",
-     "live": true,
-     "type": "text",
-     "label": "Thursday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
-    },
-    {
-     "key": "timer_Friday",
-     "live": true,
-     "type": "text",
-     "label": "Friday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
-    },
-    {
-     "key": "timer_Saturday",
-     "live": true,
-     "type": "text",
-     "label": "Saturday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
-    },
-    {
-     "key": "timer_Sunday",
-     "live": true,
-     "type": "text",
-     "label": "Sunday",
-     "max": 11,
-     "placeholder": "07:00-22:00"
     }
    ]
   }
