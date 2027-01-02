@@ -109,6 +109,13 @@ palette[C_RED] = (255, 60, 60)
 palette[C_DIM] = (48, 48, 58)
 
 
+FLAT0 = 6
+for _i, _c in enumerate(((240, 240, 246), (255, 30, 30), (30, 70, 255), (20, 200, 70), (255, 200, 0),
+(70, 160, 255), (255, 120, 0), (48, 48, 58))):
+ palette[FLAT0 + _i] = _c
+C_WIN = FLAT0 + 3
+
+
 
 
 TWO = H >= 64
@@ -251,6 +258,8 @@ fails = 0
 error = ""
 goals = {}
 flash = None
+fighting = {}
+finish = None
 teams = None
 teams_for = ""
 
@@ -289,7 +298,7 @@ def _get(url):
 
 def fetch():
 
- global data, data_at, fetch_at, fails, error, flash
+ global data, data_at, fetch_at, fails, error, flash, finish
  now = time.monotonic()
  try:
   d = _get(base() + "/board?league=" + cfg["league"] + "&team=" + cfg["team"]
@@ -317,11 +326,33 @@ def fetch():
    flash = [m["i"], 0 if g[0] > old[0] else 1, now + 12, word]
   if m["s"] in ("in", "ht", "pre"): goals[m["i"]] = g
   else: goals.pop(m["i"], None)
+
+
+ for f in d.get("f", ()):
+  if f["s"] == "in": fighting[f["i"]] = now
+  elif f["i"] in fighting:
+   won = f["a"].get("win") or f["b"].get("win")
+   if f["s"] == "post" and f.get("res") in ("KO", "SUB") and won and now - fighting[f["i"]] < 600: finish = [f, now]
+   if f["s"] != "post" or f.get("res") and (won or f["res"] in ("DRAW", "NC")) or now - fighting[f["i"]] >= 600:
+    fighting.pop(f["i"])
  data = d
  data_at = now
- try: fetch_at = now + max(20, min(900, int(d.get("poll", 300))))
+ try: fetch_at = now + max(10, min(900, int(d.get("poll", 300))))
  except Exception: fetch_at = now + 300
  return True
+
+minis = {}
+
+def _want_minis():
+
+ if data is None or "f" not in data or not views: return []
+ if "table" not in (views[view_i][0], views[(view_i + 1) % len(views)][0]): return []
+ out = []
+ for f in data["f"]:
+  for k in ("a", "b"):
+   c = f[k]["f"]
+   if c and c not in minis and c not in out: out.append(c)
+ return out
 
 def _wanted():
 
@@ -343,7 +374,27 @@ def _wanted():
 def fetch_crests():
 
  want = _wanted()[:4]
- if not want: return False
+ if not want:
+  want = _want_minis()[:12]
+  if not want: return False
+  if len(minis) > 80: minis.clear()
+  for c in want: minis[c] = None
+  try:
+   got = _get(base() + "/crests?league=" + cfg["league"] + "&ids=" + ",".join(want) + "&size=9&flat=1")
+   for c in got:
+    w, h, px = int(got[c]["w"]), int(got[c]["h"]), got[c]["px"]
+    if "pal" in got[c] or w > 14 or h > 10 or len(px) != w * h: continue
+    b = displayio.Bitmap(w, h, 16)
+    for i in range(w * h):
+     v = ord(px[i]) - 48
+     if 0 < v < 9: b[i % w, i // w] = FLAT0 + v - 1
+    minis[c] = b
+  except Exception as e:
+   print("Sports: flags failed:", e)
+   for c in want: minis.pop(c, None)
+   return False
+  gc.collect()
+  return True
  if len(crests) > CREST_KEEP: crests.clear()
  for tid in want: crests[tid] = None
  try:
@@ -765,26 +816,60 @@ def draw_table(off):
 
 
 
+
+
 FLAG = 14
 COL_TIME = 3
+LINE_W = 70
 fight_i = 0
 
 def last_name(n):
  return n.split(" ")[-1]
 
 def fight_cols(f):
+
  a, b = f["a"], f["b"]
  out = []
  if f["s"] == "pre":
-  if a.get("o") and b.get("o"): out.append(("ODDS", a["o"], b["o"]))
-  if a.get("rec") and b.get("rec"): out.append(("RECORD", a["rec"], b["rec"]))
+  if a.get("o") and b.get("o"): out.append(("ODDS", "ODDS", a["o"], b["o"]))
+  if a.get("rec") and b.get("rec"): out.append(("RECORD", "REC", a["rec"], b["rec"]))
+  xa, xb = a.get("x"), b.get("x")
+  if TWO and xa and xb:
+   for i, t in ((4, "KO WINS"), (0, "AGE"), (1, "HEIGHT CM"), (2, "REACH CM"), (3, "STANCE")):
+    if len(out) < 6 and xa[i] and xb[i]: out.append((t, t, xa[i], xb[i]))
  else:
-  if a.get("j") and b.get("j"): out.append(("JUDGES", a["j"], b["j"]))
+  if a.get("j") and b.get("j"): out.append(("JUDGES", "JUDGES", a["j"], b["j"]))
   sa, sb = a.get("st"), b.get("st")
   if sa and sb:
-   out.append(("STRIKES", sa[0], sb[0]))
-   out.append(("TAKEDOWNS", sa[1], sb[1]))
-   out.append(("CONTROL", sa[2], sb[2]))
+   out.append(("STRIKES", "STR", sa[0], sb[0]))
+   out.append(("TAKEDOWNS", "TD", sa[1], sb[1]))
+   out.append(("CONTROL", "CTRL", sa[2], sb[2]))
+  if f["s"] == "post" and (W >= 128 or not out):
+   if sa and sb and W >= 128 and len(sa) > 3 and len(sb) > 3: out.append(("KNOCKDOWNS", "KD", sa[3], sb[3]))
+   if a.get("rec") and b.get("rec"): out.append(("RECORD", "REC", a["rec"], b["rec"]))
+ return out
+
+def fight_groups(f):
+
+ cols = fight_cols(f)
+ if W < 128: return [[c] for c in cols]
+ if TWO: return [cols[i:i + 3] for i in range(0, len(cols), 3)]
+ out = []
+ if cols and cols[0][0] == "JUDGES": out.append([cols.pop(0)])
+ if len(cols) > 3:
+  out.append(cols[:3])
+  cols = cols[3:]
+ if cols: out.append(cols)
+ return out
+
+def fight_lines(f, room):
+
+ word, more, c = fight_status(f, False)
+ out = [(word + "  " + more).strip()]
+ for t in (f.get("how"), f["w"] if W >= 128 else ""):
+  if not t: continue
+  if fits(out[-1] + "  " + t, font_mini, room): out[-1] += "  " + t
+  else: out.append(t)
  return out
 
 def fight_status(f, nxt):
@@ -797,10 +882,9 @@ def fight_status(f, nxt):
 
 def fight_turns(f):
 
- n = len(fight_cols(f))
- if TWO: return 1
- if W >= 192: return n if n > 2 else 1
- if W < 128: return n + 1
+ n = len(fight_groups(f))
+ if W < 128: return n + (len(fight_lines(f, W)) if f["s"] == "post" else 1)
+ if f["s"] == "post" and not TWO and W < 192: n = max(n, len(fight_lines(f, LINE_W)))
  return max(1, n)
 
 def show_flag(side, code, x, y):
@@ -813,66 +897,248 @@ def _cut(n, f, room):
  while len(n) > 1 and not fits(n, f, room): n = n[:-1].rstrip()
  return n
 
+def _strip(s, c, f):
+
+ b = displayio.Bitmap(max(1, ink(s, f)), f["fontheight"], 16)
+ mxdraw.text(b, _case(s, f), -1, 0, c, f)
+ return b
+
+def name_box(s, x0, x1, y, c, f, right=False):
+
+ if fits(s, f, x1 - x0):
+  if right: put_right(s, x1, y, c, f)
+  else: put(s, x0, y, c, f)
+  return
+ b = _strip(s, c, f)
+ rollers.append([b, x0, x1, y, b.width - (x1 - x0), -1])
+
 def draw_fight(v, turn):
- global shown, dirty, fight_i
+ global shown, dirty, fight_i, name_t0
  f = v[1]
+ now = time.monotonic()
+ if not shown or shown[:2] != ("fight", f["i"]): name_t0 = now
  rollers.clear()
  scr.fill(0)
- cols = fight_cols(f)
  word, more, sc = fight_status(f, v[2])
  status = (word + "  " + more).strip()
- xs = W < 128
- col = col2 = None
- if xs:
-  if cols and turn % (len(cols) + 1): col = cols[turn % (len(cols) + 1) - 1]
- elif cols:
-  col = cols[0 if TWO else turn % len(cols)]
-  if W >= 192 and len(cols) > 1: col2 = cols[(turn + 1) % len(cols)]
- beside = col is not None and not (xs and (ink(col[1], font_small) > 13 or ink(col[2], font_small) > 13))
- ys = (9, 20) if TWO else (1, 12)
- for i in (0, 1):
-  p = f["b" if i else "a"]
-  y = ys[i]
-  lost = f["s"] == "post" and not p.get("win") and f["a" if i else "b"].get("win")
-  c = C_MUTED if lost else C_TEXT
-  show_flag(i, p["f"], 0, y)
+ a, b = f["a"], f["b"]
+ ca = cb = C_TEXT
+ if f["s"] == "post" and (a.get("win") or b.get("win")):
+  ca = C_WIN if a.get("win") else C_MUTED
+  cb = C_WIN if b.get("win") else C_MUTED
+ if TWO:
+
+  if f["s"] == "post" and f.get("how") and fits(status + "  " + f["how"], font_mini, W): status += "  " + f["how"]
+  put_mid(_cut(status, font_mini, W), 0, W, 1, sc, font_mini)
+  if f["s"] != "pre": put_mid(_cut(f["w"], font_mini, W - 2 * FLAG - 6), 0, W, 12, C_MUTED, font_mini)
+  show_flag(0, a["f"], 0, 9)
+  show_flag(1, b["f"], W - FLAG, 9)
+  name_box(a["s"], 0, W // 2 - 3, 21 - SMALL_TOP, ca, font_small)
+  name_box(b["s"], W // 2 + 3, W, 21 - SMALL_TOP, cb, font_small, True)
+  y = 33
+  groups = fight_groups(f)
+  for cl in groups[turn % len(groups)] if groups else ():
+   put(cl[2], 0, y - SMALL_TOP, C_TEXT if ca == C_WIN else ca, font_small)
+   put_mid(cl[0], 0, W, y + 1, C_MUTED, font_mini)
+   put_right(cl[3], W, y - SMALL_TOP, C_TEXT if cb == C_WIN else cb, font_small)
+   y += 10
+ elif W >= 192 and f["s"] == "post":
+
+  show_flag(0, a["f"], 0, 1)
+  show_flag(1, b["f"], W - FLAG, 1)
+  room = W // 2 - FLAG - 6
+  n = "n" if fits(a["n"], font_small, room) and fits(b["n"], font_small, room) else "s"
+  name_box(a[n], FLAG + 3, W // 2 - 3, 2 - SMALL_TOP, ca, font_small)
+  name_box(b[n], W // 2 + 3, W - FLAG - 3, 2 - SMALL_TOP, cb, font_small, True)
+  groups = fight_groups(f)
+  cols = groups[turn % len(groups)] if groups else []
+  widths = [max(ink(cl[2], font_small), ink(cl[3], font_small), ink(cl[1], font_mini)) for cl in cols]
+  side = sum(widths) + 7 * len(widths)
+  x = 0
+  for cl, w in zip(cols, widths):
+   put(cl[2], x, 14 - SMALL_TOP, C_TEXT if ca == C_WIN else ca, font_small)
+   put(cl[1], x, 25, C_MUTED, font_mini)
+   x += w + 7
+  x = W - side + 7
+  for cl, w in zip(cols, widths):
+   x += w
+   put_right(cl[3], x, 14 - SMALL_TOP, C_TEXT if cb == C_WIN else cb, font_small)
+   put_right(cl[1], x, 25, C_MUTED, font_mini)
+   x += 7
+  room = W - 2 * side
+  if fits(status, font_small, room): put_mid(status, side, W - side, 14 - SMALL_TOP, sc, font_small)
+  else: put_mid(_cut(status, font_mini, room), side, W - side, 15, sc, font_mini)
+  how = f.get("how") or ""
+  if how and fits(how + "  " + f["w"], font_mini, room): how += "  " + f["w"]
+  elif not how or turn % 2: how = f["w"]
+  put_mid(_cut(how, font_mini, room), side, W - side, 25, C_MUTED, font_mini)
+ else:
+  xs = W < 128
+  groups = fight_groups(f)
+  cols = []
+  if xs:
+   lines = fight_lines(f, W) if f["s"] == "post" else [status]
+   turn %= len(groups) + len(lines)
+   if turn < len(lines):
+    status = lines[turn]
+    if turn: sc = C_MUTED
+   else: cols = groups[turn - len(lines)]
+  elif groups: cols = groups[turn % len(groups)]
+  fv = font_small
+  if xs and cols and (ink(cols[0][2], font_small) > 13 or ink(cols[0][3], font_small) > 13): fv = font_mini
+  beside = bool(cols)
+  places = []
   x1 = W
   if beside:
-   put_right(col[1 + i], W - 46 if col2 else W, y + 1 - SMALL_TOP, c, font_small)
-   x1 = (W - 46 if col2 else W) - max(ink(col[1], font_small), ink(col[2], font_small)) - 4
-   if col2: put_right(col2[1 + i], W, y + 1 - SMALL_TOP, c, font_small)
+   for cl in reversed(cols):
+    head = cl[0] if W >= 192 else cl[1]
+    places.append((cl, x1, head))
+    x1 -= max(ink(cl[2], fv), ink(cl[3], fv), 0 if xs else ink(head, font_mini)) + 7
+   x1 += 3 if not xs else 4
+  n = "n" if W >= 192 and fits(a["n"], font_small, x1 - FLAG - 3) and fits(b["n"], font_small, x1 - FLAG - 3) else "s"
+  for i in (0, 1):
+   p = b if i else a
+   c = cb if i else ca
+   y = 12 if i else 1
+   show_flag(i, p["f"], 0, y)
+   for cl, x, head in places: put_right(cl[2 + i], x, y + 2 if fv is font_mini else y + 1 - SMALL_TOP, C_TEXT if c == C_WIN else c, fv)
+   if xs: name_box(p["s"], FLAG + 2, x1, y + 2, c, font_mini)
+   else: name_box(p[n], FLAG + 3, x1, y + 1 - SMALL_TOP, c, font_small)
   if xs:
-   put(_cut(last_name(p["n"]), font_mini, x1 - FLAG - 2), FLAG + 2, y + 2, c, font_mini)
+   if not cols:
+    if f["s"] == "pre" and not fits(status, font_mini, W): status = f["w"]
+    put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
+   else: put_right(cols[0][0], W, 25, C_MUTED, font_mini)
   else:
-   n = p["n"]
-   if TWO or not fits(n, font_small, x1 - FLAG - 3): n = p["s"]
-   if W < 192 and not TWO or not fits(n, font_small, x1 - FLAG - 3): n = last_name(p["n"])
-   put(_cut(n, font_small, x1 - FLAG - 3), FLAG + 3, y + 1 - SMALL_TOP, c, font_small)
- if xs:
-  if col is None or not beside and not fits(col[1] + " " + col[0] + " " + col[2], font_mini, W):
-   if not fits(status, font_mini, W): status = word if f["s"] != "pre" else f["w"]
-   put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
-  elif beside: put_mid(col[0], 0, W, 25, C_MUTED, font_mini)
-  else: put_mid(col[1] + " " + col[0] + " " + col[2], 0, W, 25, C_MUTED, font_mini)
- elif TWO:
-  put(word or f["w"], 1, 1, sc, font_mini)
-  if word and fits(more, font_mini, W - ink(word, font_mini) - 6): put_right(more, W, 1, sc, font_mini)
-  y = 34
-  for cl in cols[1:4]:
-   put_right(cl[1], 44, y - SMALL_TOP, C_TEXT, font_small)
-   put_mid(cl[0], 44, 84, y + 1, C_MUTED, font_mini)
-   put(cl[2], 85, y - SMALL_TOP, C_TEXT, font_small)
-   y += 10
- else:
-  room = W - 2
-  if col:
-   put_right(col[0], W - 46 if col2 else W, 25, C_MUTED, font_mini)
-   if col2: put_right(col2[0], W, 25, C_MUTED, font_mini)
-   room = (W - 46 if col2 else W) - ink(col[0], font_mini) - 6
-  if not fits(status, font_mini, room): status = (word + "  " + f["w"]).strip() if f["s"] == "pre" else word
-  put(_cut(status, font_mini, room), 1, 25, sc, font_mini)
+   for cl, x, head in places: put_right(head, x, 25, C_MUTED, font_mini)
+   room = x1 - 6 if places else W - 2
+   if f["s"] == "post":
+    lines = fight_lines(f, LINE_W)
+    status = lines[turn % len(lines)]
+    if turn % len(lines): sc = C_MUTED
+   if not fits(status, font_mini, room): status = (word + "  " + f["w"]).strip() if f["s"] == "pre" else status
+   if not fits(status, font_mini, room) and f["s"] == "pre": status = word or f["w"]
+   put(_cut(status, font_mini, room), 1, 25, sc, font_mini)
  fight_i = turn
  shown = ("fight", f["i"], turn)
+ roll_names(now)
+ dirty = True
+
+
+
+
+
+FINISH_TIME = 6
+
+def _ease(t):
+ return 0 if t <= 0 else 1 if t >= 1 else (1 - math.cos(math.pi * t)) / 2
+
+def _jaw(y, up):
+
+
+ if up:
+  if y <= 0: return
+  mxdraw.rect(scr, 0, 0, W, y, C_DIM)
+  mxdraw.rect(scr, 0, max(0, y - 2), W, y, C_ORANGE)
+  for x in range(0, W, 8): mxdraw.rect(scr, x, y, x + 4, min(H, y + 2), C_ORANGE)
+ else:
+  if y >= H: return
+  mxdraw.rect(scr, 0, y, W, H, C_DIM)
+  mxdraw.rect(scr, 0, y, W, min(H, y + 2), C_ORANGE)
+  for x in range(4, W, 8): mxdraw.rect(scr, x, max(0, y - 2), x + 4, y, C_ORANGE)
+
+_fin = [None, None, None, None, None]
+
+def _finish_texts(f):
+
+ global shown
+ hide_crests()
+ rollers.clear()
+ shown = None
+ _fin[4] = None
+ def keep(h):
+  x1 = W
+  x0 = 0
+  while x0 < W - 1 and not any([scr[x0, y] for y in range(h)]): x0 += 1
+  while x1 > x0 + 1 and not any([scr[x1 - 1, y] for y in range(h)]): x1 -= 1
+  b = displayio.Bitmap(x1 - x0, h, 16)
+  mxdraw.blit(b, scr, 0, 0, None, x1=x0, x2=x1, y2=h)
+  scr.fill(0)
+  return b
+ ko = f["res"] == "KO"
+ for word, scale in ((("KNOCKOUT", 2), ("KO", 2)) if ko else (("SUBMISSION", 2), ("SUBMISSION", 1), ("SUBMISSION", 0))):
+  if (big_w(word, scale) if scale else ink(word, font_small)) <= W - 2: break
+ scr.fill(0)
+ if scale: big(word, 0, 0, C_ORANGE if ko else C_TEXT, scale)
+ else: put(word, 0, -SMALL_TOP, C_TEXT, font_small)
+ _fin[1] = keep(BIG_H * scale if scale else SMALL_H)
+ p = f["a"] if f["a"].get("win") else f["b"]
+ put(_cut(p["n"] if fits(p["n"], font_small, W) else p["s"], font_small, W), 0, -SMALL_TOP, C_WIN, font_small)
+ _fin[2] = keep(SMALL_H + 2)
+ more = ((f.get("rt") or "") + "  " + (f.get("how") or "")).strip() if TWO else ""
+ _fin[3] = None
+ if more:
+  put(_cut(more, font_mini, W), 0, 0, C_MUTED, font_mini)
+  _fin[3] = keep(6)
+ _fin[0] = f["i"]
+
+def draw_finish(f, t):
+
+ global shown, dirty
+ if _fin[0] != f["i"] or shown is not None: _finish_texts(f)
+ ko = f["res"] == "KO"
+ word, name, more = _fin[1:4]
+ wh = word.height
+ y = (H - wh - 4 - SMALL_H - (9 if more else 0)) // 2
+ dx = dy = jaw = r = 0
+ yw = y
+ if ko:
+  show = t >= 0.3
+  if t < 0.9: r = int((W // 2 + 12) * math.sin(min(1, t / 0.8) * math.pi / 2))
+  if 0.3 <= t < 1.1: dx = int(round(4 * (1.1 - t) * math.cos(t * 45)))
+ else:
+  show = t >= 0.7
+  if t < 0.6: k = _ease(t / 0.5)
+  elif t < 1.1: k = 1 - 0.85 * _ease((t - 0.6) / 0.5)
+  elif t < 2.6:
+   b = (t - 1.1) % 0.5
+   k = 0.15 + 0.12 * math.sin(math.pi * min(1, b / 0.35))
+   dy = 1 if b < 0.35 else 0
+  else: k = 0.15 * (1 - _ease((t - 2.6) / 0.4))
+  jaw = int(H // 2 * k) if t < 3 else 0
+  yw += int(((H - wh) // 2 - y) * (1 - _ease((t - 2.6) / 0.4))) + dy
+ t0 = 1.3 if ko else 2.9
+ ny = H
+ if t >= t0:
+  ny = y + wh + 4
+  ny += int((H - ny) * (1 - _ease((t - t0) / 0.5)))
+ last = more is not None and t >= t0 + 0.5
+ key = (r, dx, yw, jaw, ny, show, last)
+ if key == _fin[4]: return
+ _fin[4] = key
+ scr.fill(0)
+ if r:
+  cx, cy = W // 2, H // 2
+  for yy in range(0, H, 2):
+   d = r * r - (yy - cy) * (yy - cy)
+   if d <= 0: continue
+   a = int(math.sqrt(d))
+   d = (r - 4) * (r - 4) - (yy - cy) * (yy - cy)
+   b = int(math.sqrt(d)) if r > 4 and d > 0 else 0
+   if cx <= b: continue
+   mxdraw.rect(scr, max(0, cx - a), yy, cx - b, yy + 2, C_ORANGE)
+   mxdraw.rect(scr, cx + b, yy, min(W, cx + a), yy + 2, C_ORANGE)
+  for n in range(14):
+   q = r * (0.45 + 0.1 * (n * 7 % 5))
+   px = int(cx + q * math.cos(n * 0.449 + 0.2))
+   py = int(cy + q * math.sin(n * 0.449 + 0.2) * 0.8)
+   if 0 <= px < W - 2 and 0 <= py < H - 2: mxdraw.rect(scr, px, py, px + 2, py + 2, C_RED if n % 3 else C_TEXT)
+ if show: mxdraw.blit(scr, word, (W - word.width) // 2 + dx, yw, 0)
+ if jaw:
+  _jaw(jaw, True)
+  _jaw(H - jaw, False)
+ if ny < H: mxdraw.blit(scr, name, (W - name.width) // 2, ny, 0)
+ if last: mxdraw.blit(scr, more, (W - more.width) // 2, ny + SMALL_H + 3, 0)
  dirty = True
 
 def draw_gala(v):
@@ -916,43 +1182,78 @@ def draw_gala(v):
 
 
 
-_card = [None, ()]
+
+
+
+_card = [None, (), None, False]
+
+def _card_name(s, c, f_, room):
+
+ return (s, c, None if fits(s, f_, room) else _strip(s, c, f_))
 
 def card_rows():
  if _card[0] is not data:
-  out = []
-  f_ = font_mini if W < 128 else font_small
+  xs = W < 128
+  f_ = font_mini if xs else font_small
+  full = W >= 192
+  pre = []
   for f in data["f"]:
    a, b = f["a"], f["b"]
    if b.get("win"): a, b = b, a
    if f["s"] == "post":
-    r = (f.get("res") or "") + ((" " + f["rt"].split(" ")[0]) if f.get("rt") else "")
-    ca, cb = C_TEXT, C_MUTED if a.get("win") else C_TEXT
+    r = f.get("res") or ""
+    if (full or xs) and f.get("rt"): r += " " + f["rt"].split(" ")[0]
+    ca, cb = (C_WIN, C_MUTED) if a.get("win") else (C_TEXT, C_TEXT)
    elif f["s"] == "in": r, ca, cb = "NOW", C_ORANGE, C_ORANGE
-   else: r, ca, cb = f.get("d", ""), C_TEXT, C_TEXT
-   full = W >= 192
-   na = a["n"] if full else last_name(a["n"])
-   nb = b["n"] if full else last_name(b["n"])
-   room = W - 1 - ink(r, f_) - 5
-   if W < 128:
-    if f["s"] == "post": nb = ""
-    else: r = ""; room = W; na = _cut(na, f_, 30); nb = _cut(nb, f_, 30)
-   if not fits(na + "  " + nb, f_, room) and full: na, nb = last_name(a["n"]), last_name(b["n"])
-   na = _cut(na, f_, room)
-   nb = _cut(nb, f_, room - ink(na, f_) - 6) if nb and room - ink(na, f_) - 6 > 8 else ""
-   out.append((na, ca, nb, cb, r))
+   else: r, ca, cb = (f.get("d", "") if full else ""), C_TEXT, C_TEXT
+   pre.append((f, a, b, r, ca, cb))
+  rw = 0
+  for x in pre:
+   if ink(x[3], f_) > rw: rw = ink(x[3], f_)
+  xr = W - rw - 5 if rw else W
+  xm = (W if xs else xr) // 2 + 1
+  g = (11, xm - 3, 0, xm, xm + 11, W if xs else xr)
+  out = []
+  rolls = False
+  for f, a, b, r, ca, cb in pre:
+   if xs:
+    if f["s"] == "post": row = (a["f"], _card_name(last_name(a["n"]), ca, f_, xr - 11), None, None, r, 11, xr)
+    else: row = (a["f"], _card_name(last_name(a["n"]), ca, f_, g[1] - g[0]), b["f"], _card_name(last_name(b["n"]), cb, f_, g[5] - g[4]), "", 0, 0)
+   else:
+    na, nb = a["n"], b["n"]
+    if not full or not fits(na, f_, g[1] - g[0]) or not fits(nb, f_, g[5] - g[4]): na, nb = last_name(na), last_name(nb)
+    row = (a["f"], _card_name(na, ca, f_, g[1] - g[0]), b["f"], _card_name(nb, cb, f_, g[5] - g[4]), r, 0, 0)
+   if row[1][2] or row[3] and row[3][2]: rolls = True
+   out.append(row)
   _card[0] = data
   _card[1] = out
+  _card[2] = g
+  _card[3] = rolls
  return _card[1]
+
+def _card_put(n, x0, x1, ty, now, f_, right=False):
+ s, c, strip = n
+ if strip is None:
+  if right: put_right(s, x1, ty, c, f_)
+  else: put(s, x0, ty, c, f_)
+ else:
+  o = name_pos(now, strip.width - (x1 - x0))[0]
+  mxdraw.blit(scr, strip, x0, ty, None, x1=o, x2=o + x1 - x0)
+
+def _card_flag(code, x, y):
+ m = minis.get(code)
+ if m: mxdraw.blit(scr, m, x, y + (7 - m.height) // 2, 0)
 
 def draw_card(off):
  global shown, dirty
+ now = time.monotonic()
  rollers.clear()
  hide_crests()
  scr.fill(0)
  rows = card_rows()
- mini = W < 128
- f_ = font_mini if mini else font_small
+ g = _card[2]
+ xs = W < 128
+ f_ = font_mini if xs else font_small
  n = table_rows()
  y0 = 9 if TWO else max(0, (H - (n * TABLE_STEP - 2)) // 2)
  top = 8 if TWO else 0
@@ -960,11 +1261,15 @@ def draw_card(off):
   y = y0 + i * TABLE_STEP - off
   if y >= H: break
   if y + SMALL_H <= top: continue
-  na, ca, nb, cb, r = rows[i]
-  ty = y + 1 if mini else y - SMALL_TOP
-  put(na, 1 if not mini else 0, ty, ca, f_)
-  if nb: put(nb, (1 if not mini else 0) + ink(na, f_) + 6, ty, cb, f_)
-  if r: put_right(r, W, ty, C_MUTED if r != "NOW" else C_ORANGE, f_)
+  fa, na, fb, nb, r, x0, x1 = rows[i]
+  ty = y + 1 if xs else y - SMALL_TOP
+  _card_flag(fa, 0, y)
+  if nb is None: _card_put(na, x0, x1, ty, now, f_)
+  else:
+   _card_put(na, g[0], g[1], ty, now, f_)
+   _card_flag(fb, g[3], y)
+   _card_put(nb, g[4], g[5], ty, now, f_)
+  if r: put_right(r, W, ty, C_ORANGE if r == "NOW" else C_MUTED if xs else C_TEXT, f_)
  if TWO:
   mxdraw.rect(scr, 0, 0, W, 8, 0)
   put(_cut((data.get("ev") or {}).get("n") or data.get("name", ""), font_mini, W - 40), 1, 1, C_ORANGE, font_mini)
@@ -1011,14 +1316,15 @@ def dwell():
  d = cfg.get("dwell", 8)
  if v[0] == "table" and table_far(): return 2 * TABLE_HOLD + table_time()
  if v[0] == "fight": d = max(d, fight_turns(v[1]) * COL_TIME)
- if v[0] == "match" and rollers:
+ if v[0] in ("match", "fight") and rollers:
   d = max(d, 2 * NAME_HOLD + name_run(name_far()))
  return d
 
 def go(i):
- global view_i, view_at, table_t0
+ global view_i, view_at, table_t0, name_t0
  view_i = i % len(views)
  table_t0 = time.monotonic()
+ if views[view_i][0] == "table": name_t0 = table_t0
  draw_view()
  view_at = table_t0 + dwell()
 
@@ -1074,7 +1380,7 @@ def post(request):
 
 def apply(p):
 
- global data, fetch_at, teams, shown, view_at, flash
+ global data, fetch_at, teams, shown, view_at, flash, finish
  again = False
  if "sport" in p and "league" not in p:
   v = ampule.url_decoder(p["sport"])
@@ -1114,8 +1420,9 @@ def apply(p):
   cfg["dwell"] = v
  if again:
   data = None
-  flash = None
+  flash = finish = None
   goals.clear()
+  fighting.clear()
   fetch_at = time.monotonic() + 0.5
  build_views()
  shown = None
@@ -1164,13 +1471,25 @@ while load_settings.app_running:
 
 
  moving = False
- if views[view_i][0] == "table" and data is not None and not flash:
+ if finish:
+  if now - finish[1] < FINISH_TIME and not double_due and not asleep():
+   draw_finish(finish[0], now - finish[1])
+   moving = True
+  else:
+   _fin[0] = _fin[1] = _fin[2] = _fin[3] = None
+   k = [i for i in range(len(views)) if views[i][0] == "fight" and views[i][1]["i"] == finish[0]["i"]]
+   finish = None
+   double_due = False
+   shown = None
+   go(k[0] if k else view_i)
+ elif views[view_i][0] == "table" and data is not None and not flash:
   off, moving = table_pos(now)
-  if shown != ("table", off): draw_table(off)
+  if shown != ("table", off) or "f" in data and _card[3]: draw_table(off)
  elif rollers and views[view_i][0] == "match":
   moving = roll_names(now)
  elif views[view_i][0] == "fight":
   if int((now - table_t0) / COL_TIME) % fight_turns(views[view_i][1]) != fight_i: draw_view()
+  elif rollers: moving = roll_names(now)
 
  if moving:
   if double_due:
@@ -1181,7 +1500,10 @@ while load_settings.app_running:
   if fetch() or stale():
    if stale(): data = None
    build_views()
-   draw_view()
+   if finish:
+    _finish_texts(finish[0])
+    finish[1] = time.monotonic()
+   else: draw_view()
    if flash:
     for i in range(len(views)):
      if views[i][0] == "match" and views[i][1]["i"] == flash[0]: go(i)
@@ -1195,7 +1517,7 @@ while load_settings.app_running:
    table_t0 += took
    view_at += took
   elif rollers: name_t0 += took
- elif data is not None and _wanted() and not asleep():
+ elif data is not None and (_wanted() or _want_minis()) and not asleep():
   before = time.monotonic()
   if fetch_crests(): draw_view()
   if views[view_i][0] == "table":

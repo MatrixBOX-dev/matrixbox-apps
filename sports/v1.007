@@ -1,6 +1,19 @@
 {
  "description": "Scores on the board like a scoreboard, for football, rugby, ice hockey (NHL), basketball (NBA), American football (NFL) and MMA (UFC, PFL): your team's match live with both crests, its next match and last result, and the league table",
  "system": "1.078",
+ "v1.007": [
+  "MMA: a knockout or a submission gets an animation the moment it happens, with the winner's name",
+  "MMA, a fight: the first letter of the first name shows on every board (Y. Rodriguez); a name too long for its place rolls",
+  "MMA: the winner of a fight is green and the loser grey, on every board",
+  "MMA on the X and XL: the figures stand as columns side by side (odds and record; strikes, takedowns and control time)",
+  "MMA on the 2X: one fighter at the left and one at the right, with each one's figures under the name; result or round in the middle at the top",
+  "MMA on the 2X, before a fight: also wins by knockout, age, height, reach and stance",
+  "MMA on the XL: after a fight the names stand on one row, left and right, with the figures under them and the result in the middle",
+  "MMA, after a fight: how it ended (Punches, Rear Naked Choke, Unanimous), weight class, knockdowns and records",
+  "MMA on the XS: each fighter's figure stands by the name, not both on one line",
+  "MMA, the fight card: a small flag by each name, in columns",
+  "MMA: the figures of a fight that is on are fetched twice as often"
+ ],
  "v1.006": [
   "New sport: MMA, with UFC and PFL. The board follows the whole event: the fight that is on, the one that is next and the last result",
   "Each fight shows both fighters with their flags, and figures that take turns: odds and records before the fight, strikes, takedowns and control time during and after it, and the judges' scores after a decision",
