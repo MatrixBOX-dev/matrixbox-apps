@@ -110,9 +110,10 @@ palette[C_DIM] = (48, 48, 58)           # the line between the two scores
 # Eight fixed colours for the small flags of a list (MMA's fight card): many flags show at once,
 # so they share these (the server draws each flag in them).
 FLAT0 = 6
-for _i, _c in enumerate(((240, 240, 246), (255, 30, 30), (30, 70, 255), (0, 170, 50), (255, 200, 0),
+for _i, _c in enumerate(((240, 240, 246), (255, 30, 30), (30, 70, 255), (20, 200, 70), (255, 200, 0),
                          (70, 160, 255), (255, 120, 0), (48, 48, 58))):
     palette[FLAT0 + _i] = _c
+C_WIN = FLAT0 + 3                       # the winner of a fight: green (the loser is grey)
 
 # -- THE SCREEN ----------------------------------------------------------------
 # One bitmap for texts, and two small pictures on top of it for the teams' crests. A crest has
@@ -885,22 +886,23 @@ def draw_fight(v, turn):
     word, more, sc = fight_status(f, v[2])
     status = (word + "  " + more).strip()
     a, b = f["a"], f["b"]
-    ca = C_MUTED if f["s"] == "post" and b.get("win") and not a.get("win") else C_TEXT
-    cb = C_MUTED if f["s"] == "post" and a.get("win") and not b.get("win") else C_TEXT
+    ca = cb = C_TEXT                                      # after the fight: the winner green, the loser grey
+    if f["s"] == "post" and (a.get("win") or b.get("win")):
+        ca = C_WIN if a.get("win") else C_MUTED
+        cb = C_WIN if b.get("win") else C_MUTED
     if TWO:
         # one fighter at each side, their figures under them
         put(word or f["w"], 1, 1, sc, font_mini)
         if word and fits(more, font_mini, W - ink(word, font_mini) - 6): put_right(more, W, 1, sc, font_mini)
         show_flag(0, a["f"], 0, 9)
         show_flag(1, b["f"], W - FLAG, 9)
-        put_mid("x", 0, W, 10 - SMALL_TOP, C_MUTED, font_small)
         name_box(a["s"], 0, W // 2 - 3, 21 - SMALL_TOP, ca, font_small)
         name_box(b["s"], W // 2 + 3, W, 21 - SMALL_TOP, cb, font_small, True)
         y = 33
         for cl in fight_cols(f)[:3]:
-            put(cl[2], 0, y - SMALL_TOP, ca, font_small)
+            put(cl[2], 0, y - SMALL_TOP, C_TEXT if ca == C_WIN else ca, font_small)
             put_mid(cl[0], 0, W, y + 1, C_MUTED, font_mini)
-            put_right(cl[3], W, y - SMALL_TOP, cb, font_small)
+            put_right(cl[3], W, y - SMALL_TOP, C_TEXT if cb == C_WIN else cb, font_small)
             y += 10
     else:
         xs = W < 128
@@ -909,29 +911,30 @@ def draw_fight(v, turn):
         if xs:
             if groups and turn % (len(groups) + 1): cols = groups[turn % (len(groups) + 1) - 1]
         elif groups: cols = groups[turn % len(groups)]
-        beside = bool(cols) and not (xs and (ink(cols[0][2], font_small) > 13 or ink(cols[0][3], font_small) > 13))
+        fv = font_small                                   # the figures' font: Mini on the XS when they are wide
+        if xs and cols and (ink(cols[0][2], font_small) > 13 or ink(cols[0][3], font_small) > 13): fv = font_mini
+        beside = bool(cols)
         places = []                                       # (column, its right edge, its heading)
         x1 = W
         if beside:
             for cl in reversed(cols):
                 head = cl[0] if W >= 192 else cl[1]
                 places.append((cl, x1, head))
-                x1 -= max(ink(cl[2], font_small), ink(cl[3], font_small), 0 if xs else ink(head, font_mini)) + 7
-            x1 += 3                                       # where the names end
+                x1 -= max(ink(cl[2], fv), ink(cl[3], fv), 0 if xs else ink(head, font_mini)) + 7
+            x1 += 3 if not xs else 4                      # where the names end
         for i in (0, 1):
             p = b if i else a
             c = cb if i else ca
             y = 12 if i else 1
             show_flag(i, p["f"], 0, y)
-            for cl, x, head in places: put_right(cl[2 + i], x, y + 1 - SMALL_TOP, c, font_small)
+            for cl, x, head in places: put_right(cl[2 + i], x, y + 2 if fv is font_mini else y + 1 - SMALL_TOP, C_TEXT if c == C_WIN else c, fv)
             if xs: name_box(p["s"], FLAG + 2, x1, y + 2, c, font_mini)
             else: name_box(p["n"] if W >= 192 and fits(p["n"], font_small, x1 - FLAG - 3) else p["s"], FLAG + 3, x1, y + 1 - SMALL_TOP, c, font_small)
         if xs:
-            if not cols or not beside and not fits(cols[0][2] + " " + cols[0][0] + " " + cols[0][3], font_mini, W):
+            if not cols:
                 if not fits(status, font_mini, W): status = word if f["s"] != "pre" else f["w"]
                 put_mid(_cut(status, font_mini, W), 0, W, 25, sc, font_mini)
-            elif beside: put_mid(cols[0][0], 0, W, 25, C_MUTED, font_mini)
-            else: put_mid(cols[0][2] + " " + cols[0][0] + " " + cols[0][3], 0, W, 25, C_MUTED, font_mini)
+            else: put_right(cols[0][0], W, 25, C_MUTED, font_mini)       # the heading under its figures
         else:
             for cl, x, head in places: put_right(head, x, 25, C_MUTED, font_mini)
             room = x1 - 6 if places else W - 2
@@ -983,9 +986,10 @@ def draw_gala(v):
     dirty = True
 
 # The card: every fight of the event as a list that rolls like a league table. Each row: the
-# two fighters with a small flag each and an x between them, in columns (every second flag at
-# the same place), and at the right how the fight ended. The winner stands first, the loser is
-# grey. A name too long for its column rolls. Worked out once per answer.
+# two fighters with a small flag each, in columns (every second flag at the same place), and at
+# the right how the fight ended. The winner stands first in green, the loser is grey. A name too
+# long for its column rolls. Worked out once per answer. (The XS shows only the winner of a
+# finished fight, to have room for how it ended.)
 _card = [None, (), None, False]      # the answer, the rows, the columns' places, True when a name rolls
 
 def _card_name(s, c, f_, room):
@@ -1004,7 +1008,7 @@ def card_rows():
             if f["s"] == "post":
                 r = f.get("res") or ""
                 if (full or xs) and f.get("rt"): r += " " + f["rt"].split(" ")[0]
-                ca, cb = C_TEXT, C_MUTED if a.get("win") else C_TEXT
+                ca, cb = (C_WIN, C_MUTED) if a.get("win") else (C_TEXT, C_TEXT)
             elif f["s"] == "in": r, ca, cb = "NOW", C_ORANGE, C_ORANGE
             else: r, ca, cb = (f.get("d", "") if full else ""), C_TEXT, C_TEXT
             pre.append((f, a, b, r, ca, cb))
@@ -1012,16 +1016,14 @@ def card_rows():
         for x in pre:
             if ink(x[3], f_) > rw: rw = ink(x[3], f_)
         xr = W - rw - 5 if rw else W                        # where the names' part ends
-        if xs: g = (0, 0, 0, 0, 0, 0)
-        else:
-            xm = xr // 2                                    # the x between the two
-            g = (11, xm - 6, xm, xm + 6, xm + 17, xr)       # first name from..to, x, second flag, second name from..to
+        xm = (W if xs else xr) // 2 + 1                     # where the second fighter's part begins
+        g = (11, xm - 3, 0, xm, xm + 11, W if xs else xr)   # first name from..to, -, second flag, second name from..to
         out = []
         rolls = False
         for f, a, b, r, ca, cb in pre:
             if xs:
                 if f["s"] == "post": row = (a["f"], _card_name(last_name(a["n"]), ca, f_, xr - 11), None, None, r, 11, xr)
-                else: row = (None, _card_name(last_name(a["n"]), ca, f_, 27), None, _card_name(last_name(b["n"]), cb, f_, 27), r, 0, 27)
+                else: row = (a["f"], _card_name(last_name(a["n"]), ca, f_, g[1] - g[0]), b["f"], _card_name(last_name(b["n"]), cb, f_, g[5] - g[4]), "", 0, 0)
             else:
                 na, nb = a["n"], b["n"]
                 if not full or not fits(na, f_, g[1] - g[0]) or not fits(nb, f_, g[5] - g[4]): na, nb = last_name(na), last_name(nb)
@@ -1066,18 +1068,10 @@ def draw_card(off):
         if y + SMALL_H <= top: continue
         fa, na, fb, nb, r, x0, x1 = rows[i]
         ty = y + 1 if xs else y - SMALL_TOP
-        if xs:
-            if nb is None:                                # over: flag, winner, how
-                _card_flag(fa, 0, y)
-                _card_put(na, x0, x1, ty, now, f_)
-            else:
-                _card_put(na, 0, 27, ty, now, f_)
-                put_mid("x", 28, 36, ty, C_MUTED, f_)
-                _card_put(nb, 37, W, ty, now, f_, True)
+        _card_flag(fa, 0, y)
+        if nb is None: _card_put(na, x0, x1, ty, now, f_)  # the XS, a finished fight: flag, winner, how
         else:
-            _card_flag(fa, 0, y)
             _card_put(na, g[0], g[1], ty, now, f_)
-            put_mid("x", g[2] - 3, g[2] + 3, ty, C_MUTED, f_)
             _card_flag(fb, g[3], y)
             _card_put(nb, g[4], g[5], ty, now, f_)
         if r: put_right(r, W, ty, C_ORANGE if r == "NOW" else C_MUTED, f_)
